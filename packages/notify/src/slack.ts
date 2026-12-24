@@ -55,6 +55,8 @@ export function verifySlackSignature(signingSecret: string, timestamp: string, r
 
 /** The longest wait before the one retry of a rate-limited DM; a longer `Retry-After` fails the channel instead. */
 export const SLACK_RETRY_MAX_WAIT_MS = 5_000;
+/** The wait before the one retry of a DM whose request got no answer at all. */
+export const SLACK_NETWORK_RETRY_MS = 1_000;
 
 /**
  * One DM; Slack not answering in `timeoutMs` (10 seconds) fails this channel (audit BUG-207). A rate limit (429, or
@@ -76,12 +78,24 @@ export async function postSlackMessage(
   const started = now();
   for (let attempt = 0; ; attempt++) {
     const left = timeoutMs - (now() - started);
-    const res = await fetchFn("https://slack.com/api/chat.postMessage", {
-      method: "POST",
-      headers: { authorization: `Bearer ${botToken}`, "content-type": "application/json; charset=utf-8" },
-      body: JSON.stringify({ channel, text, blocks }),
-      signal: AbortSignal.timeout(Math.max(1, left)),
-    });
+    let res: Response;
+    try {
+      res = await fetchFn("https://slack.com/api/chat.postMessage", {
+        method: "POST",
+        headers: { authorization: `Bearer ${botToken}`, "content-type": "application/json; charset=utf-8" },
+        body: JSON.stringify({ channel, text, blocks }),
+        signal: AbortSignal.timeout(Math.max(1, left)),
+      });
+    } catch (e) {
+      // The request never got an answer (a dropped connection, DNS): one more try after a second, when it still fits
+      // (audit R-18). A timeout is not retried: its time is spent, and Slack may be working on the first.
+      const timedOut = (e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError";
+      if (attempt === 0 && !timedOut && now() - started + SLACK_NETWORK_RETRY_MS < timeoutMs) {
+        await sleep(SLACK_NETWORK_RETRY_MS);
+        continue;
+      }
+      throw e;
+    }
     let data: { ok?: boolean; error?: string } | undefined;
     try {
       data = (await res.json()) as { ok?: boolean; error?: string };

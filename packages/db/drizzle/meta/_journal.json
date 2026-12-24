@@ -155,6 +155,20 @@
       "when": 1797919065970,
       "tag": "0021_lookup_role_and_time_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797996319359,
+      "tag": "0022_ledger_insert_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798006971305,
+      "tag": "0023_undo_done",
+      "breakpoints": true
     }
   ]
 }

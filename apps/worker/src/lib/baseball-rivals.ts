@@ -18,14 +18,13 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { mlbValues } from "./baseball-report";
 import { repoFile } from "./env";
 import { gwinnettMoneyOrCopy } from "./gwinnett-money";
+import { pacificDay } from "@fa/core";
 
 export { BASEBALL_RIVALS_KIND } from "@fa/planner/mlb-rivals";
 export const BASEBALL_RIVALS_TASK = "baseball-rivals";
 
 type Read = (path: string) => string;
 const readRepo: Read = (path) => readFileSync(repoFile(path), "utf8");
-const TZ = "America/Los_Angeles";
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 /** Older roster reads looked through for a division team the newest one missed. */
 const ROSTER_READS_BACK = 4;
 

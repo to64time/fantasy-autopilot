@@ -39,7 +39,7 @@ export interface SourceLogEntry {
   yahoo?: number;
   /** FantasyPros' consensus projected points (r2p_pts) when this week's page carried them. */
   fantasypros?: number;
-  /** Sleeper's and ESPN's projected points under the league's scoring (logged only, review D1; not graded yet). */
+  /** Sleeper's and ESPN's projected points under the league's scoring. NOT WIRED (audit H-12): never set by a job, never graded. */
   sleeper?: number;
   espn?: number;
 }

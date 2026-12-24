@@ -16,6 +16,8 @@
  * Nothing here is a move: a pickup is still an `fa_bid` row for Kyle's Approve, the lineup still saves itself.
  */
 import { type BatCounts, type BatCountKey, BAT_COUNT_KEYS, type MlbGame, ZERO_COUNTS, addCounts } from "@fa/ingest";
+import { z } from "zod";
+import { ISO_DAY, checkedFile } from "./file-check";
 import { type DayRate, FALLBACK_RATES } from "./lineup";
 
 /* ------------------------------------------------------------------------------------------- the matchup file */
@@ -58,6 +60,40 @@ export interface MatchupFile {
   hands: Record<Hand, number[]>;
   /** How often a start happened: an announced probable, and a projected one by days ahead (1 = today). */
   rotation: { probableHit: number; daysAhead: Record<string, number> };
+}
+
+const COUNTS_BY_HAND = z.object({ A: z.array(z.number()).optional(), L: z.array(z.number()).optional(), R: z.array(z.number()).optional() });
+const MATCHUP_FILE_SHAPE = z.object({
+  version: z.string().min(1),
+  season: z.number().int(),
+  madeAt: z.string().regex(ISO_DAY),
+  source: z.string(),
+  model: z.object({
+    arm: z.enum(["M1", "M2", "none"]),
+    coefficients: z.record(z.string(), z.number()),
+    constants: z.object({
+      wobaWeights: z.object({ ubb: z.number(), hbp: z.number(), b1: z.number(), b2: z.number(), b3: z.number(), hr: z.number() }),
+      priorSeasonWeight: z.number(),
+      kTeam: z.object({ woba: z.number(), k: z.number() }),
+      kHand: z.number(),
+      kPark: z.number(),
+      parkSeasons: z.number(),
+      homeCenter: z.number(),
+    }),
+    fit: z.record(z.string(), z.unknown()).optional(),
+  }),
+  priorSeason: z.number().int(),
+  counts: z.array(z.string()),
+  teams: z.record(z.string(), COUNTS_BY_HAND),
+  league: COUNTS_BY_HAND,
+  parks: z.record(z.string(), z.object({ woba: z.number(), k: z.number(), pa: z.number(), home: z.number().optional() })),
+  hands: z.object({ L: z.array(z.number()), R: z.array(z.number()) }),
+  rotation: z.object({ probableHit: z.number(), daysAhead: z.record(z.string(), z.number()) }),
+});
+
+/** The matchup file checked against its shape (audit H-17); `what` names it in the error. */
+export function parseMatchupFile(json: unknown, what = "the matchup file"): MatchupFile {
+  return checkedFile<MatchupFile>(MATCHUP_FILE_SHAPE, json, what);
 }
 
 const toCounts = (arr: readonly number[] | undefined, order: readonly string[]): BatCounts => {

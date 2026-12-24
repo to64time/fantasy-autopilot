@@ -89,6 +89,13 @@ export const directoryHash = (conversations: readonly unknown[], users: readonly
 
 export interface SlackConfig {
   workspace?: string;
+  /**
+   * The league's workspace id (`auth.test` team_id): a read token for any other workspace is refused before anything is
+   * read (audit Dec 22 2026, H-06, as the baseball read does).
+   */
+  workspaceId?: string;
+  /** Workspaces whose token is never the Hawks' (the baseball league's above all): refused even with no `workspaceId`. */
+  notWorkspaces?: string[];
   owners: Record<string, string>;
   /** Slack accounts that are no franchise (news feed, agents): id → what it is (Kyle, Nov 5 2026). */
   notTeams?: Record<string, string>;
@@ -97,7 +104,29 @@ export interface SlackConfig {
 
 export function slackConfig(): SlackConfig {
   const raw = JSON.parse(readFileSync(repoFile("leagues/hawks/slack.json"), "utf8")) as Partial<SlackConfig>;
-  return { ...(raw.workspace ? { workspace: raw.workspace } : {}), owners: raw.owners ?? {}, notTeams: raw.notTeams ?? {}, nicknames: raw.nicknames ?? {} };
+  return {
+    ...(raw.workspace ? { workspace: raw.workspace } : {}),
+    ...(raw.workspaceId ? { workspaceId: raw.workspaceId } : {}),
+    ...(raw.notWorkspaces?.length ? { notWorkspaces: raw.notWorkspaces } : {}),
+    owners: raw.owners ?? {},
+    notTeams: raw.notTeams ?? {},
+    nicknames: raw.nicknames ?? {},
+  };
+}
+
+/** Why a token's workspace is not the Hawks' league (`slack.json` workspaceId / notWorkspaces), or undefined when it is. */
+export function notHawksWorkspace(config: Pick<SlackConfig, "workspaceId" | "notWorkspaces">, teamId: string): string | undefined {
+  if ((config.notWorkspaces ?? []).includes(teamId)) return "another league's workspace";
+  if (config.workspaceId && config.workspaceId !== teamId) return "not The Dynasty Association's workspace";
+  return undefined;
+}
+
+/** The read token is for another workspace (audit H-06): one non-blocking exception and one push, nothing read. */
+export class WrongHawksWorkspaceError extends Error {
+  constructor(readonly teamId: string, readonly team: string | undefined, why: string) {
+    super(`SLACK_USER_TOKEN belongs to ${team ?? teamId} (${why}): put Kyle's token for The Dynasty Association in it (docs/SETUP.md §11)`);
+    this.name = "WrongHawksWorkspaceError";
+  }
 }
 
 /**
@@ -226,6 +255,11 @@ export function replyGroups(talk: LeagueTalk, closes: readonly OfferClose[], now
 export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackResult> {
   const days = deps.days ?? 30;
   const config = deps.config ?? slackConfig();
+  // Whose token, first (audit Dec 22 2026, H-06): a token for any other workspace is refused before anything is read,
+  // and Kyle's own posts are known by the token's user id, not only by a display name that names the Hawks.
+  const identity = deps.client.whoami ? await deps.client.whoami() : undefined;
+  const wrong = identity ? notHawksWorkspace(config, identity.teamId) : undefined;
+  if (identity && wrong) throw new WrongHawksWorkspaceError(identity.teamId, identity.team, wrong);
   const prev = await latestPayload<SlackMessagesSnapshot>(db, SLACK_MESSAGES_KIND);
   const backfill = !prev;
   // Slack's `after:` leaves that day out; two days back from the newest message seen covers a late reply (de-duplicated).
@@ -290,7 +324,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     const window = [...stored.filter((s) => s.fetchedAt.getTime() >= windowSince).flatMap((s) => s.messages), ...fresh];
     const seen = new Set<string>();
     const messages = window.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
-    talk = parseLeagueTalk({ messages, conversations, users, teams: talkTeams(league?.payload), ...(league ? { myTeamId: league.payload.myTeamId } : {}), owners: config.owners, notTeams: Object.keys(config.notTeams ?? {}), nicknames: config.nicknames, now: deps.now, days });
+    talk = parseLeagueTalk({ messages, conversations, users, teams: talkTeams(league?.payload), ...(league ? { myTeamId: league.payload.myTeamId } : {}), ...(identity ? { me: identity.userId } : {}), owners: config.owners, notTeams: Object.keys(config.notTeams ?? {}), nicknames: config.nicknames, now: deps.now, days });
     // The trade offers to Kyle among the posts, each player with his FODS contract (Kyle, Nov 25 2026). A failure here
     // costs the offers, never the talk or its pushes.
     try {
@@ -551,7 +585,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
 /** A failed read: Slack refusing the token (or no token) is a non-blocking exception and one push; anything else is just logged. */
 export async function slackReadFailed(db: Db, error: unknown, deps: { notify: (title: string, body: string) => Promise<void> }): Promise<{ kind: "auth" | "other"; message: string; raised: boolean }> {
   const message = (error as Error).message ?? String(error);
-  const auth = error instanceof SlackAuthError || error instanceof MissingSlackTokenError;
+  const auth = error instanceof SlackAuthError || error instanceof MissingSlackTokenError || error instanceof WrongHawksWorkspaceError;
   if (!auth) return { kind: "other", message, raised: false };
   const raised = await raiseException(db, { leagueId: HAWKS, kind: SLACK_EXCEPTION, message, blocks: false });
   if (raised.created) await deps.notify("Hawks: Slack needs a new token", `${message}. Add or refresh SLACK_USER_TOKEN on Trigger.dev (docs/SETUP.md §11); lineups are not affected.`).catch(() => undefined);

@@ -25,7 +25,7 @@
  * raise may pass the walk-away by his share. When AAA's auctions close at one fixed time, an "answer" target nobody has
  * bid on opens before it (`closeAt`, `lastCallHours`), not after.
  */
-import { BID_STEP_POINTS, aavForPoints, bidPoints } from "@fa/rules";
+import { aavForPoints, bidPoints, pointsToBeat } from "@fa/rules";
 import { pacificDay } from "../nba/calendar";
 
 export interface OffseasonBidPlan {
@@ -136,8 +136,11 @@ export interface MarketEntry {
   fodsId?: string;
   /** The fantasy team he is on: signed. */
   fantasyTeam?: string;
-  /** The high bid (exact from the Bid History when shown), with its terms and time when the history gave them. */
-  high?: { team: string; points: number; years?: number; aav?: number; at?: string };
+  /**
+   * The high bid (exact from the Bid History when shown), with its terms and time when the history gave them; `exact:
+   * false` when only the page's rounded header gave it (audit X-16: `pointsToBeat`).
+   */
+  high?: { team: string; points: number; exact?: boolean; years?: number; aav?: number; at?: string };
   /** When his auction ends (FODS's clock), when shown. */
   endsAt?: string;
   /**
@@ -163,6 +166,8 @@ export interface LedgerBid {
   byKyle?: boolean;
   /** The reason a failed row gave (an outbid shows the points a raise needs). */
   note?: string;
+  /** The end of his auction when the ask was made: its Approve ran out with it (audit U-07). */
+  endsAt?: string;
   updatedAt: Date;
 }
 
@@ -205,6 +210,8 @@ export interface ProposedBid {
   vs?: { team: string; points: number };
   /** Past the plan's walk-away against this rival, as Kyle allowed (`state.stretch`). */
   stretch?: { rival: string; walkAwayAav: number };
+  /** When his auction ends, when FODS shows it and it is ahead: the ask's Approve runs out no later (audit U-07). */
+  endsAt?: string;
 }
 
 export interface ProposedRestructure {
@@ -235,6 +242,16 @@ const OPEN = new Set(["proposed", "awaiting_approval", "alerted", "submitted"]);
 /** Open asks a newer one may replace: not yet approved (an approved one is read first at the send and fails clean). */
 const REPLACEABLE = new Set(["proposed", "awaiting_approval"]);
 const money = (n: number) => `$${(n / 1e6).toFixed(2)}M`;
+/** A time for Kyle, in Pacific time ("Mon, Jan 4, 11:59 PM PT"). */
+export const ptTime = (iso: string) => `${new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" })} PT`;
+/** What Reject on a bid means today (audit U-07: said on the ask; whether it should mean "not at this price" is Kyle's). */
+export const REJECT_MEANS = "Reject turns him down for the offseason: he is not asked again, and the plan's next backup is asked instead";
+/**
+ * A bid's whole commitment, every year at its AAV (audit D-28): "$10.15M in all". Shown beside the AAV wherever a bid
+ * asks for Kyle's Approve, since the walk-away prices 2027 at his worth to Gwinnett and the later years at his league
+ * value, so a long deal's total can sit well above the 2027 worth the reason names.
+ */
+export const commitmentText = (years: number, aav: number) => `${money(years * aav)} in all`;
 /** An approval Kyle let lapse is asked again after this long. */
 const EXPIRED_QUIET_MS = 2 * 86_400_000;
 /** A failed send (not an outbid) is tried again after this long. */
@@ -287,8 +304,9 @@ export function bidsOut(plan: Pick<OffseasonMovesPlan, "bids" | "team" | "season
     const rows = newestFirst(key);
     const last = rows[0];
     const m = state.market.find((x) => nameKey(x.player) === key);
-    // Signed: with Gwinnett his contract is on FODS's payroll; with anyone else the bid is over.
-    if (m?.fantasyTeam) continue;
+    // Signed: with Gwinnett his contract is on FODS's payroll (his page says so, or Gwinnett's roster page carries his
+    // salary for the season: audit D-05); with anyone else the bid is over.
+    if (m?.fantasyTeam || signed(key)) continue;
     if (last && OPEN.has(last.status)) {
       out.set(key, last.aav);
       continue;
@@ -333,7 +351,8 @@ export function payrollWithBid(
 export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonState): OffseasonMovesOutcome {
   const now = state.now.getTime();
   const day = pacificDay(state.now);
-  const lastCall = state.closeAt !== undefined && Number.isFinite(Date.parse(state.closeAt)) && now >= Date.parse(state.closeAt) - (state.lastCallHours ?? 36) * 3_600_000;
+  // Only while the close is still ahead (audit D-15): a close already past opens nothing.
+  const lastCall = state.closeAt !== undefined && Number.isFinite(Date.parse(state.closeAt)) && now < Date.parse(state.closeAt) && now >= Date.parse(state.closeAt) - (state.lastCallHours ?? 36) * 3_600_000;
   const late = (plan.lateFrom !== undefined && day >= plan.lateFrom) || lastCall;
   const ceiling = plan.budget.taxLine + plan.budget.overMax;
   const contractOf = (name: string) => state.contracts[nameKey(name)];
@@ -377,12 +396,14 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
       continue;
     }
     const replaceable = last && REPLACEABLE.has(last.status) && last.id ? last : undefined;
-    if (m?.fantasyTeam) {
+    // On Gwinnett's roster page with a salary for the season: won, his contract is on FODS's payroll (audit D-05).
+    const signedHere = isNum(contractOf(b.player)?.[String(plan.season)]);
+    if (m?.fantasyTeam || signedHere) {
       // Signed: with Gwinnett, his contract is on FODS's payroll already; with anyone else, he is gone.
-      if (nameKey(m.fantasyTeam) === nameKey(plan.team.name)) wait(`signed with ${plan.team.name}`, 0);
+      if (signedHere || nameKey(m!.fantasyTeam!) === nameKey(plan.team.name)) wait(`signed with ${plan.team.name}`, 0);
       else {
-        if (replaceable) out.supersede.push({ id: replaceable.id!, player: b.player, why: `${m.fantasyTeam} signed him: the ask is moot` });
-        gone(`signed with ${m.fantasyTeam}: lost`);
+        if (replaceable) out.supersede.push({ id: replaceable.id!, player: b.player, why: `${m!.fantasyTeam} signed him: the ask is moot` });
+        gone(`signed with ${m!.fantasyTeam}: lost`);
       }
       continue;
     }
@@ -397,7 +418,7 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
     // An ask still waiting for Kyle's tap that another team's bid has passed since: it could only fail at the send, so a
     // new one (a point over the new high, if the walk-away allows) replaces it.
     const passed =
-      replaceable && m?.found && !m.readError && m.high && nameKey(m.high.team) !== nameKey(plan.team.name) && replaceable.points < Math.round((m.high.points + BID_STEP_POINTS) * 100) / 100 - 0.005;
+      replaceable && m?.found && !m.readError && m.high && nameKey(m.high.team) !== nameKey(plan.team.name) && replaceable.points < pointsToBeat(m.high) - 0.005;
     if (passed) out.supersede.push({ id: replaceable!.id!, player: b.player, why: `${m!.high!.team} bid ${m!.high!.points.toFixed(2)} points since: your ${replaceable!.years}y ${money(replaceable!.aav)} (${replaceable!.points.toFixed(2)}) can no longer win` });
     else if (last && OPEN.has(last.status)) {
       wait(last.status === "submitted" ? `your Approve is in: ${money(last.aav)} x ${last.years} is being sent` : `waiting on your Approve: ${last.years}y ${money(last.aav)} (${last.points.toFixed(1)} points)`, last.aav);
@@ -423,7 +444,10 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
       wait(`your bid (${confirmed.years}y ${money(confirmed.aav)}) was confirmed, but FODS shows no bid on him now: check his page`, confirmed.aav);
       continue;
     }
-    if (last?.status === "expired" && now - last.updatedAt.getTime() < EXPIRED_QUIET_MS) {
+    // An ask whose Approve ran out with his auction's end (audit U-07) did not lapse on Kyle: if the auction goes on (a
+    // bid moved its end), it is asked again now.
+    const endedWithAuction = !!last?.endsAt && Date.parse(last.endsAt) <= last.updatedAt.getTime() + 60_000;
+    if (last?.status === "expired" && !endedWithAuction && now - last.updatedAt.getTime() < EXPIRED_QUIET_MS) {
       wait("the last ask lapsed without your tap: asked again in two days", b.role === "primary" ? b.aav : 0);
       continue;
     }
@@ -438,7 +462,7 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
       continue;
     }
     const planPoints = bidPoints(b.years, b.aav);
-    const needed = m.high ? Math.round((m.high.points + BID_STEP_POINTS) * 100) / 100 : planPoints;
+    const needed = m.high ? pointsToBeat(m.high) : planPoints;
     const aav = planPoints >= needed ? b.aav : aavForPoints(b.years, needed);
     // Kyle's allowance past the walk-away, against the one rival it names and only while that rival is the high bidder.
     const st = state.stretch?.[key];
@@ -462,7 +486,9 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
     const points = bidPoints(b.years, aav);
     const terms = m.high?.years && m.high.aav ? ` (${m.high.years}y ${money(m.high.aav)})` : "";
     const over = m.high
-      ? `${m.high.team} holds ${m.high.points.toFixed(2)} points${terms}; this is a point over`
+      ? m.high.exact === false
+        ? `${m.high.team} holds about ${m.high.points.toFixed(0)} points (FODS's rounded figure; his Bid History did not read)${terms}; this is a point over the next whole number`
+        : `${m.high.team} holds ${m.high.points.toFixed(2)} points${terms}; this is a point over`
       : b.open === "answer"
         ? lastCall && !(plan.lateFrom !== undefined && day >= plan.lateFrom)
           ? `no bid on him yet, and AAA's auctions close within ${state.lastCallHours ?? 36} hours: opened at the plan's price`
@@ -477,10 +503,11 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
       points,
       maxAav: walk,
       kind,
-      why: `${b.why ?? b.role}. ${over}. Walk-away ${b.years}y ${money(b.walkAwayAav)}${past ? `; this is ${money(aav - b.walkAwayAav)} past it, inside the ${money(past.aav)} you allowed against ${past.rival} (${past.why})` : ""}; 2027 payroll after ${money(after)} of ${money(ceiling)}`,
+      why: `${b.why ?? b.role}. ${over}. Walk-away ${b.years}y ${money(b.walkAwayAav)} (${commitmentText(b.years, b.walkAwayAav)})${past ? `; this is ${money(aav - b.walkAwayAav)} past it, inside the ${money(past.aav)} you allowed against ${past.rival} (${past.why})` : ""}; 2027 payroll after ${money(after)} of ${money(ceiling)}`,
       payrollAfter: after,
       ...(m.high ? { vs: { team: m.high.team, points: m.high.points } } : {}),
       ...(past ? { stretch: { rival: past.rival, walkAwayAav: b.walkAwayAav } } : {}),
+      ...(m.endsAt && Date.parse(m.endsAt) > now ? { endsAt: m.endsAt } : {}),
     });
     held += aav;
   }
@@ -522,13 +549,13 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
 /** The morning's push: what waits for Kyle's Approve, in a few lines; undefined when nothing does. */
 export function offseasonMovesPush(o: OffseasonMovesOutcome): { title: string; body: string } | undefined {
   const lines = [
-    ...o.bids.map((b) => `• ${b.kind === "raise" ? "Raise" : "Bid"}: ${b.player} ${b.years}y ${money(b.aav)} (${b.points.toFixed(1)} pts${b.vs ? `, over ${b.vs.team} at ${b.vs.points.toFixed(1)}` : ""}; walk-away ${money(b.maxAav)}${b.stretch ? ", stretched" : ""})`),
+    ...o.bids.map((b) => `• ${b.kind === "raise" ? "Raise" : "Bid"}: ${b.player} ${b.years}y ${money(b.aav)}, ${commitmentText(b.years, b.aav)} (${b.points.toFixed(1)} pts${b.vs ? `, over ${b.vs.team} at ${b.vs.points.toFixed(1)}` : ""}; walk-away ${money(b.maxAav)}, ${commitmentText(b.years, b.maxAav)}${b.stretch ? ", stretched" : ""})${b.endsAt ? `, auction ends ${ptTime(b.endsAt)}` : ""}`),
     ...(o.restructure ? [`• Restructure: ${o.restructure.player} ${money(o.restructure.amount)} from ${o.restructure.fromYear} to ${o.restructure.toYear}`] : []),
   ];
   if (!lines.length) return undefined;
   const n = lines.length;
   return {
     title: `Gwinnett: ${n} offseason move${n > 1 ? "s" : ""} for your Approve`,
-    body: `${lines.slice(0, 5).join("\n")}${n > 5 ? `\n…and ${n - 5} more` : ""}\nEach goes on FODS only after your Approve.${o.payroll.after !== undefined ? ` 2027 payroll with them: ${money(o.payroll.after)} of ${money(o.ceiling)}.` : ""}`,
+    body: `${lines.slice(0, 5).join("\n")}${n > 5 ? `\n…and ${n - 5} more` : ""}\nEach goes on FODS only after your Approve.${o.payroll.after !== undefined ? ` 2027 payroll with them: ${money(o.payroll.after)} of ${money(o.ceiling)}.` : ""}${o.bids.length ? ` ${REJECT_MEANS.replace(/^Reject /, "Reject on a bid ")}.` : ""}`,
   };
 }

@@ -1,3 +1,4 @@
+import { pacificDay } from "@fa/core";
 /**
  * The Hawks' deadline calendar (Operations, docs/HAWKS-FRONT-OFFICE.md): `leagues/hawks/calendar.json`, every date
  * quoted from its source. The worker copies it into the nightly `hawks-league` snapshot (the site reads it there);
@@ -75,7 +76,4 @@ export function whenText(d: UpcomingDeadline): string {
   return d.daysLeft === 0 ? `${day} (today)` : d.daysLeft === 1 ? `${day} (tomorrow)` : `${day} (in ${d.daysLeft} days)`;
 }
 
-/** The calendar day in Pacific time ("YYYY-MM-DD"). */
-export function pacificDay(now: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(now);
-}
+export { pacificDay };

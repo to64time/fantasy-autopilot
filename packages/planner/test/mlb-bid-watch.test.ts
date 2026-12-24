@@ -129,24 +129,56 @@ describe("the auctions", () => {
 
   it("read AAA's clock: 48 hours from the last bid, one fixed close, or not yet known", () => {
     const a = auctionsOf(pending, offseasonBids(history, config.offseasonFrom, "AAA"), "AAA");
-    expect(readClock(a)).toMatchObject({ kind: "rolling", hours: 48 });
+    expect(readClock(a, NOW)).toMatchObject({ kind: "rolling", hours: 48 });
     const fixedEnd = "2027-01-05T07:59:00.000Z";
-    expect(readClock(a.map((x) => ({ ...x, endsAt: fixedEnd })))).toEqual({ kind: "fixed", closeAt: fixedEnd, note: expect.stringMatching(/fixed time \(Mon, Jan 4, 11:59 PM PT\)/) });
-    expect(readClock([])).toMatchObject({ kind: "unknown" });
+    expect(readClock(a.map((x) => ({ ...x, endsAt: fixedEnd })), NOW)).toEqual({ kind: "fixed", closeAt: fixedEnd, note: expect.stringMatching(/fixed time \(Mon, Jan 4, 11:59 PM PT\)/) });
+    expect(readClock([], NOW)).toMatchObject({ kind: "unknown" });
+  });
+
+  it("never calls the clock fixed on one odd auction or mixed evidence, nor on a close already past (audit D-15)", () => {
+    const a = auctionsOf(pending, offseasonBids(history, config.offseasonFrom, "AAA"), "AAA");
+    // The audit's case: one auction's newest bid is missing from the history, so its end reads 80 hours after its last.
+    const odd = a.map((x) => (x.playerId === SP ? { ...x, bids: x.bids.map((b) => ({ ...b, at: "2027-01-01T12:00:00.000Z" })) } : x));
+    expect(readClock(odd, NOW)).toMatchObject({ kind: "unknown" });
+    // One auction alone far past 48 hours: unknown, no longer "fixed".
+    expect(readClock(odd.filter((x) => x.playerId === SP), NOW)).toMatchObject({ kind: "unknown" });
+    // Two sharing an end, but one of them 48 hours after its last bid: mixed, unknown.
+    const shared = plus48("2027-01-02T21:00:00.000Z");
+    expect(readClock(a.filter((x) => x.playerId !== SS).map((x) => ({ ...x, endsAt: shared })), NOW)).toMatchObject({ kind: "unknown" });
+    // A fixed close that has passed: no live auction, unknown.
+    const fixedEnd = "2027-01-05T07:59:00.000Z";
+    expect(readClock(a.map((x) => ({ ...x, endsAt: fixedEnd })), new Date("2027-01-05T08:30:00Z"))).toMatchObject({ kind: "unknown" });
   });
 
   it("lay the newest pages over the morning's read, keep a signing, and mark a closed auction ended", () => {
+    const ssEnd = plus48("2027-01-02T18:00:00.000Z");
     const morning = [
-      { player: "Free Shortstop", found: true, fodsId: SS, high: { team: ME, points: 43.2 } },
+      { player: "Free Shortstop", found: true, fodsId: SS, high: { team: ME, points: 43.2 }, endsAt: ssEnd },
       { player: "Free Starter", found: true, fodsId: SP },
       { player: "Free Outfielder", found: true, fodsId: OF, fantasyTeam: DUR },
     ];
     const a = auctionsOf(pending.slice(1), offseasonBids(history, config.offseasonFrom, "AAA"), "AAA");
-    const m = overlayMarket(morning, plan, a);
+    const m = overlayMarket(morning, plan, a, new Date(Date.parse(ssEnd) + 60_000));
     expect(m.find((x) => x.player === "Free Shortstop")).toMatchObject({ high: { team: JAX, points: 50.4, years: 2, aav: 14_000_000 }, ended: true });
     expect(m.find((x) => x.player === "Free Starter")).toMatchObject({ high: { team: DUR, points: 44.16 }, endsAt: plus48("2027-01-02T20:00:00.000Z") });
     expect(m.find((x) => x.player === "Free Starter")!.ended).toBeUndefined();
     expect(m.find((x) => x.player === "Free Outfielder")).toEqual(morning[2]);
+  });
+
+  it("never takes an auction as closed only because he is gone from the pending page (audit X-09)", () => {
+    const ssEnd = plus48("2027-01-02T18:00:00.000Z");
+    const bids = offseasonBids(history, config.offseasonFrom, "AAA");
+    // The pending page read empty (FODS changed its table, or a bad read) while his auction has a day to go.
+    const none = auctionsOf([], bids, "AAA");
+    const before = new Date(Date.parse(ssEnd) - 24 * 3_600_000);
+    const known = overlayMarket([{ player: "Free Shortstop", found: true, fodsId: SS, endsAt: ssEnd }], plan, none, before);
+    expect(known.find((x) => x.player === "Free Shortstop")).toMatchObject({ high: { team: JAX, points: 50.4 }, endsAt: ssEnd });
+    expect(known.find((x) => x.player === "Free Shortstop")!.ended).toBeUndefined();
+    // No end FODS ever showed for him: he stays open, with the history's high bid.
+    const unknown = overlayMarket([{ player: "Free Shortstop", found: true, fodsId: SS }], plan, none, new Date(Date.parse(ssEnd) + 86_400_000));
+    expect(unknown.find((x) => x.player === "Free Shortstop")!.ended).toBeUndefined();
+    // Past the end he showed: closed.
+    expect(overlayMarket([{ player: "Free Shortstop", found: true, fodsId: SS, endsAt: ssEnd }], plan, none, new Date(Date.parse(ssEnd) + 1)).find((x) => x.player === "Free Shortstop")).toMatchObject({ ended: true });
   });
 });
 
@@ -173,6 +205,21 @@ describe("watchBids", () => {
     expect(sp.answer).toEqual({ points: 45.16, aav: 9_410_000, within: "past" });
     expect(sp.stretch).toBeUndefined();
     expect(w.targets.find((t) => t.player === "Free Outfielder")!.state).toBe("no bids");
+  });
+
+  it("closes a target only when the pending page read, he left it and the end it showed has passed (audit X-09)", () => {
+    const ssEnd = plus48("2027-01-02T18:00:00.000Z");
+    const gone = pending.slice(1);
+    const previous = { seen: [], clock: { kind: "rolling" as const, hours: 48, note: "" }, builtAt: "2027-01-02T17:30:00.000Z", live: [{ player: "Free Shortstop", endsAt: ssEnd, high: JAX, mine: false }] };
+    const state = (o: { pending?: PendingAuction[]; now: Date; prev?: typeof previous }) => watchBids({ now: o.now, pass: "p", config, plan, read: { readAt: o.now.toISOString(), ...(o.pending ? { pending: o.pending } : {}), history, missed: [] }, values, rosters, ...(o.prev ? { previous: o.prev } : {}) }).targets.find((t) => t.player === "Free Shortstop")!;
+    // Gone from a page that read, a day before the end he showed: still Jacksonville's high bid, with the answer priced.
+    expect(state({ pending: gone, now: NOW, prev: previous })).toMatchObject({ state: "rival high", endsAt: ssEnd, answer: { points: 51.4 } });
+    // The pending page did not read: never closed, whatever the clock says.
+    expect(state({ now: new Date(Date.parse(ssEnd) + 60_000), prev: previous }).state).toBe("rival high");
+    // No end ever shown for him: not closed on the page's word alone.
+    expect(state({ pending: gone, now: NOW }).state).toBe("rival high");
+    // Past the end he showed, gone from a page that read: closed.
+    expect(state({ pending: gone, now: new Date(Date.parse(ssEnd) + 60_000), prev: previous }).state).toBe("closed");
   });
 
   it("never stretches past the race value: a player worth little to Jacksonville gets little past the walk-away", () => {

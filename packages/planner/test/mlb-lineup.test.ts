@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseBaseballLineupPage } from "@fa/connector-fods";
-import { parseMlbSchedule, playableGames, teamDays, type TeamDay } from "@fa/ingest";
+import { type MlbRosterEvent, parseMlbSchedule, playableGames, teamDays, type TeamDay } from "@fa/ingest";
 import { loadRuleset } from "@fa/rules";
 import {
-  FALLBACK_RATES, dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, nameKey, planBaseballLineup, projectPlayerDay, readDayRates,
+  FALLBACK_RATES, dayRateFromValues, dayRatesFile, lineupPushText, lineupToSave, mlbAway, nameKey, planBaseballLineup, projectPlayerDay, rateFor, readDayRates, replanLineup,
   type DayRatesFile, type LineupPage, type LineupPageRow,
 } from "../src/mlb/lineup";
 
@@ -48,6 +48,24 @@ describe("day rates from the projection model's values", () => {
     expect(r.byName.has(nameKey("Yunior Marte"))).toBe(false);
     expect(r.byName.get("jose ramirez")?.fodsId).toBe("f3");
     expect(r.byMlbam.get(2)?.rp?.perApp).toBe(1.25);
+  });
+
+  it("finds a player by FODS id, then MLBAM id, then a name only one player holds (audit H-16)", () => {
+    const file = dayRatesFile(
+      [
+        { name: "Yunior Marte", role: "SP", slot: "SP", pts: "100", gs: "10", mlbam_id: "1" },
+        { name: "Yunior Marte", role: "RP", slot: "RP", pts: "50", ip: "40", mlbam_id: "2" },
+        { name: "José Ramírez", role: "H", pts: "500", pa: "650", mlbam_id: "3", fods_id: "f3" },
+        { name: "Jo Adell", role: "H", pts: "300", pa: "500", mlbam_id: "4" },
+      ],
+      { version: "t", season: 2027, source: "test", madeAt: "2026-12-11" },
+    );
+    const r = readDayRates(file);
+    expect(rateFor(r, { fodsId: "f3", name: "Somebody Else" })?.name).toBe("José Ramírez");
+    expect(rateFor(r, { fodsId: "unknown", mlbam: 2, name: "Yunior Marte" })?.role).toBe("RP");
+    expect(rateFor(r, { fodsId: "unknown", name: "Jo Adell" })?.mlbam).toBe(4);
+    expect(rateFor(r, { fodsId: "unknown", name: "Yunior Marte" })).toBeUndefined(); // two players hold the name
+    expect(rateFor(r, { fodsId: "unknown" })).toBeUndefined();
   });
 
   it("covers Gwinnett's whole Lineup page", () => {
@@ -94,6 +112,42 @@ describe("a player's day", () => {
   });
 });
 
+describe("where MLB has a player (audit D-18)", () => {
+  const D = "2026-07-18";
+  const ev = (kind: MlbRosterEvent["kind"], date = D, days?: number): MlbRosterEvent => ({ id: 1, mlbam: 7, name: "X", date, kind, ...(days ? { days } : {}), description: kind });
+  it("MLB's IL, the minors and no club keep him out; a posted order, a probable start or a move back today put him in", () => {
+    const il = new Map([[7, { level: "il" as const, code: "D15" }]]);
+    expect(mlbAway(7, D, day(), il)).toBe("on MLB's 15-day IL");
+    expect(mlbAway(7, D, day(), new Map([[7, { level: "minors" as const, code: "MIN" }]]))).toBe("in the minors (MLB)");
+    expect(mlbAway(7, D, day(), new Map([[7, { level: "none" as const }]]))).toBe("without an MLB club");
+    expect(mlbAway(7, D, day(), new Map([[7, { level: "mlb" as const, code: "A" }]]))).toBeUndefined();
+    expect(mlbAway(7, D, day({ lineup: new Set([7]), postedGames: 1, lineupsPosted: true }), il)).toBeUndefined();
+    expect(mlbAway(7, D, day({ probables: [7] }), il)).toBeUndefined();
+    expect(mlbAway(7, D, day(), il, [ev("il-activated")])).toBeUndefined(); // the roster read lags today's activation
+    expect(mlbAway(7, D, day(), il, [ev("il-activated", "2026-07-17")])).toBe("on MLB's 15-day IL"); // yesterday's: the read decides
+    expect(mlbAway(7, D, day(), new Map([[7, { level: "mlb" as const, code: "A" }]]), [ev("il-placed", D, 10)])).toBe("on MLB's 10-day IL since today");
+    expect(mlbAway(7, D, day(), undefined, [ev("optioned")])).toBe("optioned to the minors today");
+    expect(mlbAway(undefined, D, day(), il)).toBeUndefined();
+    expect(mlbAway(8, D, day(), il)).toBeUndefined(); // not read: not known
+  });
+
+  it("a reliever MLB has on its IL scores nothing and loses his RP slot to a healthy one; a posted hitter plays", () => {
+    const base = planBaseballLineup({ page, ruleset, rates, clubs });
+    const stewart = row("Brock Stewart");
+    expect(base.lineup.find((a) => a.id === stewart.id)?.slot).toBe("RP");
+    const mlbam = rates.byFods.get(stewart.id)!.mlbam!;
+    const p = planBaseballLineup({ page, ruleset, rates, clubs, mlbLevels: new Map([[mlbam, { level: "il", code: "D15" }]]) });
+    expect(p.lineup.find((a) => a.id === stewart.id)?.slot).toBe("BENCH");
+    expect(p.players.find((x) => x.id === stewart.id)).toMatchObject({ value: 0, why: "on MLB's 15-day IL" });
+    expect(p.lineup.filter((a) => a.slot === "RP")).toHaveLength(4);
+    expect(p.total).toBe(35.3);
+    // Ketel Marte is in Arizona's posted order: a stale IL read never benches him.
+    const marte = rates.byFods.get(row("Ketel Marte").id)!.mlbam!;
+    const q = planBaseballLineup({ page, ruleset, rates, clubs, mlbLevels: new Map([[marte, { level: "il", code: "D10" }]]) });
+    expect(q.lineup.find((a) => a.id === row("Ketel Marte").id)?.slot).toBe("2B");
+  });
+});
+
 describe("Gwinnett's lineup on a game day (FODS's page, Jul 18 2026's games)", () => {
   const plan = planBaseballLineup({ page, ruleset, rates, clubs });
   const slotOf = (name: string) => plan.lineup.find((a) => a.id === row(name).id)?.slot;
@@ -125,6 +179,29 @@ describe("Gwinnett's lineup on a game day (FODS's page, Jul 18 2026's games)", (
     const p = planBaseballLineup({ page: locked, ruleset, rates, clubs });
     expect(p.lineup.find((a) => a.id === row("Marcus Semien").id)?.slot).toBe("2B");
     expect(p.lineup.find((a) => a.id === row("Ketel Marte").id)?.slot).not.toBe("2B");
+  });
+
+  it("never moves a row the reader held, and says when the page lets nothing move (audit X-04)", () => {
+    const held: LineupPage = { ...page, rows: page.rows.map((r): LineupPageRow => (r.name === "Ketel Marte" ? { ...r, slot: "DL", held: 'FODS shows him at "DL", a slot the reader does not know: left as he is' } : r)) };
+    const p = planBaseballLineup({ page: held, ruleset, rates, clubs });
+    expect(p.lineup.some((a) => a.id === row("Ketel Marte").id)).toBe(false);
+    expect(p.changes.some((c) => c.id === row("Ketel Marte").id)).toBe(false);
+    expect(p.players.find((x) => x.id === row("Ketel Marte").id)).toMatchObject({ value: 0, why: expect.stringMatching(/does not know/) });
+    expect(p.notes.join(" ")).toMatch(/Left as FODS has them \(a slot the reader does not know\): Ketel Marte \(DL\)/);
+    const allLocked: LineupPage = { ...page, rows: page.rows.map((r): LineupPageRow => ({ ...r, locked: true })) };
+    const q = planBaseballLineup({ page: allLocked, ruleset, rates, clubs });
+    expect(q.changes).toEqual([]);
+    expect(q.notes.join(" ")).toMatch(/FODS's page shows no row the lineup can move \(40 locked, 0 injured, 15 in the minors, 0 held, 0 not in the form\): nothing is changed/);
+  });
+
+  it("re-plans by an approved plan's values: the same page gives the same lineup, a locked row keeps its slot (audit D-20)", () => {
+    const values = Object.fromEntries(plan.players.map((p) => [p.id, p.value]));
+    expect(replanLineup(page, ruleset, { values }).lineup).toEqual(plan.lineup);
+    const lockedMarte: LineupPage = { ...page, rows: page.rows.map((r): LineupPageRow => (r.name === "Ketel Marte" ? { ...r, locked: true } : r)) };
+    const again = replanLineup(lockedMarte, ruleset, { values });
+    expect(again.lineup.find((a) => a.id === row("Ketel Marte").id)?.slot).toBe("BENCH");
+    expect(again.lineup.filter((a) => a.slot === "2B")).toHaveLength(1);
+    expect(again.players.find((p) => p.id === row("Logan Webb").id)?.why).toBe("as approved");
   });
 
   it("starts both probables when the page allows two", () => {

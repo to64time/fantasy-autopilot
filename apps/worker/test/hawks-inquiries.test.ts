@@ -20,6 +20,8 @@ import type { HawksLeagueSnapshot } from "../src/lib/hawks-league";
 const ATL = "ey8ec4urmo1jpsti";
 const NYK = "ntqrpbj7mo1jpstj";
 const config = { owners: {}, nicknames: {} };
+/** The read token\'s `auth.test` (audit H-06): The Dynasty Association, a user id no fixture posts with. */
+const TOKEN = { userId: "U0KYLETOKEN1", teamId: "T022S1CA466", team: "The Dynasty Association" };
 const conversations = [{ id: "D0KNICKSDM0001", kind: "dm" as const, userId: "U0NYK00000001" }];
 const users = [
   { id: "U0NYK00000001", handle: "knicks", displayName: "New York Knicks", isBot: false, deleted: false },
@@ -113,7 +115,7 @@ const latestTalk = async (db: Awaited<ReturnType<typeof openMemoryDb>>["db"]) =>
 describe("trade inquiries on Slack", () => {
   it("the Knicks' DM: the inquiry once with its counters, Bagley once with the version built on him; never as League talk, never twice", async () => {
     const s = await setup();
-    const read = (now: string, messages: SlackMessage[]) => readSlack(s.db, { now: new Date(now), client: new RecordedSlack({ messages, conversations, users }), notify: s.notify, notifyOffer: s.notifyOffer, config, days: 30 });
+    const read = (now: string, messages: SlackMessage[]) => readSlack(s.db, { now: new Date(now), client: new RecordedSlack({ identity: TOKEN,  messages, conversations, users }), notify: s.notify, notifyOffer: s.notifyOffer, config, days: 30 });
     await read("2026-12-01T08:00:00Z", [hello]); // the backfill: nothing pushed
     const r1 = await read("2026-12-01T15:00:00Z", [hello, ask]);
     expect(r1.pushed).toEqual([ask.id]);
@@ -148,11 +150,11 @@ describe("trade inquiries on Slack", () => {
 
   it("an inquiry read over a day after it was posted is not pushed; one Kyle answered before the read still is", async () => {
     const s = await setup();
-    const read = (now: string, messages: SlackMessage[]) => readSlack(s.db, { now: new Date(now), client: new RecordedSlack({ messages, conversations, users }), notify: s.notify, notifyOffer: s.notifyOffer, config, days: 30 });
+    const read = (now: string, messages: SlackMessage[]) => readSlack(s.db, { now: new Date(now), client: new RecordedSlack({ identity: TOKEN,  messages, conversations, users }), notify: s.notify, notifyOffer: s.notifyOffer, config, days: 30 });
     await read("2026-12-01T08:00:00Z", [hello]);
     expect((await read("2026-12-02T15:00:00Z", [hello, ask])).pushed).toEqual([]);
     const t = await setup();
-    const read2 = (now: string, messages: SlackMessage[]) => readSlack(t.db, { now: new Date(now), client: new RecordedSlack({ messages, conversations, users }), notify: t.notify, notifyOffer: t.notifyOffer, config, days: 30 });
+    const read2 = (now: string, messages: SlackMessage[]) => readSlack(t.db, { now: new Date(now), client: new RecordedSlack({ identity: TOKEN,  messages, conversations, users }), notify: t.notify, notifyOffer: t.notifyOffer, config, days: 30 });
     await read2("2026-12-01T08:00:00Z", [hello]);
     // Read once at 7:30 AM PST: the inquiry, Kyle's answer and Bagley together: one push, Bagley in it.
     const r = await read2("2026-12-01T15:30:00Z", [hello, ask, kyle1, bagley, kyle2]);
@@ -167,7 +169,7 @@ describe("trade inquiries on Slack", () => {
     const bare = leagueSnapshot();
     for (const v of Object.values(bare.values!)) delete (v as { dynasty?: unknown }).dynasty;
     const s = await setup(bare);
-    const read = (now: string, messages: SlackMessage[]) => readSlack(s.db, { now: new Date(now), client: new RecordedSlack({ messages, conversations, users }), notify: s.notify, notifyOffer: s.notifyOffer, config, days: 30 });
+    const read = (now: string, messages: SlackMessage[]) => readSlack(s.db, { now: new Date(now), client: new RecordedSlack({ identity: TOKEN,  messages, conversations, users }), notify: s.notify, notifyOffer: s.notifyOffer, config, days: 30 });
     await read("2026-12-01T08:00:00Z", [hello]);
     const r = await read("2026-12-01T15:00:00Z", [hello, ask]);
     expect(r.pushed).toEqual([ask.id]);
@@ -185,6 +187,20 @@ describe("trade inquiries on Slack", () => {
     expect(knicks).toMatchObject({ timeline: "contender", payroll: 216_071_500 });
     expect(knicks.picks.map((p) => p.id)).toEqual(["pick:2030|1|BKN", "pick:2030|2|NY"]);
     expect(input!.salary!(NYK, input!.me.players.filter((p) => p.id === "05qtm"), knicks.players.filter((p) => p.id === "049ki"))).toMatchObject({ verdict: "legal" });
+    await s.close();
+  });
+
+  it("checks no salary on FODS reads over 72 hours old: the same trade is unchecked, so nothing is pitched on it (audit D-17)", async () => {
+    const s = await setup();
+    const ruleset = (await import("@fa/rules")).requireRuleset(JSON.parse((await import("node:fs")).readFileSync(new URL("../../../leagues/hawks/ruleset.v1.json", import.meta.url), "utf8")));
+    const trade = (input: NonNullable<Awaited<ReturnType<typeof inquiryInput>>["input"]>) =>
+      input.salary!(NYK, input.me.players.filter((p) => p.id === "05qtm"), input.teams.find((t) => t.teamId === NYK)!.players.filter((p) => p.id === "049ki"));
+    // Read Tue Dec 1 at 11:39 PM PST: still good Thursday night, too old by Friday morning.
+    const fresh = await inquiryInput(s.db, leagueSnapshot() as HawksLeagueSnapshot, { now: new Date("2026-12-04T07:00:00Z"), ruleset });
+    expect(trade(fresh.input!)).toMatchObject({ verdict: "legal" });
+    const old = await inquiryInput(s.db, leagueSnapshot() as HawksLeagueSnapshot, { now: new Date("2026-12-04T08:00:00Z"), ruleset });
+    expect(trade(old.input!)).toMatchObject({ verdict: "unchecked" });
+    expect(old.input!.teams.find((t) => t.teamId === NYK)!.payroll).toBeUndefined();
     await s.close();
   });
 });

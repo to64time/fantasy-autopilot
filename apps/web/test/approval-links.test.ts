@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actions, history, leagues, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { signApproval } from "@fa/notify";
-import { slackApprover, slackInteract, slackResponseUrl } from "../lib/slack-interact";
+import { NOT_RECORDED, slackApprover, slackInteract, slackResponseUrl } from "../lib/slack-interact";
 
 const holder = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@/lib/db", () => ({ db: () => holder.db }));
@@ -161,6 +161,21 @@ describe("Slack's buttons (audit BUG-038, BUG-040)", () => {
     await close();
   });
 
+  it("a failure to record says so in a fixed sentence; the error's own text goes to the log only (audit S-08)", async () => {
+    const { db, close, id, status } = await waiting();
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    const s = slackDeps(db);
+    const broken = { ...s.deps, db: () => { throw new Error('connect ECONNREFUSED 10.0.0.1:6543 password authentication failed for user "postgres.secret"'); } };
+    await slackInteract(slackRequest(signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() })), broken as never);
+    await s.runDeferred();
+    expect(s.posts).toEqual([{ url: RESPONSE_URL, body: { replace_original: false, text: NOT_RECORDED } }]);
+    expect(NOT_RECORDED).toBe("Not recorded: an error on the site. Try again, or decide on the site's to-do.");
+    expect(s.logs.join("\n")).toContain("ECONNREFUSED");
+    expect(await status()).toBe("awaiting_approval");
+    await close();
+  });
+
   it("checks Slack's signature first, and refuses without a usable APPROVAL_SECRET", async () => {
     const { db, close, id, status } = await waiting();
     const token = signApproval(SECRET, { actionId: id, decision: "approve", expiresAt: inHour() });
@@ -301,6 +316,27 @@ describe("the link and Slack Approve check the ladder and the approval time, as 
     await t.runDeferred();
     expect(t.posts[0]!.body.text).toMatch(/^Not approved: the time to approve this move ran out/);
     expect(await statusOf(late)).toBe("awaiting_approval");
+    await close();
+  });
+});
+
+describe("a Done from the alert's link or Slack (audit U-08)", () => {
+  it("says the move's page on the site can undo it for 24 hours", async () => {
+    const { db, close, id } = await waiting();
+    vi.stubEnv("APPROVAL_SECRET", SECRET);
+    vi.stubEnv("SLACK_SIGNING_SECRET", SIGNING);
+    // Done takes a by-hand card: both moves wait in `alerted`.
+    await transition(db, { actionId: id, from: "awaiting_approval", to: "alerted", actor: "notifier" });
+    const other = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 9 }, type: "set_lineup", payload: { lineup: [2] }, actor: "planner", firstStep: { to: "alerted", actor: "notifier" } });
+    const link = await POST(new Request("https://site.test/a/x", { method: "POST" }), ctx(signApproval(SECRET, { actionId: id, decision: "done", expiresAt: inHour() })));
+    expect(link.status).toBe(200);
+    expect(await link.text()).toMatch(/^Recorded: done for 1 move \(set_lineup now reported_done\)\. Tapped it by mistake\? You can undo it within 24 hours on the move's page on the site\.$/);
+    const s = slackDeps(db);
+    await slackInteract(slackRequest(signApproval(SECRET, { actionId: other.action.id, decision: "done", expiresAt: inHour() })), s.deps);
+    await s.runDeferred();
+    expect(s.posts[0]!.body.text).toBe("Recorded done for 1 move. Tapped it by mistake? You can undo it within 24 hours on the move's page on the site.");
+    // The link's Done is Kyle's own tap, so the move's page offers Undo for it.
+    expect((await history(db, id)).at(-1)).toMatchObject({ toStatus: "reported_done", actor: "kyle:link" });
     await close();
   });
 });

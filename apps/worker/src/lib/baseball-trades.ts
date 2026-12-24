@@ -58,6 +58,7 @@ import { push } from "./push";
 import { type PitchPayload, type PitchSendResult, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "./pitch-send";
 import { deadlinePitches } from "./baseball-deadline";
 import { DRAFT_PITCH_HOURS, draftPitchStillGood, draftPitches } from "./baseball-draft";
+import { pacificDay } from "@fa/core";
 
 export const GWINNETT = "gwinnett";
 export { BASEBALL_TRADE_AGENT_KIND, BASEBALL_TRADE_TALKS_KIND };
@@ -66,7 +67,6 @@ export const PICK_HOURS: readonly [number, number] = [9, 19];
 /** How Kyle's Slack is named in the pushes. */
 const WHERE = "your AAA Slack";
 
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 const pacificHour = (d: Date) => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(d));
 
 /** `leagues/baseball/trade-offers.json` (the trade finder's offer sheet). Throws when unreadable. */
@@ -327,11 +327,12 @@ export async function planBaseballPitches(db: Db, deps: PlanPitchesDeps): Promis
       const facts = { ideaKey: o.key, source: o.source, priority: o.priority, give, get, gwinnettGainM: o.gwinnettGainM, partnerGainM: o.partnerGainM, neutralBalanceM: o.neutralBalanceM, message: p.text, to, sheetAsOf: sheet.asOf };
       const v = await decideAndRecord(db, move, {
         source: "baseball-trade-agent",
-        actionType: "trade_propose",
-        facts,
         // The run's own clock: quiet hours and the follow-up gap are judged at deps.now, not at whatever the machine's
         // clock says (the tests' fixed day failed in Kyle's real quiet hours, Dec 22 2026).
-        state: { now: deps.now, messagesToCounterpartyToday: rows.filter((r) => r.payload.team === o.team && pacificDay(r.createdAt) === today).length, ...(last ? { lastMessageToCounterparty: new Date(last) } : {}) },
+        now: deps.now,
+        actionType: "trade_propose",
+        facts,
+        state: { messagesToCounterpartyToday: rows.filter((r) => r.payload.team === o.team && pacificDay(r.createdAt) === today).length, ...(last ? { lastMessageToCounterparty: new Date(last) } : {}) },
         ...(deps.warn ? { warn: deps.warn } : {}),
       });
       // Every pitch waits for Kyle's tap (his card: "Slack DM as you", each on his Approve), whatever the tier says.
@@ -387,7 +388,7 @@ async function anySubmitted(db: Db): Promise<boolean> {
  */
 export async function sendBaseballPitches(
   db: Db,
-  deps: { now: Date; token: string | undefined; quietHoursPT?: readonly [number, number]; sender?: (token: string) => Pick<SlackSender, "sendDm"> & { whoami(): Promise<SlackIdentity> }; workspace?: string },
+  deps: { now: Date; token: string | undefined; quietHoursPT?: readonly [number, number]; sender?: (token: string) => Pick<SlackSender, "sendDm" | "openDm"> & { whoami(): Promise<SlackIdentity> }; workspace?: string },
 ): Promise<PitchSendResult[]> {
   if (!(await gwinnettRegistered(db)) || !(await anySubmitted(db))) return [];
   const workspace = deps.workspace ?? baseballSlackConfig().workspace;

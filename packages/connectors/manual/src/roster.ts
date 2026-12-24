@@ -20,6 +20,8 @@ export interface ImportedPlayer extends RosterPlayer {
   bye: boolean;
   /** How the player was matched to the canonical id. */
   matchedVia: string;
+  /** Set when the source's position list does not contain the player file's position (audit D-23); the lineup uses the source's. */
+  positionMismatch?: string;
 }
 
 export interface Unresolved {
@@ -65,11 +67,24 @@ export interface SourceRow {
   name: string;
   yahooId?: string;
   position?: string;
+  /** Every position the source lists for the player ("WR,TE" on Yahoo's team page); `position` is the one used to find him (audit D-23). */
+  positions?: string;
   team?: string;
   status: string;
   bye: boolean;
   projected?: number;
   points?: number;
+}
+
+/**
+ * The positions a lineup may use for a player (audit D-23): the source's own list when it gave one (Yahoo's page is
+ * what accepts or refuses a slot), else the crosswalk's single position. `mismatch` says so when the source's list
+ * does not contain the crosswalk's position.
+ */
+export function listedPositions(listed: string | undefined, crosswalk: FantasyPosition): { positions: FantasyPosition[]; mismatch?: string } {
+  const own = [...new Set((listed ?? "").split(",").map((x) => normalizePosition(x.trim().replace("D/ST", "DEF"))).filter((x): x is FantasyPosition => !!x))];
+  if (!own.length) return { positions: [crosswalk] };
+  return own.includes(crosswalk) ? { positions: own } : { positions: own, mismatch: `Yahoo lists ${own.join(", ")}; the player file has ${crosswalk}` };
 }
 
 function resolveRow(index: PlayerIndex, rs: Ruleset, r: SourceRow): { player: PlayerRecord; via: string } | { reason: string } {
@@ -141,10 +156,12 @@ function build(
       continue;
     }
     const p = res.player;
+    const eligible = listedPositions(r.positions, p.position);
     players.push({
       id: p.id,
       name: p.name,
-      positions: [p.position],
+      positions: eligible.positions,
+      ...(eligible.mismatch ? { positionMismatch: eligible.mismatch } : {}),
       position: p.position,
       // The team the source row shows (Yahoo's label, a paste's code) is today's; the crosswalk's is from its last build
       // and misses every trade or signing since, which moves the player's game, bye and lock (audit BUG-006). A defense is

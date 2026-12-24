@@ -6,6 +6,137 @@ entries as they were written.
 
 ---
 
+## Session 7o (Gwinnett's free-agent lookup, again) — Thu Dec 24, 2026, about 9:45-10:45 AM PST: the branch `claude/project-thread-fw7vcs`
+- The scheduled check after FODS's sign-in came back: the desk read worked (8:43 AM PST), and the morning run (9:10 AM
+  PST, its plan saved 9:25 AM, ceiling $274M, payroll after $273,463,067) proposed no bid. Every target carried the same `readError`: "FODS
+  changed the pending bids: no table and no "No pending bids" (... No MLB pending bids found. ...)". The plan of Dec 23
+  (12:10 PM PST) had the same. Both raised `baseball-market-unread`, which pushed Kyle each morning.
+- Two causes. The audit's X-09 check (batch 5, PR #294) takes a pending-bids page with no table for empty only on
+  FODS's words, and those changed from "No pending bids found." (Dec 10) to "No MLB pending bids found."; the check
+  now takes "no", up to two words, then "bids". And the pending bids were read at all only because FODS's name search
+  (`q`, as FODS's own form sends it since #284) found none of the targets, though the list read by points on Dec 16 had
+  every one of them on its first two pages (Arozarena 1st, Sale 2nd, Laureano 70th). What the search page shows is
+  still unseen (a `fods-page` capture is a database write, which now asks Kyle first); the Dec 11 search fixture
+  ("Abad" found three Abads) suggests a surname search.
+- Fix (`packages/connectors/fods/src/baseball-moves.ts`): `baseballFreeAgentListUrl` (FODS's pager links:
+  `league_id=&page=&type=mlb`), `readBaseballFreeAgentList` (from the top, up to `FREE_AGENT_LIST_PAGES` 4, no further
+  once the players wanted are on it or a page adds no one; a later page that fails ends it, a first page that fails is
+  an error), `searchTerms` (the whole name, then the surname without Jr./Sr./II-V). `findLeagueFreeAgent` takes options
+  (`pendingBids`, `list`, `listPages`): the caller's list first, the whole-name search, the surname search (one that
+  does not read leaves the first's answer), the pending bids, then the list read here when no list was given; pending
+  bids that did not read and no find throw, as X-09 meant. The morning market read (`apps/worker/src/lib/baseball-moves.ts`
+  `readOffseasonMarket`) reads the list once for every target, warns when it does not read, and searches only the ones
+  not on it; the bid sender uses the same lookup, so an approved bid finds its player. New fixtures:
+  `free-agents-aaa-page-2-2026-12-16.html` (three rows of the real page 2 with its pager) and
+  `bids-pending-aaa-empty-2026-12-24.html` (rebuilt from the page's text in the worker's error, said in the file).
+- Waits on Kyle's merge and one jobs deploy from his PC. Then: the next morning's `baseball-moves-plan` should have
+  Sale 2y $14.74M and Bohm 5y $9.64M as `fa_bid` rows awaiting his Approve and close the notice.
+- Docs: HANDOFF (Broken or waiting), BASEBALL-OFFSEASON-AUTOPILOT (the market read), ARCHITECTURE (the lookup and the
+  empty pending page), DECISIONS (his Dec 22 card on PR #284, missing until now).
+
+---
+
+## Session 7n, continued (the baseball model v5, batch 2) — Wed Dec 23, 2026, about 1:30-2:45 PM PST: the local branch `v5-local` on batch 1's head
+- Under Kyle's card "All of it, values first" (12:31 PM PST): batch 2 before Mar 24. The prereg (574363e) before any
+  code: stage 5 the in-season blend (ROS1), stage 6 Double-A (AA1 only for players with no higher line, AA2 in every
+  record; batch 1's gate plus "two and three seasons out no more than 0.5% worse"), stage 7 the spring refresh (SP1,
+  against the stage 6 winner, next season only).
+- Results (`mlb/studies/results/model-v5-2026-12-23.json`): ROS1 rest-of-season RMSE 19.001 → 18.654 (2024 the one
+  season lost; RP −6.7%), K 850 / 290 / 110; on the union of players B1 53.358 / 23.791, AA1 53.166 / 23.765, AA2
+  53.135 / 23.753 (adopted), SP1 52.085 / 23.605 (adopted; every season and group better). B1's rows reproduced
+  exactly first. 2027's spring day is Mar 17 (MLB opens Mar 24), so the spring model is used from Mar 18.
+- Wired in: `project.DOUBLE_A`, the three `-aa` model files, `pt.levels()` in every tool, `pt.model_for` (spring,
+  Double-A, v1), `ros.py` and `mlb/models/ros-v1.json`, `@fa/planner` `mlb/in-season.ts`, `@fa/ingest`
+  `mlb/season-stats.ts`, the lineup run's two season reads behind `lineups.json` `inSeason.on` (false), the values
+  table's unrounded rates, and the day rates for players the playing time leaves at zero (a first candidate dropped 246
+  in-force players; now one).
+- 2027 side tables (`/mnt/project-files/mlb-model-v5/`, each tool's `model-v5/`): 6,066 valued players (5,150),
+  $157,683 a PAR, the same bid players and money moves, a candidate day-rates file (4,899 players). Nothing in force
+  rewritten. International signings not built (no free source).
+- Python tests: 15 new (`mlb/tests/test_model_v5.py`) and one in `test_ros.py`; TS: the in-season tests.
+
+## Session 7n (the baseball model v4, batch 1) — Wed Dec 23, 2026, about 11:20 AM-1:30 PM PST: the branch `claude/project-thread-vcb0e3`
+- Kyle, 11:16 AM PST: "i want you to open a new thread for the mlb model we use"; 11:19: "please do a deep dive on
+  the model and lets find ways to improve it". The deep dive (Claude Doc
+  https://claude.ai/artifact/GpNSxDLRt8MaMoCoa3k1gH): playing time is about 70% of the miss; quality starts the
+  biggest starter-rate miss (the league's share fell from .501 to .325); Coors and the PCL unmodelled; young players
+  under-projected; 138 unprojected players with positive PAR, 102 from Double-A; nine ranked fixes.
+- His card, 12:31 PM PST: "All of it, values first". The prereg (72a78ab, f1a55d4) before any code, one amendment
+  before stage 3 ran (6e645ff: aging ratios relative to each season's league, after the curves fit on 2006-2017 alone
+  read the 2015-17 home-run surge as aging).
+- Results (`mlb/studies/results/model-v4-2026-12-23.json`; B0 pooled points RMSE 60.422, PAR RMSE 27.471): QS v2
+  60.439 / 27.506 and its depth variant failed; parks 60.375 / 27.498 failed (PAR); aging for next season failed,
+  for two and three seasons out passed (69.117 → 69.064, 73.481 → 73.064), adopted as AG-later; the upside map
+  27.471 → 28.039 failed. A found bug fixed: `qs.exact_counts` stopped at Oct 2 (94 of 2022's starts missing).
+- Live after the merge: `mlb/models/aging-v1.json` (every MLB pair 2006-2026), named by `pt.project`, used by
+  `value.season_lines`; `FA_MLB_AGING=flat` undoes it. 2027 values unchanged; side-by-side tables in `model-v4/`
+  folders (values, bids, money). The bid planner on it: same 11 players, prices 4-22% lower; the list in force not
+  rewritten. The money plan on it drops Marte's 2029-30 extension.
+- Python tests: 10 new (`mlb/tests/test_model_v4.py`), all pass.
+
+## Session 7n-b (the rest of the audit merged, the two migrations, the instructions cut down) — Wed Dec 23, 2026, 7:26 AM PST to about noon
+- Kyle, 7:26 AM PST, to "merge all the remaining fixes, make two small updates to the live database, then deploy and
+  restart HypeSeason on your PC": "yes merge". PRs 293, 294, 295, 297 and batch 9 were merged into PR 296's branch
+  (conflicts: imports, and two places in `baseball-moves.ts` / `offseason-moves.ts` where both fixes were kept);
+  `pnpm check` on the whole: 355 files, 3,666 tests. Merged as main 5d07cba; PR 298 followed (3fba538).
+- Migrations 0022 and 0023 applied to the live database in one statement about 11:17 AM PST, after two tries whose
+  confirm prompt nobody answered; checked by a read (the insert guard is on, `reported_done` may step to `alerted`).
+- Kyle, 7:44 AM PST: "dont worry about hype season" (read as: drop the open HypeSeason audit questions, no new fixes).
+- The jobs deploy: the PC session's auto mode blocked `pnpm run deploy` twice ("Destructive or Unwanted Actions"), even
+  with Kyle's "yes do that" attached, so he pasted one PowerShell line himself (deploy, then `restart-loop.cmd`).
+  Production deployed 11:28:27 AM PST from 3fba538; the loop restarted 11:28:36 AM on it, first pass clean.
+- Found on the way: FODS turned the stored login down Dec 22, 11:39 PM PST; every FODS read has been on hold since.
+- O-04 and H-11: CLAUDE.md 52 KB to 12 KB, its old text whole in `docs/RULES-IN-DETAIL.md`; the handoff 85 KB to one
+  page, its old text in `docs/history/handoff-2026-12-22.md`.
+- Dec 24, about 10:10 AM PST: `main` (PR 300) merged into the docs PR 299; the short CLAUDE.md and handoff kept, PR 300's
+  aging line put in `docs/RULES-IN-DETAIL.md`. The first morning on the new jobs checked by reads: every heartbeat there,
+  FODS back since Dec 23, 12:00 PM (Kyle resolved the sign-in notice). Found: FODS reworded the Pick Ledger's protection
+  terms, so every ledger read since Dec 22 is refused.
+- Dec 24, 10:14 AM PST, his card on that: "Fix it, ask before merging". `parseLedgerTerms` reads the new words
+  ("Protected (from POR to NOP): 2029 top-3 protected, then 2030 unprotected.") beside the old ones, and a pick tagged
+  PROTECTED counts as a protection in any words, so the next rewording cannot refuse the page. Tested on the real page
+  the nightly read kept (420 picks; a cut copy is the new fixture). In PR 299; not merged, not deployed.
+
+---
+
+## Session 7m (the audit's batch 2: knowing when something is dead) — Tue Dec 22, 2026, about 8:00 PM PST to late evening: the local branch `audit-batch-2` (stacked on `claude/project-thread-85s77t`)
+- Kyle's "yes lets fix it all" covers it; his rules as in batch 1 (one commit per finding with its ID, tests and
+  dry runs only, no merge, no deploy, no cloud job touched). Nine commits: R-03, R-04, R-01, R-05, R-11, R-18, R-19,
+  R-21, R-10. New: `packages/db/src/jobs-alive.ts` and `browserless-use.ts`; the worker's `lib/planner-retry.ts`,
+  `hawks-skip.ts`, `executor-sweep.ts`, `baseball-market-health.ts`; the site's `/api/cron/jobs-alive` and six daily
+  crons in `apps/web/vercel.json`; SETUP §18 (`CRON_SECRET`).
+- Partly fixed, on purpose: R-05 (nothing is switched off past 90%: which reads go first is Kyle's choice) and R-21
+  (the Hawks' pre-tip run keeps no expiry).
+- `pnpm check`: typecheck and lint clean; 3,465 of 3,469 tests passed, 3 skipped and one failed
+  (`hawks-held.test.ts`, which still expected no notice when Fantrax is busy: R-01 now raises one that holds nothing).
+  The test was updated and its file re-run: 10 of 10 pass.
+- Kyle, 8:24 PM PST, to the coordinator's post asking to merge PRs 291 and 292, deploy and restart the PC loop: "yes
+  merge and deploy". The two were merged into a local copy of main and checked together first (3,443 pass), then
+  merged (main e55f09f). The PC's loop was restarted on it at 8:38 PM (`apps\pc-executor\restart-loop.cmd`, its first
+  Windows run) and the jobs deployed from the PC at 8:41 PM as 20261223.2. The first deploy try stopped with "Project
+  not found": `TRIGGER_PROJECT_REF` is in no file on the PC; the logged-in CLI lists it (SETUP §2 now says so).
+- Batch 2 then went onto the thread's branch from the new main (one import conflict with PR 292 in
+  `hawks-execute.ts`) as PR 296; `pnpm check` passed there: 341 files, 3,490 tests.
+- Batch 9 (cleanup), on the local branch `audit-batch-9` until PR 296 merges: D-22, R-17, H-02, H-12, D-23 fixed;
+  D-08, X-14, H-13, H-15, H-11 partly; R-15 is covered by R-01. Not built, each for a stated reason in `AUDIT.md`:
+  D-09, D-27, X-05, P-01, U-03, O-02, U-04, H-08, H-14, O-04.
+- `AUDIT.md` also marks the other threads' reports: batch 4 and X-08 (PR 292), batch 3 (PR 293; D-11 not built,
+  it waits on Kyle's answer about stale injury data), batch 5 (PR 294), batch 8 (PR 295) and batches 6 and 7 (PR 297;
+  U-08 and U-09 not built).
+
+---
+
+## Audit batch 8 (Gwinnett in-season lineups, before Mar 24) — Tue Dec 22, 2026, about 7:15-8:45 PM PST: the branch `claude/project-thread-c5ygmo`
+- Kyle, Dec 22 2026 (to the audit's summary): "yes lets fix it all"; his Stage 2 rules (one commit per finding, tests
+  and dry runs only, stop when a fix grows, never merge or deploy). Batch 8 of AUDIT.md (Dec 22): X-04, H-16, D-18,
+  R-12, D-19, D-20, D-21, R-23, H-17, H-10, X-13, D-28, one commit each.
+- Left for the answers the audit thread carries: D-21's whole-lineup lock (Justin), X-13's move date (Memphis), H-10's
+  1 SP or 2 (Justin), D-28's walk-away cap (Kyle).
+- Bigger than the audit said, so not done: H-17's rebuild of `leagues/baseball/day-rates-2027.json` from the Dec 17
+  tables (a median 37 points less a player, 17 tests pin the Dec 11 numbers, 94 rostered players drop out, 8 of them
+  Gwinnett's minor leaguers). The rates stay; a check tells Kyle from Feb 1 while they are older than the values.
+- Nothing ran against a live site; `pnpm check` in the container before the PR.
+
 ## Session 7l (the second full audit, and its batch 1: HypeSeason in the playoffs) — Tue Dec 22, 2026, about 4:50-8:00 PM PST: the branch `claude/project-thread-85s77t`
 - Kyle asked for a thorough audit in two stages (read-only first, fixes only on his word). Scope by his card:
   "Everything that is live". Stage 1: 12 reviewers and 6 separate verifiers; `AUDIT.md` replaced the Dec 17 report

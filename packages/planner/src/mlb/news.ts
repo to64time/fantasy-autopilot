@@ -24,6 +24,7 @@
 import type { EspnMlbInjury, MlbAppearance, MlbClub, MlbGame, MlbTransaction, MlbWhere } from "@fa/ingest";
 import type { BaseballRosterPlayer } from "./desk";
 import { playerNameKey } from "./strength";
+import { pacificDay } from "@fa/core";
 
 export const BASEBALL_NEWS_KIND = "baseball-news";
 
@@ -794,8 +795,7 @@ export interface BaseballNewsInput {
   resolved: Record<string, number | null>;
 }
 
-const TZ = "America/Los_Angeles";
-export const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
+export { pacificDay };
 const easternDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 /** The note for an item when there is a fixed thing to say about Gwinnett's side of it. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SlackAuthError, SlackSender, sameSlackText, slackPlainText } from "../src/index";
+import { SlackApiError, SlackAuthError, SlackNoAnswerError, SlackSender, retryableSlackError, sameSlackText, slackPlainText } from "../src/index";
 
 type Answer = Record<string, unknown>;
 function fake(answers: Record<string, Answer | ((body: URLSearchParams) => Answer)>) {
@@ -126,3 +126,25 @@ describe("the re-read's text comparison (audit B-09)", () => {
     expect(slackPlainText("hi <@U0775H13VJ4> in <#C02560R45L7|trade-block>")).toBe("hi @U0775H13VJ4 in #trade-block");
   });
 });
+
+describe("openDm and retryableSlackError (audit Dec 22 2026, R-22)", () => {
+  it("returns a DM id as it is, with no call, and opens a user's DM", async () => {
+    let calls = 0;
+    const fetchFn = (async () => (calls++, new Response(JSON.stringify({ ok: true, channel: { id: "D0OPENED01" } })))) as unknown as typeof fetch;
+    const s = new SlackSender("xoxp-test", { fetchFn });
+    expect(await s.openDm("D095YV7KX6U")).toBe("D095YV7KX6U");
+    expect(calls).toBe(0);
+    expect(await s.openDm("U0775H13VJ4")).toBe("D0OPENED01");
+    expect(s.calls.map((c) => c.method)).toEqual(["conversations.open"]);
+    await expect(s.openDm("C02560R45L7")).rejects.toThrow(/neither a DM/);
+  });
+  it("calls a no-answer or a slow-down retryable, never a refusal", () => {
+    expect(retryableSlackError(new SlackNoAnswerError("conversations.open", "HTTP 503"))).toBe(true);
+    expect(retryableSlackError(new SlackApiError("conversations.open", "ratelimited"))).toBe(true);
+    expect(retryableSlackError(new SlackApiError("conversations.open", "HTTP 429"))).toBe(true);
+    expect(retryableSlackError(new SlackApiError("conversations.open", "user_not_found"))).toBe(false);
+    expect(retryableSlackError(new SlackAuthError("invalid_auth"))).toBe(false);
+    expect(retryableSlackError(new Error("x"))).toBe(false);
+  });
+});
+

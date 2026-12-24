@@ -52,6 +52,16 @@ export function gtdCommentCue(comment: string): GtdCue | undefined {
   return undefined;
 }
 
+/**
+ * A tagged player's note: the status, the injury, and the P(plays) the plan used for it, with the cue word that set it
+ * (audit B-02: the plan's text said "GTD at half" after the cue rates replaced that rule, so a questionable starter at
+ * 0.56 or a doubtful one at 0.03 read as half).
+ */
+export function injuryWhy(status: string, injury: Pick<NbaInjuryRow, "injury" | "comment"> | undefined, availability: number): string {
+  const cue = status === "GTD" && injury?.comment ? gtdCommentCue(injury.comment) : undefined;
+  return `${status}${injury?.injury ? ` (${injury.injury})` : ""}, P(plays) ${availability.toFixed(2)}${cue ? ` (${cue})` : ""}`;
+}
+
 export interface ExpectationInput {
   ruleset: Ruleset;
   /** The player's position for scoring (any eligible token; the Hawks score every position alike). */
@@ -115,7 +125,7 @@ export function dailyExpectation(input: ExpectationInput): Expectation {
   if (input.onIl) return { expected: 0, perGame, availability: 0, games: played.length, note: "on IL (FODS)", minutesFallback: placeholder };
   const status = input.injury?.fantasyStatus;
   const availability = status ? availabilityFactor(status, input.injury?.comment) : 1;
-  const why = status ? `${status}${input.injury?.injury ? ` (${input.injury.injury})` : ""}` : "healthy";
+  const why = status ? injuryWhy(status, input.injury, availability) : "healthy";
   const unit = placeholder ? "min" : "pts";
   const note = `${why}; ${perGame.toFixed(1)} ${unit}/g over ${played.length}${prior}${placeholder ? "; minutes stand in for points until the scoring is fitted" : ""}`;
   return { expected: Math.round(availability * perGame * 100) / 100, perGame, availability, games: played.length, note, minutesFallback: placeholder };
@@ -141,7 +151,7 @@ function fittedExpectation(input: ExpectationInput, fit: NbaFit): Expectation {
   let why: string;
   if (status) {
     availability = availabilityFactor(status, input.injury?.comment);
-    why = `${status}${input.injury?.injury ? ` (${input.injury.injury})` : ""}`;
+    why = injuryWhy(status, input.injury, availability);
   } else if (fit.params.appearance && input.appearances?.length) {
     availability = tonightPlayRate(input.appearances, fit.params);
     why = `P(plays) ${availability.toFixed(2)} from ${Math.min(input.appearances.length, fit.params.appearance.games)} team games`;

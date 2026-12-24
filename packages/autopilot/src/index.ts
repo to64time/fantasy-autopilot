@@ -150,6 +150,23 @@ export const NOT_ENFORCED: Partial<Record<keyof Limits, string>> = {
   addDropsPerWeek: "not enforced: HypeSeason's pickups never go by themselves (each waits for Approve) and the Yahoo executor does not count them",
 };
 
+/**
+ * Tiers in the policy file that no job obeys (audit Dec 22 2026, H-04): the ladder in `leagues/leagues.json` and the
+ * database (`@fa/db` settingsInForce) decides these moves. Hawks lineups ask `decide` and only journal the verdict
+ * ("Phase 0"); HypeSeason never asks it (the Yahoo executor goes by the ladder alone). The autopilot page says so beside
+ * the tier, so an edit to the file never reads as a change. Obeying the verdict instead needs Kyle's word.
+ */
+export const TIER_SET_ELSEWHERE: Readonly<Record<string, { kinds: readonly MoveKind[] | "all"; why: string }>> = {
+  hawks: { kinds: ["set_lineup"], why: "Hawks lineups go by the ladder in leagues/leagues.json and the database (set_lineup auto); this tier is written to the journal and not obeyed" },
+  hypeseason: { kinds: "all", why: "HypeSeason's moves go by the ladder in leagues/leagues.json and the database (every lineup waits for your Approve); the Yahoo executor never reads these tiers" },
+};
+
+/** Why a league's tier for a move is decided elsewhere (`TIER_SET_ELSEWHERE`), or undefined when this file's tier is the one in force. */
+export function tierSetElsewhere(leagueId: string, kind: MoveKind): string | undefined {
+  const e = TIER_SET_ELSEWHERE[leagueId];
+  return e && (e.kinds === "all" || e.kinds.includes(kind)) ? e.why : undefined;
+}
+
 /** Parse a policy file; throws with every problem named, so a bad edit never loads half a policy. */
 export function loadPolicy(input: unknown): Policy {
   const r = policySchema.safeParse(input);

@@ -12,8 +12,9 @@ import { actions, applyDecision } from "@fa/db";
 import { inArray } from "drizzle-orm";
 import { approvalSecretProblem, tokenActionIds, verifyApproval } from "@fa/notify";
 import { db } from "@/lib/db";
-import { refusedText, screenDecision } from "@/lib/decide";
-import { staleExecutorLine, wakeExecutors, wakeLine } from "@/lib/wake";
+import { DONE_UNDO_HINT, refusedText, screenDecision } from "@/lib/decide";
+import { afterApproveText } from "@/lib/holds";
+import { wakeExecutors } from "@/lib/wake";
 
 /** The link is a capability: its answers are never kept by a browser or a cache (audit S-11). */
 const NO_STORE = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" };
@@ -68,7 +69,7 @@ async function applyUnguarded(token: string) {
   const skipped = r.outcomes.length - r.applied;
   const approved = r.outcomes.filter((o) => o.ok && o.status === "submitted").map((o) => o.actionId);
   const wake = await wakeExecutors(db(), approved);
-  return { status: 200, text: `Recorded: ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""} (${done})${skipped ? `; ${skipped} already handled` : ""}.${notApproved}${wakeLine(approved.length, wake.woken.length)}${await staleExecutorLine(db(), approved, wake.woken)}` };
+  return { status: 200, text: `Recorded: ${v.token.decision} for ${r.applied} move${r.applied > 1 ? "s" : ""} (${done})${skipped ? `; ${skipped} already handled` : ""}.${notApproved}${await afterApproveText(db(), approved, wake.woken)}${v.token.decision === "done" ? DONE_UNDO_HINT : ""}` };
 }
 
 /** Text for an HTML page: every character that could open markup or end an attribute is escaped (audit BUG-040). */

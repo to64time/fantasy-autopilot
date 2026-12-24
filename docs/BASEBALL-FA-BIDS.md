@@ -43,6 +43,12 @@ The **likely price** is the top rival's most × 0.62 (FODS's 2026 winning bids w
 compete-weighted value per 2027 dollar) and goes no higher than its **walk-away**, the compete-weighted fair AAV at
 that length (the offseason planner's).
 
+The walk-away prices 2027 at the player's worth to Gwinnett and the later years at his league value, so a long deal's
+total can sit well above the 2027 worth a bid's reason names (Ramon Laureano: worth $1.7M to Gwinnett in 2027, 5 years
+at up to $2.40M). Every ask for Kyle's Approve therefore shows the whole commitment beside the AAV, for the bid and
+for the walk-away ("5y $2.03M, $10.15M in all"; audit D-28, `commitmentText`). Whether a walk-away may sit above the
+2027 worth at all is Kyle's call (the audit's question); until he answers, the prices stay as the plan has them.
+
 ## When
 - **now**: Gwinnett's walk-away tops every rival's full most, or the player is **scarce** (fewer than two other free
   agents at his slots add 60% of what he adds to Gwinnett). An opening bid starts FODS's 48-hour clock; if nobody

@@ -150,7 +150,7 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
       const them0 = map?.teams.find((t) => t.teamId === post?.withTeamId);
       const rosterNames = map && them0 ? [...map.me.players, ...them0.players].map((p) => p.name) : undefined;
       const untouchable = [...new Set([...listed, ...(map?.rules.untouchable ?? [])])];
-      const check = checkGmReply(conv, reply, posts, deps.now, { untouchable, ...(rosterNames ? { rosterNames } : {}) });
+      const check = checkGmReply(conv, reply, posts, deps.now, { untouchable, offers: talk?.offers ?? [], ...(rosterNames ? { rosterNames } : {}) });
       if (!check.ok || !check.to || !check.teamId || !check.post) {
         refuse(check.reasons);
         continue;
@@ -203,7 +203,7 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
           refuse([`the trade could not be graded${g.missing.length ? ` (${g.missing.join(", ")})` : ""}`]);
           continue;
         }
-        grade = { mePerGame: gainOf(v), themPerGame: v.themPerGame, salary: `${v.salary.verdict}${v.salary.note ? ` (${v.salary.note})` : ""}` };
+        grade = { mePerGame: gainOf(v), themPerGame: v.themPerGame, salary: `${v.salary.verdict}${v.salary.note ? ` (${v.salary.note})` : ""}`, ...(v.salary.condition ? { condition: v.salary.condition } : {}) };
         giveNames = v.giveNames;
         getNames = v.getNames;
         if (reply.kind === "trade_counter" && v.themPerGame < -GM_REALISTIC_SLACK) {
@@ -214,21 +214,21 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
       }
 
       const facts = { replyTo: reply.replyTo, kind: reply.kind, message: reply.text, give: giveNames, get: getNames, read: conv.read, ...(grade ? { grade } : {}), draftId };
-      const verdict = await decideAndRecord(db, move, { source: "gm-session", actionType: "trade_propose", facts, ...(deps.warn ? { warn: deps.warn } : {}) });
+      const verdict = await decideAndRecord(db, move, { source: "gm-session", now: deps.now, actionType: "trade_propose", facts, ...(deps.warn ? { warn: deps.warn } : {}) });
       if (verdict.outcome !== "ask" && verdict.outcome !== "wait" && verdict.outcome !== "veto" && verdict.outcome !== "act") {
         replies.push({ ...base, team, status: "refused", ...(grade ? { grade } : {}), reasons: [`autopilot: ${verdict.outcome} (${verdict.reasons.at(-1) ?? verdict.tier})`] });
         continue;
       }
       const payload: PitchPayload = { channel: "slack-dm", to: check.to, teamId: check.teamId, team, text: reply.text, ideaKey: `gm:${reply.replyTo}`, give: giveNames, get: getNames, replyTo: reply.replyTo, gm: reply.kind };
       // Every GM reply waits for Kyle's tap, whatever the tier says ("One tap each, sent as you").
-      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "gm-session", explanation: [conv.read, reply.why].filter(Boolean).join(" ") });
+      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "gm-session", explanation: [conv.read, reply.why].filter(Boolean).join(" "), ...(grade?.condition ? { condition: grade.condition } : {}) });
       if (verdict.journalId) await recordDecisionResult(db, verdict.journalId, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       if (!rec.created) {
         replies.push({ ...base, team, status: "duplicate", actionId: rec.action.id, reasons: ["the same reply was recorded today"] });
         continue;
       }
       replies.push({ ...base, team, status: "drafted", actionId: rec.action.id, reasons: verdict.reasons, ...(grade ? { grade } : {}) });
-      const push = gmReplyPush({ team, post: check.post, conversation: conv, reply, ...(grade ? { grade } : {}) });
+      const push = gmReplyPush({ team, post: check.post, conversation: conv, reply, ...(grade ? { grade } : {}), ...(check.offer ? { offer: check.offer } : {}) });
       const expiresAt = rec.action.approvalExpiresAt ?? new Date(deps.now.getTime() + 24 * 3_600_000);
       try {
         await deps.arm?.(rec.action.id, expiresAt);

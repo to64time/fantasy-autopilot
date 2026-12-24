@@ -65,11 +65,29 @@ describe("the watchdog (audit BUG-080)", () => {
     expect(late).toHaveLength(1);
     expect(late[0]).toMatchObject({ leagueId: "hawks", title: "Hawks plan: a run did not finish" });
     expect(late[0]!.message).toContain('"09:00 plan" booked for 9:00 AM PT on 2026-11-19');
-    // The run's heartbeat clears it; a lock check is never watched (it is not a plan run).
+    // The run's heartbeat clears it. The lock check is watched too since Dec 22 2026 (audit R-19).
     await recordHeartbeat(db, { task: "hawks-daily", leagueId: "hawks", reason: "09:00 plan", outcome: "done", now: pt("09:02"), tz });
     expect(await watchdogGaps(db, pt("17:30"), tz)).toEqual([
       expect.objectContaining({ leagueId: "hypeseason", title: "NFL plan: a run did not finish" }),
+      expect.objectContaining({ leagueId: "hypeseason", title: "Lock check: a run did not finish" }),
     ]);
+  });
+
+  it("a lock check that did not finish is told at the next quarter hour, before the kickoff (audit R-19)", async () => {
+    const { db } = await setup({ map: true });
+    // Kickoff 5:15 PM PT: the checks are booked for 4:45 (30 minutes) and 5:05 (the final one).
+    const final: BookedRun = { league: "hypeseason", task: "lineup-lock-check", at: pt("17:05").toISOString(), reason: "Final lock check BAL@CIN" };
+    const first: BookedRun = { league: "hypeseason", task: "lineup-lock-check", at: pt("16:45").toISOString(), reason: "Lock check BAL@CIN" };
+    await recordHeartbeat(db, { task: "daily-planner", now: pt("04:20"), tz, booked: [first, final], errors: [] });
+    expect(await watchdogGaps(db, pt("16:45"), tz)).toEqual([]);
+    expect(await watchdogGaps(db, pt("16:49"), tz)).toEqual([]); // its five minutes
+    const [gap] = await watchdogGaps(db, pt("17:00"), tz);
+    expect(gap).toMatchObject({ leagueId: "hypeseason", title: "Lock check: a run did not finish", dueBy: pt("16:45"), detail: expect.stringContaining("check on Yahoo that your lineup is saved") });
+    expect(gap!.message).toContain('"Lock check BAL@CIN" booked for 4:45 PM PT');
+    // The first check's heartbeat clears it; it does not stand in for the final one (another reason).
+    await recordHeartbeat(db, { task: "lineup-lock-check", leagueId: "hypeseason", reason: "Lock check BAL@CIN", outcome: "done", now: pt("16:46"), tz });
+    expect(await watchdogGaps(db, pt("17:00"), tz)).toEqual([]);
+    expect((await watchdogGaps(db, pt("17:15"), tz)).map((g) => g.message)).toEqual([expect.stringContaining('"Final lock check BAL@CIN"')]);
   });
 
   it("does not take a later run's heartbeat for a missed earlier one, and stops checking after six hours", async () => {

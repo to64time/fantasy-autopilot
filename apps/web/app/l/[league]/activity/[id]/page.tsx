@@ -1,14 +1,15 @@
 import { and, asc, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { actionEvents, actions } from "@fa/db";
-import { DecisionButtons } from "@/components/DecisionButtons";
+import { actionEvents, actions, undoDoneUntil } from "@fa/db";
+import { DecisionButtons, UndoDoneButton } from "@/components/DecisionButtons";
+import { SlackMessageQuote } from "@/components/SlackMessageQuote";
 import { Flash } from "@/components/Flash";
 import { CLAIM_LABEL, claimStates } from "@/lib/claims";
 import { allLeagues, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
 import { ladderCheck } from "@/lib/decide";
 import { actionLabel, actorLabel, periodLabel, platformRefText, statusLabel, when } from "@/lib/format";
-import { moveGain, movePath, moveTitle, readableNote } from "@/lib/todo";
+import { moveGain, movePath, moveTitle, readableNote, slackMessageOf } from "@/lib/todo";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ export default async function MoveHistory({ params, searchParams }: { params: Pr
   const status = claim ? CLAIM_LABEL[claim] : { text: statusLabel(a.status), tone: TONE[a.status] ?? "" };
   const gain = moveGain(a);
   const planText = (a.explanation as { text?: unknown } | null)?.text;
+  // The words a message sends as Kyle, in full with who gets it (audit U-02); the plan's "why" stays below.
+  const message = slackMessageOf(a);
   // Approve only where the ladder in force lets an executor run this type; Done / Skip otherwise (audit BUG-012).
   const executable = canRun(l.id, a.type);
   const now = new Date();
@@ -40,7 +43,10 @@ export default async function MoveHistory({ params, searchParams }: { params: Pr
           {gain ? <span className="muted">{gain}</span> : null}
           {a.platformRef ? <span className="muted">checked on the platform: {platformRefText(a.platformRef)}</span> : null}
         </div>
+        {message ? <SlackMessageQuote message={message} /> : null}
         <DecisionButtons actionId={a.id} status={a.status} executable={executable} back={movePath(a)} />
+        {/* A Done Kyle tapped in the last 24 hours can be taken back (audit U-08). */}
+        <UndoDoneButton actionId={a.id} until={undoDoneUntil(a, events, now)} back={movePath(a)} />
         {typeof planText === "string" ? <pre className="notes" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{planText}</pre> : null}
       </section>
       <section className="card tight" aria-labelledby="steps">

@@ -1260,6 +1260,11 @@ Kept verbatim so nothing of the old wording is lost.
   over Biome; Dependabot monthly, grouped, minor and patch only, Playwright and `hyparquet` left out; `node-html-parser`
   9 and `hyparquet` 1.35 held back (both change what the live readers see); Dependabot's branches get no Vercel build.
 
+**Dec 22** (Tue, 10:08 AM PST; the thread "Plan Gwinnett's free-agent bids")
+- On "Merge the free-agent search fix (PR 284) and deploy it from your PC?": **"Merge and deploy from my PC"** (his
+  card; not "Merge, deploy later" or "Hold"). PR #284 merged (main 2e1d19c); deployed from his PC at 10:23 AM PST
+  (20261222.3) by the audit thread.
+
 **Dec 22** (Tue, 11:04-11:08 AM PST; the project chat, then the thread "Get Hawks trade values right")
 - Trade values: "this is very unrealstic", "your trade value is so far off", "we need to do a deep dive on trade
   values. lets brainstrom how we can do this correctly" (the Essengue price of two firsts); to the coordinator's six
@@ -1297,4 +1302,41 @@ Kept verbatim so nothing of the old wording is lost.
   of the audit is to be fixed, each still on his merge and deploy. The 18 open questions went to him with a
   recommendation each ("Reply with the numbers you'd change"); until he answers, the recommendations are used only
   where a fix does not depend on the answer.
+- About 10:19 PM PST, his card "Undo for 24 hours" on "How should a mistaken Done (U-08) get fixed?" (over a check of
+  each platform's roster for every move marked done): a Done he tapped can be undone on the site for a day, putting
+  the card back. `@fa/db` `undoDone`, migration 0023, `docs/ARCHITECTURE.md` → Act from the site.
 
+**Dec 22-23** (the audit thread: the Dec 22 audit's fixes, `AUDIT.md`)
+- Dec 22: **"yes lets fix it all"** (every finding, one commit each); **"yes merge and deploy"** (PRs 291 and 292).
+- Dec 22, 10:19 PM: his card **"Undo for 24 hours"**: a Done he tapped himself can be taken back for a day (migration
+  0023, `@fa/db` `undoDone`).
+- Dec 23, 7:26 AM: **"yes merge"** to merging the remaining fixes, migrations 0022 and 0023 on the live database, the
+  jobs deploy and the HypeSeason restart; 11:21 AM: **"yes do that"** to the deploy and the restart. He ran the deploy
+  line himself on his PC.
+- Dec 23, 7:44 AM: **"dont worry about hype season"**: the audit's open HypeSeason questions are dropped and no new
+  HypeSeason fixes are started; its lineups keep running on Approve.
+
+**Dec 23** (Wed, 11:16 AM-12:31 PM PST; the thread "Improve the baseball projection model")
+- "i want you to open a new thread for the mlb model we use", then "please do a deep dive on the model and lets find
+  ways to improve it": the deep dive is the Claude Doc https://claude.ai/artifact/GpNSxDLRt8MaMoCoa3k1gH (nine ranked
+  fixes).
+- His card "Which baseball model fixes should I build first?", 12:31 PM PST: "All of it, values first" (quality
+  starts, ballparks, aging and young upside first, then in-season updates, Double-A and spring time before Mar 24;
+  each tested first; one merge card per batch). Batch 1's study: `mlb/studies/PREREG-model-v4.md`; results and what
+  was adopted (later-season aging only): `docs/BASEBALL-MODEL-V4.md`. The bid list in force is not rewritten by it.
+  Batch 2 under the same card: `mlb/studies/PREREG-model-v5.md`, `docs/BASEBALL-MODEL-V5.md` (in-season blend,
+  Double-A and the spring refresh adopted; the blend is off and the day rates in force unchanged until his word).
+
+**Dec 24** (Thu, 10:08 AM PST; the thread "Improve the baseball projection model")
+- His card "Merge batch 1 of the baseball model fixes (PR 300)?": "Merge it, keep the bid list" (PR 300 merged,
+  main 3ec22dc; `leagues/baseball/offseason-moves.json` not rewritten).
+- His card "Merge batch 2 after batch 1, and turn its season parts on?": "Merge, on for Opening Day" (merged after
+  batch 1; `lineups.json` `inSeason.on` true, acting from Mar 25 2027; the day rates rebuilt on Mar 18 2027, the
+  spring model's first day, and deployed before Mar 24; `docs/BASEBALL-MODEL-V5.md`).
+
+**Dec 24** (Thu, 10:14 AM PST; the audit thread)
+- His card "Fix the Hawks pick reader that a FODS wording change broke?": **"Fix it, ask before merging"** (over "Fix it
+  and merge it" and "Leave it for now"). Built in PR 299; its merge and deploy wait for his word.
+- 10:34 AM, his card in the project chat, "If injury news is out of date, can the Hawks autopilot still put a benched
+  player back in your lineup?": **"Keep it automatic"** (audit D-11: closed, nothing built; the card said a late scratch
+  he benched could go back in).

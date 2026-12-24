@@ -211,7 +211,7 @@ async function runHawksLeague(): Promise<{ text: string; pruned: Record<string, 
         watchList: refreshWatchList,
         // ESPN's per-player news (Kyle, Nov 22 2026: "Add ESPN nightly"), one Browserless connection for all of them.
         espnNews: {
-          fetchJsons: (urls) => fetchJsonsInBrowser(urls, { userAgent: env.fantraxUserAgent() }),
+          fetchJsons: (urls) => fetchJsonsInBrowser(urls, { userAgent: env.fantraxUserAgent(), label: "espn" }),
           notify: (p) => notifyHawks(db, { group: "intel", kind: "nba-contract-news", title: p.title, body: p.body, mode: "info", path: p.path, expiresAt: new Date(Date.now() + 2 * 86_400_000) }),
         },
         // The tank tracker's alerts (Kyle, Dec 10 2026): one push a build at most, only when something moved the tank.

@@ -17,7 +17,7 @@ import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { myPicksOf } from "./hawks-brainstorm";
 import type { BuildContext } from "./hawks-brainstorm";
 import { repoFile } from "./env";
-import { PITCH_HELD } from "./pitch-send";
+import { neverPitched } from "./pitch-send";
 
 export const DEADLINE_KIND = "hawks-deadline";
 const HAWKS = "hawks";
@@ -43,8 +43,8 @@ export async function deadlinePitches(db: Db): Promise<Map<string, string>> {
     .where(and(eq(autopilotDecisions.leagueId, HAWKS), eq(autopilotDecisions.kind, "trade_pitch"), like(sql`${autopilotDecisions.facts}->>'ideaKey'`, "deadline|%"), inArray(autopilotDecisions.outcome, PITCHED)));
   const out = new Map<string, string>();
   const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(d);
-  // A pitch a per-owner limit held (audit B-22) was never put in front of Kyle: its target stays due.
-  for (const r of rows.sort((a, b) => a.at.getTime() - b.at.getTime())) if (r.key && !out.has(r.key) && !r.result?.startsWith(PITCH_HELD)) out.set(r.key, day(r.at));
+  // A pitch a per-owner limit held (audit B-22), or one with no one to send to, never reached Kyle: its target stays due.
+  for (const r of rows.sort((a, b) => a.at.getTime() - b.at.getTime())) if (r.key && !out.has(r.key) && !neverPitched(r.result)) out.set(r.key, day(r.at));
   return out;
 }
 
@@ -120,11 +120,11 @@ export function buildDeadlineBoard(ctx: BuildContext, o: { plan: DeadlinePlan; p
       const theirs = ctx.bookFor(teamId);
       if (!theirs) return undefined;
       const v = brainstormSalaryCheck(ctx.ruleset, ctx.date, { ...ctx.myBook, ownedPicks: myOwned }, { ...theirs, ...(ownedOf.get(teamId) ? { ownedPicks: ownedOf.get(teamId)! } : {}) }, give.map(piece), get.map(piece), keep ? { id: piece(keep.name).id, amount: keep.amount } : undefined);
-      return { verdict: v.verdict, ...(v.note ? { note: v.note } : {}) };
+      return { verdict: v.verdict, ...(v.note ? { note: v.note } : {}), ...(v.condition ? { condition: v.condition } : {}) };
     },
     ...(o.max !== undefined ? { max: o.max } : {}),
   });
-  return { ...board, generatedAt: ctx.now.toISOString(), salaries: ctx.myBook ? "FODS's payrolls (My Team and the Rosters page), as the brainstorm checks its ideas" : "not checked: no FODS read" };
+  return { ...board, generatedAt: ctx.now.toISOString(), salaries: ctx.salariesStale ?? (ctx.myBook ? "FODS's payrolls (My Team and the Rosters page), as the brainstorm checks its ideas" : "not checked: no FODS read") };
 }
 
 export async function saveDeadlineBoard(db: Db, snap: DeadlineSnapshot, now: Date): Promise<void> {

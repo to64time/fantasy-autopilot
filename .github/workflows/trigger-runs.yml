@@ -18,6 +18,10 @@ permissions:
 
 jobs:
   runs:
+    # Main's copy of the tool only (audit S-07, the Dec 17 audit's S-13): "Run workflow" on another branch would run
+    # that branch's script with the production token, which can deploy and start jobs. Deploy jobs and Set up database
+    # have the same rule.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # A run takes under a minute; a hung one stops at 5 (Dec 11 2026, the Actions minutes plan).
     timeout-minutes: 5

@@ -2,6 +2,7 @@
  * The Odds API v4 -> per-game spread and total, averaged across bookmakers.
  * Shape: [{ id, commence_time, home_team, away_team, bookmakers: [{ key, markets: [{ key, outcomes: [{ name, price, point }] }] }] }]
  * NOTE: needs ODDS_API_KEY; unreachable from the build sandbox. 500 credits/month on the free key.
+ * NOT WIRED (audit H-12): no job calls this and no key is set; the plans take their lines from nflverse's games file.
  */
 import { type NflTeam, normalizeTeam } from "@fa/players";
 

@@ -16,15 +16,15 @@ what he asked for. Nothing is ever posted in the league's Slack.
 - `bids`: in order, each with `years` (FODS's form takes 1-5), the opening `aav`, the `walkAwayAav` (the most a raise
   may reach), a `role` and `open` (now, or answer: wait for another team's bid, answered a point over it, and open at
   the plan's price from `lateFrom` if nobody bids). Written by the free-agent bid strategy (`fa-mlb bids
-  --write-plan`, `docs/BASEBALL-FA-BIDS.md`, Dec 16 2026, with Kyle's Sale swap, refit for his four depth tenders):
-  Sale 2y $16.53M and Arozarena 5y $11.69M now; Happ, Bednar, Hernandez and Civale answer (primaries); Bohm, Crawford
-  and Yandy Diaz (backups). The Dec 11 list is kept in
-  `fixtures/baseball/offseason-moves-2026-12-11.json` for the worker's tests.
+  --write-plan`, `docs/BASEBALL-FA-BIDS.md`), which rewrites it whenever the list changes: **the targets, their prices
+  and their timing are only in the file**, so read them there and never from this page (audit B-05: the list once
+  written here went stale). The Dec 11 list is kept in `fixtures/baseball/offseason-moves-2026-12-11.json` for the
+  worker's tests.
 - `budget`: the 2027 tax line ($244M, FODS's Luxury Tax Limit) plus `overMax` ($30M since his card of Dec 16 2026, 8:56 PM PST; $20M before): a **$274M ceiling**.
 - `restructure`: Woodruff, $14,500,000 from 2027 to 2031 (half of his 2027 $29,014,448 is $14,507,224; FODS takes
   $10,000 steps), `decided: true` on Kyle's card.
-- `tenders`: the planner's calls (tender 7, non-tender 11, decline 6, match-or-decline 2) with the salary each tender
-  is expected to cost.
+- `tenders`: the planner's calls (tender, non-tender, decline, match-or-decline) with the salary each tender is
+  expected to cost; the list and its counts are in the file.
 - `activeUntil`: the last offseason day, **2027-03-23** (MLB's 2027 season opens Wed Mar 24; the CBA allows
   restructures only in the offseason, and in-season free agency is one-year deals, which are the pickups' job). Move it
   when Justin sets the league's 2027 dates.
@@ -36,22 +36,32 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
 - No schedule of its own. Each `hawks-execute` pass (every 15 minutes, 9 AM-7 PM PT) starts it once **today's desk
   read** (`baseball-desk-read`, after 8 AM PT) is in and today's run is not, with the key `baseball-moves-<Pacific
   date>` in Trigger.dev's **global** scope (a plain string from inside a task is scoped to that run in v4). So it runs
-  once a day, about 9-9:30 AM PT, and not at all after `activeUntil`. From 11 AM PT it starts without today's desk
-  read, on the last one still inside the 30 hours, and the plan's `deskNote` and the log say so (audit R-12).
+  once a day, about 9-9:30 AM PT, and not at all after `activeUntil`. Today's read counts only with Gwinnett's roster
+  and its 2027 Total Payroll (audit R-02; the desk tries the roster again within its morning retry hours). From 11 AM
+  PT it starts without it, on the newest read with the roster still inside the 30 hours, and the plan's `deskNote` and
+  the log say so (audit R-12); with none it plans nothing and pushes once "Gwinnett: no bids planned today".
 - The day's plan is saved first with `complete: false` and again with `complete: true` once the rows are recorded and
   the push attempted; only a complete plan counts as the day's run. A pass that stopped part way is started again (keys
   `-r1`, `-r2`), and it pushes the rows the earlier pass recorded and never pushed, each once (`baseball-moves-pushed`
   keeps the row ids; audit B-19).
 - The run first expires Gwinnett's asks whose Approve ran out (`@fa/db` `expireLapsed`, audit B-02). A bid, raise or
-  restructure that lapsed is asked again two days after the lapse.
+  restructure that lapsed is asked again two days after the lapse; a bid whose ask ran out with its auction's end is
+  asked again at once if the auction goes on (a bid moved its end; audit U-07).
 - It uses the desk's read for FODS's 2027 Total Payroll, the roster's contracts, the restructure count ("Restructures
-  0/1") and the team-control page. A desk read older than 30 hours, or one without Gwinnett's roster, means no run.
+  0/1") and the team-control page: the newest desk read of the last 30 hours that has Gwinnett's roster with its
+  2027 payroll, not merely the newest read (audit R-02; the bid watch's passes and the send's ceiling check too).
 - Then one read-only Browserless browser: AAA's pending bids and the league's bid history (every team's bids: the
-  rival bid watch, `docs/BASEBALL-BID-WATCH.md`), a free-agent search for each target in AAA's own pool (FODS's player
-  uuids differ by league; sent as FODS's own form, `type=mlb&league_id=&q=&sort=points`; the sorted column's header
-  carries an arrow, dropped; a list whose table has headers the reader does not know is an error, that target's
-  `readError`, never "not a free agent": Dec 22 2026), and the page of each one found (his status, the high bid this offseason, his team; an
-  earlier season's bids on his page are left out by `bid-watch.json` `offseasonFrom`).
+  rival bid watch, `docs/BASEBALL-BID-WATCH.md`), AAA's own free-agent list read once from the top for every target
+  (FODS's pager links, `league_id=&page=&type=mlb`, by 2026 points, up to 4 pages of 50 and no further once every
+  target is on it; FODS's player uuids differ by league), then for a target not on it the free-agent search (FODS's own
+  form, `type=mlb&league_id=&q=&sort=points`, by his whole name and then his surname alone; the match is always the
+  whole name and the plan's uuid) and the pending bids, and the page of each one found (his status, the high bid this
+  offseason, his team; an earlier season's bids on his page are left out by `bid-watch.json` `offseasonFrom`). The
+  sorted column's header carries an arrow, dropped; a list whose table has headers the reader does not know is an
+  error, that target's `readError`, never "not a free agent" (Dec 22 2026). Why the list: from Dec 22 to 24 2026 the
+  name search found none of the targets, every one of them on the list's first two pages; and the pending bids' empty
+  page said "No MLB pending bids found." from Dec 23, which the reader did not know, so every target was a
+  `readError` and no bid was proposed (fixed Dec 24: `docs/history/sessions-2026-12.md` → Session 7o).
 - `planOffseasonMoves` (`@fa/planner/mlb-offseason-moves`) decides, and the plan is saved as `baseball-moves-plan`
   (league `gwinnett`):
   - Bids go **in the plan's order**. A primary keeps its place in the budget (its price, or its open bid's) until it
@@ -59,8 +69,8 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
     after k primaries are lost.
   - A bid opens at the plan's price, or **one point over the high bid** when that is higher (CBA: a raise is at least
     a point), at the plan's years, and only while the price stays at or under `walkAwayAav`. Points = years × the AAV
-    in millions × 2.0 / 1.8 / 1.6 / 1.4 / 1.2 for 1-5 years (FODS's own numbers), rounded to hundredths: Arozarena's
-    5 × 18.27 × 1.2 = 109.62.
+    in millions × 2.0 / 1.8 / 1.6 / 1.4 / 1.2 for 1-5 years (FODS's own numbers), rounded to hundredths: 5 years at
+    $18.27M is 5 × 18.27 × 1.2 = 109.62 (an example, not the plan's price).
   - Every bid must leave FODS's payroll, plus the tenders not yet in dollars, plus the bids already out, plus the bids
     ahead of it, under the $274M ceiling. Otherwise it waits.
   - An ask still waiting for his tap that another team's bid has passed since is withdrawn (cancelled by
@@ -76,7 +86,10 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
     the from-year salary is there and the amount is no more than half of it, and his contract shows no earlier
     restructure (a negative year), unless `allowAfterEarlier` says the commissioner allowed it.
 - Each move becomes a ledger row (`fa_bid` with `source: "offseason"`, or `restructure`), journaled by the autopilot
-  (`offseason_bid`, `restructure`), on his to-do for **30 hours** with Approve / Reject. One push: a single move comes
+  (`offseason_bid`, `restructure`), on his to-do for **30 hours**, or until his auction ends if that comes first,
+  with Approve / Reject. A bid's ask says when his auction ends (Pacific time) and that **Reject turns him down for the
+  offseason**: he is not asked again, and the plan's next backup is asked instead (audit U-07; whether Reject should
+  mean "not at this price" instead is Kyle's question in the audit, unanswered). One push: a single move comes
   with its own Approve; two or more come as one summary ("Gwinnett: 2 offseason moves for your Approve") pointing to
   the to-do.
 - **Tenders**: FODS's team-control form has not been seen (Dec 11: "The commissioner hasn't set the 2026 TC salary
@@ -126,8 +139,8 @@ that is out, whatever its place in the plan: a row waiting or approved, a high b
 confirmed bid FODS does not show as beaten (`bidsOut`; a confirmed bid with no market read of him counts for 14 days,
 `OTHER_BID_OUT_MS`). The pickups' bids are in the same sum, and the pickups take the offseason's bids off their room.
 When an approved bid is about to be sent, the executor checks the ceiling again on the newest desk read and the ledger
-as it stands (`bidOverCeilingNow`): over the ceiling, or no payroll on a desk read of the last 30 hours, fails the row
-with the reason and posts nothing.
+as it stands (`bidOverCeilingNow`): over the ceiling fails the row with the reason and posts nothing; no payroll on a
+desk read of the last 30 hours posts nothing and leaves the row approved until a read has it (audit R-02).
 
 ## Where to see it
 - The to-do and the activity page for each row (`/l/gwinnett/activity/<id>`), the pushes (Slack DM and the app, tagged

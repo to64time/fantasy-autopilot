@@ -263,7 +263,8 @@ the best three; it now keeps every team as well (`brainstormTrades` → `buyers`
 "Legal if MLE unused": the ideas, the brainstorm and the buyer screen may use another team's full mid-level as a trade
 exception (CBA Pg. 9; below the tax line, never aggregated). FODS never shows us another team's MLE, so such a deal is
 legal with its condition named first ("legal if <team>'s mid-level has at least $X unused"); Kyle confirms it with the
-team before sending. The Hawks' own MLE counts only as FODS's My Team reads it (the taxpayer MLE gives none), and an
+team before sending. A pitch, a counter reply or a GM reply resting on it says so in its push above Approve ("Before you
+approve: this is legal only on a condition the system cannot see…", audit D-16). The Hawks' own MLE counts only as FODS's My Team reads it (the taxpayer MLE gives none), and an
 approved Disabled Player Exception counts until Jan 15 ("Flag + use once approved"; the Cap tab's DPE card). The
 48-hour reversal is on every check as a note, never in an idea's headline ("Note only").
 

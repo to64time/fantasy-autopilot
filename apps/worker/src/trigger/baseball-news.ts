@@ -17,6 +17,7 @@ import { GWINNETT } from "../lib/gwinnett";
 import { push } from "../lib/push";
 import { BASEBALL_NEWS_TASK, type NewsSlot, runBaseballNews } from "../lib/baseball-news";
 import { hawksExecutorLimit } from "./hawks-execute";
+import { notifyGwinnett } from "./gwinnett-lineup";
 
 export const baseballNews = task({
   id: BASEBALL_NEWS_TASK,
@@ -51,6 +52,8 @@ export const baseballNews = task({
               { warn: (m, d) => logger.warn(m, d), noticeId: p.noticeId },
             );
           },
+          // The season dates check (audit R-23) goes out as the lineup runs' alerts do, to the lineup page.
+          alert: (p) => notifyGwinnett(db, { kind: "gwinnett-season-dates", title: p.title, body: p.body, mode: "info", priority: 4 }),
           warn: (m, d) => logger.warn(m, d ?? {}),
           ...(payload?.force ? { force: true } : {}),
         });

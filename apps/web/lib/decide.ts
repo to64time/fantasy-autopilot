@@ -9,10 +9,11 @@
  * to put the row in `submitted`, where the executor's ladder check stopped it and held the whole league.
  */
 import { type ActionType, type ApprovalDecision, executionPolicy } from "@fa/core";
-import { type Db, type LeagueSettings, actions, applyDecision, settingsInForce, transition } from "@fa/db";
+import { type Db, type LeagueSettings, UNDO_DONE_HOURS, actions, applyDecision, settingsInForce, transition, undoDone } from "@fa/db";
 import { eq, inArray } from "drizzle-orm";
 import { statusLabel, when } from "./format";
-import { staleExecutorLine, wakeExecutors, wakeLine } from "./wake";
+import { afterApproveText } from "./holds";
+import { wakeExecutors } from "./wake";
 
 export const SITE_ACTOR = "kyle:site";
 export const SITE_DECISIONS = ["approve", "reject", "done"] as const satisfies readonly ApprovalDecision[];
@@ -98,10 +99,33 @@ export async function decideFromSite(db: Db, input: { actionId: string; decision
   if (!o.ok) return { ok: false, text: `That move was already handled: it is ${statusLabel(o.status ?? "unknown")}.` };
   if (o.status === "submitted") {
     const wake = await (deps.wake ?? wakeExecutors)(db, [o.actionId]);
-    return { ok: true, text: `Approved.${wakeLine(1, wake.woken.length)}${await staleExecutorLine(db, [o.actionId], wake.woken, input.now ?? new Date())}` };
+    // What holds it first (audit U-01: Stop, a pause or a blocking exception), then the wake line and the PC loop warning.
+    return { ok: true, text: `Approved.${await afterApproveText(db, [o.actionId], wake.woken, input.now ?? new Date())}` };
   }
-  if (o.status === "reported_done") return { ok: true, text: "Marked done: you made it yourself." };
+  if (o.status === "reported_done") return { ok: true, text: `Marked done: you made it yourself.${DONE_UNDO_HINT}` };
   // Withdrawing an approved move (audit BUG-014): the executors re-read the row right before each save.
   if (row.status === "submitted") return { ok: true, text: "Cancelled: the approved move will not be made. (If an executor was saving it at that very moment, check the platform.)" };
   return { ok: true, text: "Rejected: it will not be made." };
+}
+
+/**
+ * The line every Done answer ends with (audit U-08): a Done tapped by mistake can be taken back for a day. The site's
+ * own answer carries an Undo button too (`decideMove`, components/Flash.tsx).
+ */
+export const DONE_UNDO_HINT = ` Tapped it by mistake? You can undo it within ${UNDO_DONE_HOURS} hours on the move's page on the site.`;
+
+/**
+ * Undo from the site (audit U-08; Kyle's card Dec 22 2026, "Undo for 24 hours"): his own Done, tapped in the last
+ * day, is taken back, and the by-hand card is on the to-do again (`@fa/db` undoDone). Anything else is refused with
+ * the reason, and the row stays as it is.
+ */
+export async function undoDoneFromSite(db: Db, input: { actionId: string; now?: Date }): Promise<{ ok: boolean; text: string }> {
+  const now = input.now ?? new Date();
+  const r = await undoDone(db, { actionId: input.actionId, actor: SITE_ACTOR, now, note: "Done undone on the site: not made after all, back on the to-do" });
+  if (r.ok) return { ok: true, text: "Undone: it is back on your to-do, not made yet." };
+  if (r.reason === "not-found") return { ok: false, text: "That move no longer exists." };
+  if (r.reason === "not-kyles") return { ok: false, text: "Not undone: only a Done you tapped yourself can be undone." };
+  if (r.reason === "too-late") return { ok: false, text: `Not undone: Undo is open for ${UNDO_DONE_HOURS} hours after your Done, and you tapped it ${when(r.doneAt, now)}.` };
+  if (r.status === "alerted") return { ok: false, text: "Nothing to undo: it is already on your to-do, not made yet." };
+  return { ok: false, text: `Nothing to undo: it is ${statusLabel(r.status ?? "unknown")}.` };
 }

@@ -11,14 +11,20 @@
  * - a starting pitcher: points per start when MLB lists him as a probable starter today, else nothing (a starter who
  *   does not pitch scores nothing; when his club has not named its starter yet, a fifth of a start);
  * - a reliever: points per appearance × his share of his club's games;
- * - nobody scores on a day his club does not play (or plays a game that was postponed).
+ * - nobody scores on a day his club does not play (or plays a game that was postponed);
+ * - nobody scores while MLB has him on its injured list, in the minors or without a club (audit D-18: FODS's page shows
+ *   its own IL only once Kyle approves the move), unless he is in today's posted order or a probable starter; a move MLB
+ *   made today wins over where its roster read has him, which may lag it (`mlbAway`).
  * The lineup is `@fa/decisions` `optimizeLineup` (exact), over the slots FODS offers each player (its own eligibility)
  * and the smaller of FODS's footnote and the CBA for each slot's count (Dec 11 2026: SP 1 on FODS, 2 in the CBA:
- * asked of Justin). Rows past first pitch keep their slot; IL and minors rows are never moved.
+ * asked of Justin). Rows past first pitch keep their slot; IL and minors rows, and a row at a slot the reader does not
+ * know, are never moved (audit X-04).
  */
 import { optimizeLineup, type ValuedPlayer } from "@fa/decisions";
-import { mlbTeamId, type TeamDay } from "@fa/ingest";
+import { type MlbRosterEvent, type MlbWhere, mlbTeamId, type TeamDay } from "@fa/ingest";
 import { BENCH, type Ruleset, type SlotAssignment } from "@fa/rules";
+import { z } from "zod";
+import { ISO_DAY, checkedFile } from "./file-check";
 
 /** FODS's Lineup page, as `@fa/connector-fods` parses it (structural: the planner depends on no connector). */
 export interface LineupPageRow {
@@ -32,6 +38,8 @@ export interface LineupPageRow {
   il: boolean;
   minors: boolean;
   sent: boolean;
+  /** Left as it is: the page shows a slot the reader does not know (audit X-04). */
+  held?: string;
 }
 export interface LineupPage {
   teamId: string;
@@ -61,6 +69,12 @@ export interface DayRate {
   sp?: { perStart: number };
   /** Relief: points per appearance, and the share of his club's games he pitches in. */
   rp?: { perApp: number; appRate: number };
+  /**
+   * The preseason rate the in-season blend starts from (`in-season.ts`, studies/PREREG-model-v5.md stage 5): batting
+   * points per PA (a hitter) or core points per out (a pitcher: quality starts out), and the PA or outs in one unit of
+   * his day rate (a start, an appearance). Only in a file made from values tables that carry it (Dec 23 2026 on).
+   */
+  pre?: { rate: number; unit: number };
 }
 
 /** The rates file (`leagues/baseball/day-rates-<season>.json`): compact rows, one per player. */
@@ -74,6 +88,25 @@ export interface DayRatesFile {
   rows: ReadonlyArray<readonly (string | number | null)[]>;
 }
 export const DAY_RATE_COLUMNS = ["fodsId", "mlbam", "name", "role", "eligible", "pts", "hitPerStart", "startRate", "spPerStart", "rpPerApp", "appRate"] as const;
+/** Columns a newer file adds and an older one lacks (read when present): the in-season blend's preseason rate. */
+export const IN_SEASON_COLUMNS = ["preRate", "preUnit"] as const;
+
+const DAY_RATES_SHAPE = z
+  .object({
+    version: z.string().min(1),
+    season: z.number().int(),
+    source: z.string(),
+    madeAt: z.string().regex(ISO_DAY),
+    columns: z.array(z.string()),
+    rows: z.array(z.array(z.union([z.string(), z.number(), z.null()]))),
+  })
+  .refine((f) => DAY_RATE_COLUMNS.every((c) => f.columns.includes(c)), { message: `the columns must include ${DAY_RATE_COLUMNS.join(", ")}`, path: ["columns"] })
+  .refine((f) => f.rows.every((r) => r.length === f.columns.length), { message: "every row has one value per column", path: ["rows"] });
+
+/** The rates file checked against its shape (audit H-17); `what` names it in the error. */
+export function parseDayRatesFile(json: unknown, what = "the day rates file"): DayRatesFile {
+  return checkedFile<DayRatesFile>(DAY_RATES_SHAPE, json, what);
+}
 
 /** Plate appearances in a start (a regular's average, about 4.2: a lineup turns over 4-5 times). */
 export const PA_PER_START = 4.2;
@@ -96,6 +129,13 @@ export interface ValuesRow {
   gs?: string | number;
   mlbam_id?: string | number;
   fods_id?: string;
+  /** The preseason rates (values tables from Dec 23 2026 on): batting points per PA, core points per out. */
+  bat_per_pa?: string | number;
+  core_per_out?: string | number;
+  /** All points per PA / per out and outs per start, unrounded by the playing time (same tables). */
+  pts_per_pa?: string | number;
+  pts_per_out?: string | number;
+  outs_per_start?: string | number;
 }
 
 const num = (x: unknown): number | undefined => {
@@ -104,11 +144,14 @@ const num = (x: unknown): number | undefined => {
 };
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
 
 /**
  * One values row → day rates. A hitter: projected points over his projected starts (plate appearances / 4.2), starts
  * over 162 for the share. A starter: points over projected starts. A reliever: points over appearances (innings / 1.0),
- * appearances over 162. A row with no playing time gives nothing.
+ * appearances over 162. A row with no playing time gives nothing. A row with the unrounded rates (values tables from
+ * Dec 23 2026 on) takes the per-start and per-appearance points from them: points per PA × 4.2, points per out × his
+ * outs per start (so a starter projected for part of a start keeps a rate), points per out × 3 a relief inning.
  */
 export function dayRateFromValues(row: ValuesRow): DayRate | undefined {
   const pts = num(row.pts);
@@ -123,18 +166,30 @@ export function dayRateFromValues(row: ValuesRow): DayRate | undefined {
     pts: r2(pts),
   };
   if (role === "H") {
-    const pa = num(row.pa);
-    if (!pa || pa <= 0) return undefined;
+    const pa = Math.max(0, num(row.pa) ?? 0);
+    const bat = num(row.bat_per_pa);
+    const ppa = num(row.pts_per_pa);
+    // A hitter the playing time leaves at 0 PA keeps his per-start rate when the table carries it (start rate 0): a
+    // call-up in season then has a rate for the lineup and the in-season blend to work on.
+    if (pa <= 0 && ppa === undefined) return undefined;
     const starts = pa / PA_PER_START;
-    return { ...base, role: "H", hit: { perStart: r2(pts / starts), startRate: r3(Math.min(1, starts / SEASON_GAMES)) } };
+    return { ...base, role: "H", hit: { perStart: r2(ppa !== undefined ? ppa * PA_PER_START : pts / starts), startRate: r3(Math.min(1, starts / SEASON_GAMES)) }, ...(bat !== undefined ? { pre: { rate: r4(bat), unit: PA_PER_START } } : {}) };
   }
   const gs = num(row.gs) ?? 0;
   const ip = num(row.ip) ?? 0;
   const slot = (row.slot ?? "").toUpperCase();
-  if ((role === "SP" || slot === "SP") && gs >= 1) return { ...base, role: "SP", sp: { perStart: r2(pts / gs) } };
-  if ((role === "RP" || slot === "RP") && ip > 0) {
-    const apps = Math.max(1, ip / RELIEF_IP_PER_APP);
-    return { ...base, role: "RP", rp: { perApp: r2(pts / apps), appRate: r3(Math.min(0.6, apps / SEASON_GAMES)) } };
+  const core = num(row.core_per_out);
+  const ppo = num(row.pts_per_out);
+  const ops = num(row.outs_per_start);
+  if (role === "SP" || slot === "SP") {
+    if (ppo !== undefined && ops !== undefined && ops > 0) return { ...base, role: "SP", sp: { perStart: r2(ppo * ops) }, ...(core !== undefined ? { pre: { rate: r4(core), unit: r2(ops) } } : {}) };
+    if (gs >= 1) return { ...base, role: "SP", sp: { perStart: r2(pts / gs) } };
+  }
+  // A reliever the playing time leaves at 0 innings keeps his rate when the table carries it (appearance rate 0).
+  if ((role === "RP" || slot === "RP") && (ip > 0 || ppo !== undefined)) {
+    const apps = ip / RELIEF_IP_PER_APP;
+    const perApp = ppo !== undefined ? ppo * 3 * RELIEF_IP_PER_APP : pts / Math.max(1, apps);
+    return { ...base, role: "RP", rp: { perApp: r2(perApp), appRate: r3(Math.min(0.6, Math.max(ip > 0 ? 1 : 0, apps) / SEASON_GAMES)) }, ...(core !== undefined ? { pre: { rate: r4(core), unit: 3 * RELIEF_IP_PER_APP } } : {}) };
   }
   return undefined;
 }
@@ -144,19 +199,23 @@ export function dayRatesFile(rows: readonly ValuesRow[], meta: { version: string
   for (const row of rows) {
     const d = dayRateFromValues(row);
     if (!d || (!d.fodsId && !d.mlbam)) continue;
-    out.push([d.fodsId ?? null, d.mlbam ?? null, d.name, d.role ?? null, d.eligible?.join(",") ?? null, d.pts ?? null, d.hit?.perStart ?? null, d.hit?.startRate ?? null, d.sp?.perStart ?? null, d.rp?.perApp ?? null, d.rp?.appRate ?? null]);
+    out.push([d.fodsId ?? null, d.mlbam ?? null, d.name, d.role ?? null, d.eligible?.join(",") ?? null, d.pts ?? null, d.hit?.perStart ?? null, d.hit?.startRate ?? null, d.sp?.perStart ?? null, d.rp?.perApp ?? null, d.rp?.appRate ?? null, d.pre?.rate ?? null, d.pre?.unit ?? null]);
   }
   out.sort((a, b) => String(a[2]).localeCompare(String(b[2])));
-  return { ...meta, columns: DAY_RATE_COLUMNS, rows: out };
+  return { ...meta, columns: [...DAY_RATE_COLUMNS, ...IN_SEASON_COLUMNS], rows: out };
 }
 
 export interface DayRates {
   version: string;
   source: string;
+  /** When the file was made (`pnpm baseball:rates`): checked against the player values' date (audit H-17). */
+  madeAt?: string;
   byFods: Map<string, DayRate>;
   byMlbam: Map<number, DayRate>;
   /** By name (lowercase, accents off), only names held by one player: the last resort for a row the others miss. */
   byName: Map<string, DayRate>;
+  /** Set once the in-season blend has moved the rates (`inSeasonRates`): its model and the season stats' day. */
+  inSeason?: { model: string; asOf: string; changed: number };
 }
 
 export function nameKey(name: string): string {
@@ -170,6 +229,7 @@ export function readDayRates(file: DayRatesFile): DayRates {
     return i;
   };
   const [iF, iM, iN, iRole, iE, iP, iH, iS, iSp, iRp, iA] = DAY_RATE_COLUMNS.map(col);
+  const [iPre, iUnit] = IN_SEASON_COLUMNS.map((c) => file.columns.indexOf(c));
   const byFods = new Map<string, DayRate>();
   const byMlbam = new Map<number, DayRate>();
   const names = new Map<string, DayRate[]>();
@@ -184,6 +244,8 @@ export function readDayRates(file: DayRatesFile): DayRates {
     const role = row[iRole!];
     const elig = row[iE!];
     const pts = num(row[iP!]);
+    const pre = iPre! >= 0 ? num(row[iPre!]) : undefined;
+    const unit = iUnit! >= 0 ? num(row[iUnit!]) : undefined;
     const d: DayRate = {
       name: String(row[iN!] ?? ""),
       ...(typeof role === "string" && role ? { role } : {}),
@@ -194,6 +256,7 @@ export function readDayRates(file: DayRatesFile): DayRates {
       ...(h !== undefined && sr !== undefined ? { hit: { perStart: h, startRate: sr } } : {}),
       ...(sp !== undefined ? { sp: { perStart: sp } } : {}),
       ...(rp !== undefined && ar !== undefined ? { rp: { perApp: rp, appRate: ar } } : {}),
+      ...(pre !== undefined && unit !== undefined ? { pre: { rate: pre, unit } } : {}),
     };
     if (d.fodsId) byFods.set(d.fodsId, d);
     if (d.mlbam) byMlbam.set(d.mlbam, d);
@@ -201,7 +264,15 @@ export function readDayRates(file: DayRatesFile): DayRates {
     names.set(k, [...(names.get(k) ?? []), d]);
   }
   const byName = new Map([...names].filter(([, v]) => v.length === 1).map(([k, v]) => [k, v[0]!]));
-  return { version: file.version, source: file.source, byFods, byMlbam, byName };
+  return { version: file.version, source: file.source, madeAt: file.madeAt, byFods, byMlbam, byName };
+}
+
+/**
+ * A player's day rates: by FODS id, else his MLBAM id, else a name only one player in the file holds (audit H-16: the
+ * lineup, the IL moves and the call-ups all find a player this way; a name two players share is never a match).
+ */
+export function rateFor(rates: DayRates, p: { fodsId?: string; mlbam?: number; name?: string }): DayRate | undefined {
+  return (p.fodsId ? rates.byFods.get(p.fodsId) : undefined) ?? (p.mlbam !== undefined ? rates.byMlbam.get(p.mlbam) : undefined) ?? (p.name ? rates.byName.get(nameKey(p.name)) : undefined);
 }
 
 /**
@@ -310,6 +381,29 @@ export interface BaseballLineupPlan {
   notes: string[];
 }
 
+/** A move MLB made today that takes a player out of its games, or brings him back. */
+const OUT_TODAY = new Set<MlbRosterEvent["kind"]>(["il-placed", "il-transferred", "optioned", "dfa", "released"]);
+const BACK_TODAY = new Set<MlbRosterEvent["kind"]>(["il-activated", "called-up"]);
+
+/**
+ * Why a player cannot score for his club today, from where MLB has him (audit D-18), or undefined when he can or it is
+ * not known. In today's posted order or a probable starter: he plays, whatever the reads say. Else MLB's last move of
+ * today decides (placed, optioned, designated or released: out; activated or called up: back); else the roster read
+ * (its IL, the minors, no club: out).
+ */
+export function mlbAway(mlbam: number | undefined, date: string, day: TeamDay | undefined, levels?: ReadonlyMap<number, Pick<MlbWhere, "level" | "code">>, events?: readonly MlbRosterEvent[]): string | undefined {
+  if (mlbam === undefined) return undefined;
+  if (day && (day.lineup.has(mlbam) || day.probables.includes(mlbam))) return undefined;
+  const today = (events ?? []).filter((e) => e.mlbam === mlbam && e.date === date && (OUT_TODAY.has(e.kind) || BACK_TODAY.has(e.kind))).at(-1);
+  if (today) return BACK_TODAY.has(today.kind) ? undefined : today.kind === "optioned" ? "optioned to the minors today" : today.kind === "dfa" ? "designated for assignment today" : today.kind === "released" ? "released today" : `on MLB's ${today.days ? `${today.days}-day ` : ""}IL since today`;
+  const where = levels?.get(mlbam);
+  if (!where) return undefined;
+  if (where.level === "il") return `on MLB's ${where.code?.match(/^D(\d+)$/)?.[1] ? `${where.code.slice(1)}-day ` : ""}IL`;
+  if (where.level === "minors") return "in the minors (MLB)";
+  if (where.level === "none") return "without an MLB club";
+  return undefined;
+}
+
 export interface PlanLineupInput {
   page: LineupPage;
   ruleset: Ruleset;
@@ -320,11 +414,50 @@ export interface PlanLineupInput {
   mlbamByFods?: ReadonlyMap<string, number>;
   /** Today's start values beyond points per start (the pitching plan's context term), when the study adopted one. */
   startAdjust?: StartAdjust;
+  /** Where MLB has each player now (`@fa/ingest` `parseMlbPeople`, by MLBAM id), when read this run (audit D-18). */
+  mlbLevels?: ReadonlyMap<number, Pick<MlbWhere, "level" | "code">>;
+  /** MLB's roster moves read this run (`parseMlbRosterEvents`): today's win over `mlbLevels`. */
+  mlbEvents?: readonly MlbRosterEvent[];
 }
 
 /** The best legal lineup for the day, what changed and why. */
 export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
-  const { page, ruleset, rates, clubs } = input;
+  const { page, rates, clubs } = input;
+  const players: PlayerDay[] = [];
+  for (const row of page.rows) {
+    const known = input.mlbamByFods?.get(row.id);
+    const rate = rateFor(rates, { fodsId: row.id, ...(known !== undefined ? { mlbam: known } : {}), name: row.name });
+    const mlbam = known ?? rate?.mlbam;
+    const club = mlbTeamId(row.mlbTeam);
+    const day = club !== undefined ? clubs.get(club) : undefined;
+    const away = row.minors || row.il || row.held ? undefined : mlbAway(mlbam, page.date, day, input.mlbLevels, input.mlbEvents);
+    const p =
+      row.minors || row.il || row.held
+        ? { value: 0, why: row.il ? "on the IL" : row.minors ? "in the minors" : row.held! }
+        : away
+          ? { value: 0, why: away, ...(rate ? {} : { fallback: true }) }
+          : projectPlayerDay(row, rate, day, mlbam, input.startAdjust);
+    players.push({ id: row.id, name: row.name, slot: row.slot, ...p });
+  }
+  return arrangeLineup(page, input.ruleset, players);
+}
+
+/**
+ * The best lineup on a page as read now, by the values an approved plan gave each player (audit D-20: a lineup Kyle
+ * approved hours after it was planned, with a player in it locked since). The same optimizer as `planBaseballLineup`,
+ * on the page's locks, minors, IL and held rows as they are now; a player the approved plan did not value is worth 0.
+ */
+export function replanLineup(page: LineupPage, ruleset: Ruleset, approved: { values: Readonly<Record<string, number>>; whys?: Readonly<Record<string, string>> }): BaseballLineupPlan {
+  const players: PlayerDay[] = page.rows.map((row) => {
+    if (row.minors || row.il || row.held) return { id: row.id, name: row.name, slot: row.slot, value: 0, why: row.il ? "on the IL" : row.minors ? "in the minors" : row.held! };
+    const value = approved.values[row.id];
+    return { id: row.id, name: row.name, slot: row.slot, value: value ?? 0, why: value === undefined ? "not in the approved plan" : (approved.whys?.[row.id] ?? "as approved") };
+  });
+  return arrangeLineup(page, ruleset, players);
+}
+
+/** The exact optimizer over the page's movable rows by each player's value, with the plan's notes. */
+function arrangeLineup(page: LineupPage, ruleset: Ruleset, players: PlayerDay[]): BaseballLineupPlan {
   const caps: Record<string, number> = { ...page.caps };
   for (const s of ruleset.roster.starters) caps[s.slot] = caps[s.slot] === undefined ? s.count : Math.min(caps[s.slot]!, s.count);
   const notes: string[] = [];
@@ -332,19 +465,9 @@ export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
     if (page.caps[s.slot] !== undefined && page.caps[s.slot] !== s.count) notes.push(`FODS's page allows ${page.caps[s.slot]} ${s.slot}, the CBA ${s.count}: the lineup uses ${caps[s.slot]} (a question for Justin).`);
   }
 
-  const movable = page.rows.filter((r) => !r.minors && !r.il && r.sent);
-  const players: PlayerDay[] = [];
-  const valued: ValuedPlayer[] = [];
-  for (const row of page.rows) {
-    const known = input.mlbamByFods?.get(row.id);
-    const rate = rates.byFods.get(row.id) ?? (known !== undefined ? rates.byMlbam.get(known) : undefined) ?? rates.byName.get(nameKey(row.name));
-    const mlbam = known ?? rate?.mlbam;
-    const club = mlbTeamId(row.mlbTeam);
-    const p = row.minors || row.il ? { value: 0, why: row.il ? "on the IL" : "in the minors" } : projectPlayerDay(row, rate, club !== undefined ? clubs.get(club) : undefined, mlbam, input.startAdjust);
-    players.push({ id: row.id, name: row.name, slot: row.slot, ...p });
-    if (!movable.includes(row)) continue;
-    valued.push({ id: row.id, positions: row.options.filter((o) => !RESERVE.has(o)), locked: row.locked, value: p.value });
-  }
+  const value = new Map(players.map((p) => [p.id, p.value]));
+  const movable = page.rows.filter((r) => !r.minors && !r.il && !r.held && r.sent);
+  const valued: ValuedPlayer[] = movable.map((row) => ({ id: row.id, positions: row.options.filter((o) => !RESERVE.has(o)), locked: row.locked, value: value.get(row.id) ?? 0 }));
 
   const starters = Object.entries(caps)
     .filter(([slot, n]) => n > 0 && !RESERVE.has(slot))
@@ -357,7 +480,6 @@ export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
   const best = optimizeLineup(rs, valued, { previous });
   if (best.note) notes.push(best.note);
 
-  const value = new Map(players.map((p) => [p.id, p.value]));
   const byId = new Map(page.rows.map((r) => [r.id, r]));
   const lineup = best.lineup.map((a) => ({ id: a.playerId, slot: toFods(a.slot) }));
   const changes: LineupChange[] = [];
@@ -369,6 +491,14 @@ export function planBaseballLineup(input: PlanLineupInput): BaseballLineupPlan {
   const total = sum(lineup.filter((a) => a.slot !== BENCH_SLOT).map((a) => a.id));
   const current = sum(movable.filter((r) => !RESERVE.has(r.slot)).map((r) => r.id));
 
+  // What the page would not let the plan touch (audit X-04: the reader fails closed), so a save that changes nothing
+  // says why.
+  const held = page.rows.filter((r) => r.held);
+  if (held.length) notes.push(`Left as FODS has them (a slot the reader does not know): ${held.map((r) => `${r.name} (${r.slot})`).join(", ")}.`);
+  if (page.rows.length && !movable.some((r) => !r.locked)) {
+    const n = (f: (r: LineupPageRow) => boolean) => page.rows.filter(f).length;
+    notes.push(`FODS's page shows no row the lineup can move (${n((r) => r.locked)} locked, ${n((r) => r.il)} injured, ${n((r) => r.minors)} in the minors, ${n((r) => !!r.held)} held, ${n((r) => !r.sent)} not in the form): nothing is changed.`);
+  }
   const fallback = players.filter((p) => p.fallback && movable.some((r) => r.id === p.id));
   if (fallback.length) notes.push(`No projection for ${fallback.map((p) => p.name).join(", ")}: replacement-level rates used.`);
   const empty = Object.entries(caps).filter(([slot, n]) => n > lineup.filter((a) => a.slot === slot).length);
@@ -403,3 +533,5 @@ export function lineupPushText(plan: BaseballLineupPlan, opts: { saved: boolean;
   shown.push(`Projected ${plan.total} pts${gain > 0 ? ` (+${gain})` : ""}`);
   return { title, body: shown.join("\n") };
 }
+
+export { battingPoints, blendRate, corePoints, inSeasonRates, type InSeasonModel, type YearToDate } from "./in-season";

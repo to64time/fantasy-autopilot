@@ -3,7 +3,7 @@ import { WAIVER_CLAIM_NOTE } from "@fa/core";
 import { type TradeNote, history, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { claimStates, claimStatesFrom } from "../lib/claims";
-import { decideFromSite, ladderCheck, refusedText, screenDecision } from "../lib/decide";
+import { DONE_UNDO_HINT, decideFromSite, ladderCheck, refusedText, screenDecision, undoDoneFromSite } from "../lib/decide";
 import { readFlash, safeBack, withFlash } from "../lib/flash";
 import { actorLabel } from "../lib/format";
 import { ladderTypes, levelOptions, parseLadderForm, pauseTypes } from "../lib/ladder-form";
@@ -62,7 +62,7 @@ describe("Approve / Reject / Done from the site", () => {
     expect(refused.text).toMatch(/^Not approved: this kind of move is not on the ladder \(level unset\)/);
     expect((await history(db, reply)).map((e) => e.toStatus)).toEqual(["proposed"]);
     // Done: made by hand, through `alerted` (the only status Done takes).
-    expect(await decideFromSite(db, { actionId: reply, decision: "done" }, { wake })).toEqual({ ok: true, text: "Marked done: you made it yourself." });
+    expect(await decideFromSite(db, { actionId: reply, decision: "done" }, { wake })).toEqual({ ok: true, text: `Marked done: you made it yourself.${DONE_UNDO_HINT}` });
     expect((await history(db, reply)).map((e) => [e.toStatus, e.actor])).toEqual([["proposed", "planner"], ["alerted", "kyle:site"], ["reported_done", "kyle:site"]]);
     // A reply alerted for Approve before its type left the ladder: Done works from there too.
     const late = await move(11, "awaiting_approval", "trade_respond");
@@ -71,6 +71,26 @@ describe("Approve / Reject / Done from the site", () => {
     // Skip still works on a row off the ladder.
     const skip = await move(12, "proposed", "trade_respond");
     expect(await decideFromSite(db, { actionId: skip, decision: "reject" }, { wake })).toEqual({ ok: true, text: "Rejected: it will not be made." });
+    await close();
+  });
+
+  it("Undo takes back a Done tapped in the last 24 hours and the card is back; anything else says why (audit U-08)", async () => {
+    const { db, close, move } = await setup();
+    const wake = async (_db: unknown, ids: readonly string[]) => ({ woken: [...ids], failed: [] });
+    expect(DONE_UNDO_HINT).toBe(" Tapped it by mistake? You can undo it within 24 hours on the move's page on the site.");
+    const a = await move(30, "alerted");
+    expect((await decideFromSite(db, { actionId: a, decision: "done" }, { wake })).ok).toBe(true);
+    expect(await undoDoneFromSite(db, { actionId: a })).toEqual({ ok: true, text: "Undone: it is back on your to-do, not made yet." });
+    expect((await history(db, a)).at(-1)).toMatchObject({ fromStatus: "reported_done", toStatus: "alerted", actor: "kyle:site", note: "Done undone on the site: not made after all, back on the to-do" });
+    // A second Undo: nothing to take back; the card waits for Done or Skip again.
+    expect(await undoDoneFromSite(db, { actionId: a })).toEqual({ ok: false, text: "Nothing to undo: it is already on your to-do, not made yet." });
+    const late = await move(31, "alerted");
+    await decideFromSite(db, { actionId: late, decision: "done" }, { wake });
+    expect((await undoDoneFromSite(db, { actionId: late, now: new Date(Date.now() + 25 * 3_600_000) })).text).toMatch(/^Not undone: Undo is open for 24 hours after your Done, and you tapped it /);
+    const notHis = await move(32, "alerted");
+    await transition(db, { actionId: notHis, from: "alerted", to: "reported_done", actor: "claude:chat" });
+    expect(await undoDoneFromSite(db, { actionId: notHis })).toEqual({ ok: false, text: "Not undone: only a Done you tapped yourself can be undone." });
+    expect(await undoDoneFromSite(db, { actionId: "00000000-0000-4000-8000-000000000000" })).toEqual({ ok: false, text: "That move no longer exists." });
     await close();
   });
 
@@ -100,7 +120,7 @@ describe("Approve / Reject / Done from the site", () => {
     // Nothing woke it and no executor has ever run (no lease): the answer says so (Nov 22 2026, "Warn me right away").
     expect((await decideFromSite(db, { actionId: noToken, decision: "approve" }, { wake: async () => ({ woken: [], failed: [] }) })).text).toBe("Approved. It runs at the executor's next pass. No executor pass is on record: nothing saves it until the PC loop runs. Start it, or make the move yourself.");
     const byHand = await move(3, "alerted");
-    expect(await decideFromSite(db, { actionId: byHand, decision: "done" }, { wake })).toEqual({ ok: true, text: "Marked done: you made it yourself." });
+    expect(await decideFromSite(db, { actionId: byHand, decision: "done" }, { wake })).toEqual({ ok: true, text: `Marked done: you made it yourself.${DONE_UNDO_HINT}` });
     const skipped = await move(4, "alerted");
     expect(await decideFromSite(db, { actionId: skipped, decision: "reject" }, { wake })).toEqual({ ok: true, text: "Rejected: it will not be made." });
     expect((await history(db, skipped)).at(-1)).toMatchObject({ toStatus: "cancelled", actor: "kyle:site" });

@@ -68,6 +68,11 @@ v1's small expected time (hitters 18.3 vs 20.5 PA); v1 is an average, not "will 
 - `fa-mlb pt`: every player's Marcel, share-floor and v1 time (1-3 seasons) with what drives it, in
   `/mnt/project-files/mlb-playing-time/` (league and Gwinnett tables).
 - `fixtures/models/mlb-values-2027.json` (the weekly report) rebuilt from the v1 values (its `model` names pt-v1).
+- **Since model v5 (Dec 23 2026, `docs/BASEBALL-MODEL-V5.md`)**: with Double-A lines loaded (`pt.levels()`), the
+  tools use `mlb/models/pt-aa-v1.json` (v1's arms with Double-A time, d0-d2), and from seven days before the season
+  (2027: Mar 18) `mlb/models/pt-spring-v1.json` (the 40-man and injured list that day, `pt.load_spring`).
+  `FA_MLB_AA=off` gives v1 back, `FA_MLB_SPRING=off` keeps the Double-A model through the spring. `fa-mlb pt` names
+  the model it used and has a Double-A column (`aa_last`).
 
 ## What changed for Gwinnett (Dec 10 rosters, rule reading)
 - Gwinnett's 2027 lineup: 715 PAR (Marcel 967), still 18th, 8th NL, 2nd in the NL East; Jacksonville 1,026 (1,243).

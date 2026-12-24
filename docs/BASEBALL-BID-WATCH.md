@@ -32,7 +32,8 @@ morning read, the watch and the executor's send all use it (`highBid(page, { sin
 - **Between mornings, only while a plan target (or a Gwinnett bid) is in a live auction**: a light pass reads the two
   pages again (about one Browserless unit) at 12:30 and 4:30 PM PT (started by the Hawks executor's pass,
   `startBidWatchIfDue`), and once 3 hours before the first live auction's end (a delayed run booked by the run before
-  it, `endGameBooking`; skipped when a slot is within 90 minutes of it). At most 3 a day and 75 a month (under 8% of
+  it, `endGameBooking`; skipped when a slot is within 90 minutes of it; one that falls before the day's morning run
+  stands on the newest plan inside 30 hours, audit R-16). At most 3 a day and 75 a month (under 8% of
   the free plan's 1,000 units); no pass within 90 minutes of another. 2026's AAA wars ran over days with answers within
   minutes to hours (Michael Wacha: 6 bids in 23 hours, to 50.4 points), so two afternoon reads and one before the end
   answer most outbids the same day.
@@ -45,17 +46,23 @@ The settings are `leagues/baseball/bid-watch.json`; the team, league, division a
 `@fa/planner` `mlb/bid-watch.ts` (`watchBids`, pure):
 
 - **Each auction**: the pending row with this offseason's bids on him; the high bid from the history's exact row. A
-  player bid on who has left the pending page is a closed auction: the next morning's read of his page says who signed
-  him (never counted as lost on the watch's word alone).
+  player bid on who has left the pending page is a closed auction only once the end FODS showed for him has passed and
+  the pending page read (audit X-09: a table that did not read, or a page read empty while his end is ahead, closes
+  nobody and withdraws no ask; such a read is a missed page, and the day's later passes still run): the next morning's
+  read of his page says who signed him (never counted as lost on the watch's word alone). The readers need every column
+  they use and fail when a table's rows all fail to read; the pending page is empty only when it says "No pending bids".
 - **Each target** of the bid plan (`offseason-moves.json`): no bids, yours, a rival high (with what a point over takes at
   the plan's length, and whether that is inside the walk-away, inside Kyle's stretch, or past both), or closed.
 - **Each team bidding**: its bids this offseason, the auctions it leads and what they add to its 2027 payroll, its room
   under the line after its likely tenders (the rival tracker's estimate) and after those leads, and how many points it
   can bid at the plan's length without going over the line.
-- **AAA's clock**: each end against its auction's last bid. Every end 48 hours after the last bid is the CBA's rolling
-  clock; auctions ending together though their last bids were hours apart (FODS's MLB league showed every pending bid
-  ending Jan 4 11:59 PM in December 2026) is one fixed close. With a fixed close, an "answer" target nobody has bid on
-  opens 36 hours before it (`lastCallHours`), not after it.
+- **AAA's clock**: each live auction's end (still ahead) against its last bid. Every end 48 hours after the last bid is
+  the CBA's rolling clock; two or more auctions sharing one end though their last bids were hours apart, none of them
+  48 hours after its last bid (FODS's MLB league showed every pending bid ending Jan 4 11:59 PM in December 2026), is
+  one fixed close at that shared end. One odd auction, or ends that fit neither rule, read unknown (audit D-15: one
+  auction with a missing history row read as "fixed" and opened every "answer" target weeks early). With a fixed close,
+  an "answer" target nobody has bid on opens 36 hours before it (`lastCallHours`), not after it, and never once it has
+  passed.
 - **The market**: the high bids as a share of the model's 2027 values, against the 0.62 the plans assume.
 - **What is new** since the last watch, and what matters to Kyle: a rival's bid on a target (with what beating it takes
   and what the player adds to that rival), a target's auction closing, a competing division rival leading on a player

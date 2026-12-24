@@ -125,9 +125,18 @@ def eligibility(pr: Projection | None, fp: FodsPlayer | None) -> set[str]:
     return out
 
 
-def _aged(rates: dict[str, float], age0: float | None, age: float | None) -> dict[str, float]:
+def _aged(rates: dict[str, float], age0: float | None, age: float | None, side: str | None = None,
+          model: str = "") -> dict[str, float]:
+    """Rates aged from age0 to age: by stat-by-stat curves (studies/PREREG-model-v4.md stage 3: a study's
+    `project.AGING_LATER`, else the adopted curves a projection names in `later_aging`), or the flat rule."""
     if age0 is None or age is None:
         return dict(rates)
+    from . import aging, project as _P
+
+    curves = _P.AGING_LATER if _P.AGING_LATER is not None else (aging.adopted(model) if model else None)
+    if curves is not None:
+        side = side or ("P" if any(k.startswith("p_") for k in rates) else "H")
+        return {k: v * (1.0 if k in _P.NO_AGE else aging.mult(curves, side, k, age, age0)) for k, v in rates.items()}
     return {k: v * age_mult(age, k) / age_mult(age0, k) for k, v in rates.items()}
 
 
@@ -163,7 +172,7 @@ def season_lines(pr: Projection, year: int) -> tuple[dict[str, float], dict[str,
             g0 = pr.hitter["b_pa"] / pr.pa_per_g
             g = (g0 + FULL["H"]) / 2 if k == 1 else FULL["H"]
             pa = min(g, 162) * availability(age, False) * pr.pa_per_g
-        h = hitter_line(_aged(pr.hit_rates, pr.age, age), pa)
+        h = hitter_line(_aged(pr.hit_rates, pr.age, age, "H", pr.later_aging), pa)
     if pr.pitcher:
         outs = ahead(pr, "P", k)
         if outs is None:
@@ -171,7 +180,7 @@ def season_lines(pr: Projection, year: int) -> tuple[dict[str, float], dict[str,
             outs0 = pr.pitcher["p_outs"]
             full = FULL["SP"] * 3 * pr.ip_per_gs if role == "SP" else FULL["RP"] * RELIEF_OUTS
             outs = ((outs0 + full) / 2 if k == 1 else full) * availability(age, True)
-        p = pitcher_line(_aged(pr.pit_rates, pr.age, age), outs, pr.start_share, pr.ip_per_gs)
+        p = pitcher_line(_aged(pr.pit_rates, pr.age, age, "P", pr.later_aging), outs, pr.start_share, pr.ip_per_gs)
     return h, p
 
 
@@ -274,6 +283,25 @@ def par_of(s: Season, elig: set[str], repl: Replacement, start_share: float = 0.
     if ps and slot:  # two-way: both halves count
         return max(0.0, best) + max(0.0, pit), "UT+" + ps
     return max(0.0, best), slot
+
+
+def par_margin(s: Season, elig: set[str], repl: Replacement, start_share: float = 0.0) -> float:
+    """`par_of` before its floors: the PAR of the season's line at its best slot, below replacement negative (two-way
+    players add both halves). The upside map reads this (studies/PREREG-model-v4.md stage 4)."""
+    best = None
+    if s.g > 0:
+        for sl in ("C", "SS", "2B", "3B", "1B", "OF", "UT"):
+            if sl in elig:
+                v = s.g * (s.pts_h / s.g - repl.rate[sl])
+                best = v if best is None or v > best else best
+    pit = None
+    if s.gs > 0 and start_share >= 0.5:
+        n = s.start_eq or s.gs
+        pit = n * (s.pts_p / n - repl.rate["SP"])
+    elif s.apps + s.gs > 0:
+        n = s.apps + s.gs
+        pit = n * (s.pts_p / n - repl.rate["RP"])
+    return (best or 0.0) + (pit or 0.0)
 
 
 def build(projections: dict[int, Projection], fods_players: list[FodsPlayer], rs: Ruleset,

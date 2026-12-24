@@ -186,6 +186,12 @@ export interface CapFinding {
    * "reversal": the 48-hour note every check carries (Pg. 6).
    */
   about?: "withholding" | "exception" | "reversal";
+  /**
+   * The verdict holds only if this is so: another team's mid-level, never read, must be unused (Kyle, Dec 5 2026:
+   * "Legal if MLE unused", and he confirms with that team before sending). Whatever carries a "legal" on to a pitch or
+   * an accept carries this text with it (audit D-16).
+   */
+  condition?: true;
 }
 
 export interface SideCheck {
@@ -483,6 +489,7 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
         : `${side.team}: legal if its mid-level has at least ${money(exception.amount)} unused, used as a trade exception for ${exception.players.join(", ")} (FODS shows a team's MLE only on its own My Team page${cap.mleAmount ? `; the full MLE is ${money(cap.mleAmount.value)}` : ""}). Confirm with ${side.team} before sending; used this way it cannot sign free agents (Pg. 9)`,
       cite: cite(cap.mleTradeException),
       about: "exception",
+      ...(exception.known ? {} : { condition: true as const }),
     });
   } else if (exception?.kind === "dpe" && cap.dpe && verdict === "legal") {
     findings.push({ level: "note", team: side.team, text: `${side.team} takes ${exception.players.join(", ")} under its DPE (${money(exception.amount)}): the DPE is then used (Pg. 10)`, cite: cite(cap.dpe), about: "exception" });

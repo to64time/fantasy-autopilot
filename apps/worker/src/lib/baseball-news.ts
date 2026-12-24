@@ -42,7 +42,21 @@ import type { DayRates } from "@fa/planner/mlb-lineup";
 import { BASEBALL_NEWS_KIND, type BaseballNews, type NewsConfig, type WatchCandidate, buildBaseballNews, buildWatchList, parseNewsConfig, pickSearchHit, rosterCandidates } from "@fa/planner/mlb-news";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { repoFile } from "./env";
-import { GWINNETT, gwinnettLineupConfig, gwinnettRates } from "./gwinnett";
+import {
+  GWINNETT,
+  type GwinnettLineupConfig,
+  type SeasonDatesAlert,
+  gwinnettLineupConfig,
+  gwinnettRates,
+  gwinnettRatesCheck,
+  gwinnettSeasonDatesCheck,
+  gwinnettSeasonUrl,
+  gwinnettValuesDate,
+  parseMlbSeasonDates,
+  raiseGwinnettSeasonDates,
+  seasonDatesToRead,
+} from "./gwinnett";
+import { pacificDay } from "@fa/core";
 
 export { BASEBALL_NEWS_KIND } from "@fa/planner/mlb-news";
 export const BASEBALL_NEWS_TASK = "baseball-news";
@@ -50,7 +64,6 @@ export const BASEBALL_NEWS_TASK = "baseball-news";
 type Read = (path: string) => string;
 const readRepo: Read = (path) => readFileSync(repoFile(path), "utf8");
 const TZ = "America/Los_Angeles";
-const pacificDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 const pacificTime = (d: Date) => d.toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** The morning read waits for the desk's read (Gwinnett's roster) until this Pacific time, then goes without it. */
@@ -89,13 +102,19 @@ export function newsConfig(read: Read = readRepo): NewsConfig {
   }
 }
 
+/** The lineups config's season and its dates (leagues/baseball/lineups.json); undefined when it does not read. */
+function lineupSeason(read: Read): Pick<GwinnettLineupConfig, "season" | "regularSeason" | "ratesPath"> | undefined {
+  try {
+    const c = gwinnettLineupConfig(() => read("leagues/baseball/lineups.json"));
+    return { season: c.season, regularSeason: c.regularSeason, ratesPath: c.ratesPath };
+  } catch {
+    return undefined;
+  }
+}
+
 /** MLB's regular season (leagues/baseball/lineups.json), by MLB's own (Eastern) day. */
 function regularSeason(read: Read): { start: string; end: string } {
-  try {
-    return gwinnettLineupConfig(() => read("leagues/baseball/lineups.json")).regularSeason;
-  } catch {
-    return { start: "9999-12-31", end: "9999-12-31" };
-  }
+  return lineupSeason(read)?.regularSeason ?? { start: "9999-12-31", end: "9999-12-31" };
 }
 
 /** Which read is due now, if any: the morning's once the desk's read is in (or from 11 AM), the afternoon's in the season. */
@@ -175,9 +194,11 @@ export interface RunNewsDeps {
   /** Reads JSON URLs in one Browserless connection (`fetchJsonsInBrowser`). */
   fetchJsons: FetchJsons;
   notify: (p: { title: string; body: string; priority: 1 | 2 | 3 | 4; noticeId: string }) => Promise<void>;
+  /** The season dates check's push (audit R-23); by default `notify`. */
+  alert?: (p: { title: string; body: string }) => Promise<void>;
   read?: Read;
-  /** The day rates (FODS id → MLBAM id); by default the lineups config's file. */
-  rates?: Pick<DayRates, "byFods">;
+  /** The day rates (FODS id → MLBAM id, and the file's date); by default the lineups config's file. */
+  rates?: Pick<DayRates, "byFods" | "madeAt">;
   warn?: (m: string, d?: Record<string, unknown>) => void;
   /** Read again even when this slot's read is saved (a request by hand). */
   force?: boolean;
@@ -193,7 +214,8 @@ export async function runBaseballNews(db: Db, deps: RunNewsDeps): Promise<{ note
   const day = pacificDay(now);
   const today = easternDay(now);
   const config = newsConfig(read);
-  const season = regularSeason(read);
+  const lineupCfg = lineupSeason(read);
+  const season = lineupCfg?.regularSeason ?? { start: "9999-12-31", end: "9999-12-31" };
   const inSeason = today >= season.start && today <= season.end;
   const slot: NewsSlot = deps.slot ?? (inSeason && config.afternoonPT && pacificTime(now) >= config.afternoonPT ? "afternoon" : "morning");
   const period = `${day}-${slot}`;
@@ -226,6 +248,9 @@ export async function runBaseballNews(db: Db, deps: RunNewsDeps): Promise<{ note
   const gamesStart = addDays(today, -config.roles.windowDays);
   const yesterday = addDays(today, -1);
   const pitcherIds = watch.watched.filter((w) => w.side !== "H").map((w) => w.mlbam);
+  // From Feb 1, the season dates check (audit R-23): MLB's dates for the config's season, or this year's once the
+  // config's season is past, in the same connection.
+  const datesSeason = morning && lineupCfg ? seasonDatesToRead(lineupCfg, day) : undefined;
   const urls = {
     transactions: mlbAllTransactionsUrl(txStart, today),
     clubs: clubsFresh ? undefined : mlbClubsUrl(clubSeason),
@@ -234,8 +259,9 @@ export async function runBaseballNews(db: Db, deps: RunNewsDeps): Promise<{ note
     search: toSearch.map((u) => mlbPeopleSearchUrl(u.name)),
     logs: roles && pitcherIds.length ? chunks(pitcherIds, PEOPLE_CHUNK).map((c) => mlbPitchingLogsUrl(c, gamesStart, yesterday)) : [],
     schedule: roles ? mlbScheduleRangeUrl(gamesStart, yesterday) : undefined,
+    season: datesSeason !== undefined ? gwinnettSeasonUrl(datesSeason) : undefined,
   };
-  const list = [urls.transactions, ...(urls.clubs ? [urls.clubs] : []), ...urls.people, urls.espn, ...urls.search, ...urls.logs, ...(urls.schedule ? [urls.schedule] : [])];
+  const list = [urls.transactions, ...(urls.clubs ? [urls.clubs] : []), ...urls.people, urls.espn, ...urls.search, ...urls.logs, ...(urls.schedule ? [urls.schedule] : []), ...(urls.season ? [urls.season] : [])];
   const results = new Map((await deps.fetchJsons(list)).map((r) => [r.url, r]));
   const missed: BaseballNews["missed"] = [];
   const take = <T>(url: string | undefined, what: string, parse: (json: unknown) => T): T | undefined => {
@@ -298,6 +324,24 @@ export async function runBaseballNews(db: Db, deps: RunNewsDeps): Promise<{ note
   }
   if (roles && urls.logs.length === 0) pitching = new Map();
   const games: MlbGame[] | undefined = take(urls.schedule, "MLB's games and lineups", parseMlbScheduleRange);
+  if (lineupCfg && datesSeason !== undefined) {
+    // The config's season over with a new one coming is told even when MLB's answer was not read.
+    const mlb = take(urls.season, "MLB's season dates", (j) => parseMlbSeasonDates(j, datesSeason));
+    const alerts: SeasonDatesAlert[] = [];
+    const dates = gwinnettSeasonDatesCheck(lineupCfg, day, mlb);
+    if (dates) alerts.push(dates);
+    // Before the config's Opening Day, the day rates against the player values too (audit H-17).
+    if (datesSeason === lineupCfg.season) {
+      try {
+        const stale = gwinnettRatesCheck(lineupCfg, rates.madeAt, gwinnettValuesDate(lineupCfg.season, read));
+        if (stale) alerts.push(stale);
+      } catch (e) {
+        warn("gwinnett day rates: the values file did not read", { error: (e as Error).message });
+      }
+    }
+    const alert = deps.alert ?? ((p: { title: string; body: string }) => deps.notify({ ...p, priority: 4, noticeId: `gwinnett-season-dates-${day}` }));
+    for (const a of alerts) await raiseGwinnettSeasonDates(db, a, now, alert).catch((e: unknown) => warn("gwinnett season dates: the alert failed", { error: (e as Error).message }));
+  }
   if (urls.search.length) watch = buildWatchList(candidates, { byFods, resolved });
   if (!transactions && !espn && !where) throw new Error(`nothing read: ${missed.map((m) => `${m.what}: ${m.error}`).join("; ")}`);
 

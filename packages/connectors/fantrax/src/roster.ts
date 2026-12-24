@@ -111,6 +111,12 @@ export interface FantraxRoster {
   periodStartMs?: number;
   periodEndMs?: number;
   players: FantraxPlayer[];
+  /**
+   * Where each row's `opponent` came from (audit D-10): `header`, the column the table's header names Opponent;
+   * `assumed`, the second cell, for an answer with no header row at all (the one shape before Dec 2026); `missing`, a
+   * header that names no Opponent column, so every `opponent` is empty and says nothing about a game.
+   */
+  opponentColumn?: "header" | "assumed" | "missing";
   /** Active 6/6, Reserve 7/9 ... from the table's statusTotals. */
   statusTotals: Array<{ id: string; name: string; total: number; max: number | "Unlimited" }>;
   /** Fantrax's lineup-change system ("EASY_CLICK") and whether a confirm window is shown. */
@@ -196,6 +202,10 @@ export function parseRosterInfo(data: unknown): FantraxRoster {
   if (!teamId) throw new RosterParseError("no team id in getTeamRosterInfo");
   const period = Number(sel.displayedPeriod);
   if (!Number.isInteger(period)) throw new RosterParseError("no displayedPeriod in getTeamRosterInfo");
+  // The Opponent column by its header ("key": "opponent", shown "Opp"), not by position (audit D-10).
+  const header = (table.header as Raw | undefined)?.cells;
+  const oppAt = Array.isArray(header) ? (header as Raw[]).findIndex((c) => str(c, "key") === "opponent" || /^opponent$/i.test(str(c, "name")) || /^opp$/i.test(str(c, "shortName"))) : 1;
+  const opponentColumn: NonNullable<FantraxRoster["opponentColumn"]> = !Array.isArray(header) ? "assumed" : oppAt < 0 ? "missing" : "header";
   const players: FantraxPlayer[] = [];
   for (const row of table.rows as Raw[]) {
     const scorer = row.scorer as Raw | undefined;
@@ -205,7 +215,7 @@ export function parseRosterInfo(data: unknown): FantraxRoster {
     if (!status) throw new RosterParseError(`unknown statusId "${statusId}" for ${str(scorer, "name")}`);
     const posId = str(row, "posId");
     const cells = (row.cells as Raw[] | undefined) ?? [];
-    const oppCell = cells[1];
+    const oppCell = oppAt >= 0 ? cells[oppAt] : undefined;
     const team = str(scorer, "teamShortName");
     players.push({
       scorerId: str(scorer, "scorerId"),
@@ -240,6 +250,7 @@ export function parseRosterInfo(data: unknown): FantraxRoster {
     periodStartMs: typeof sel.displayedStartDate === "number" ? sel.displayedStartDate : undefined,
     periodEndMs: typeof sel.displayedEndDate === "number" ? sel.displayedEndDate : undefined,
     players,
+    opponentColumn,
     statusTotals: totals,
     lineupChangeSystem: str(sel, "lineupChangeSystem") || undefined,
     applyToFuturePeriods: typeof misc.applyToFuturePeriods === "boolean" ? misc.applyToFuturePeriods : undefined,

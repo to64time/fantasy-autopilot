@@ -39,7 +39,7 @@ const MAX_DURATION_S = 600;
 const MOVE_ROOM_MS = 180_000;
 
 /** The Browserless browser, over CDP (lib/browserless.ts; shared with the Hawks' Fantrax calls). */
-const connectYahooBrowser = (): Promise<RemoteBrowser> => connectBrowserless();
+const connectYahooBrowser = (): Promise<RemoteBrowser> => connectBrowserless({ label: "yahoo" });
 
 export const yahooCloud = task({
   id: "yahoo-cloud",
