@@ -6,6 +6,15 @@ entries as they were written.
 
 ---
 
+## Session 7p (the second tap, audit U-09) — Thu Dec 24, 2026, about 10:35-11:10 AM PST: the branch `claude/project-thread-imffyk`
+- Kyle's card "Add a second tap" (about 10:35 AM PST): Approve on a move that cannot be taken back asks "Yes, send it".
+  Built from main `0836a1c` in PR 306: `@fa/core` `SECOND_TAP_TYPES` (messages sent as him, trade answers, bids,
+  free-agent offers, drops); `@fa/notify` makes every Approve alert say `secondTap` (Slack's confirm dialog, ntfy opens
+  the link's page); the worker sets it from the rows' types (`secondTapFor`); the site's buttons open the second step
+  and `decideFromSite` refuses an Approve without it; the link's page says so. `two_way` and `restructure` stay one
+  tap (the card named messages, bids, offers and drops). `pnpm check` 357 files, 3,689 pass.
+- Waits on his merge and one jobs deploy; Slack messages sent before it keep one tap until they expire.
+
 ## Session 7o (Gwinnett's free-agent lookup, again) — Thu Dec 24, 2026, about 9:45-10:45 AM PST: the branch `claude/project-thread-fw7vcs`
 - The scheduled check after FODS's sign-in came back: the desk read worked (8:43 AM PST), and the morning run (9:10 AM
   PST, its plan saved 9:25 AM, ceiling $274M, payroll after $273,463,067) proposed no bid. Every target carried the same `readError`: "FODS
