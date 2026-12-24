@@ -1260,6 +1260,11 @@ Kept verbatim so nothing of the old wording is lost.
   over Biome; Dependabot monthly, grouped, minor and patch only, Playwright and `hyparquet` left out; `node-html-parser`
   9 and `hyparquet` 1.35 held back (both change what the live readers see); Dependabot's branches get no Vercel build.
 
+**Dec 22** (Tue, 10:08 AM PST; the thread "Plan Gwinnett's free-agent bids")
+- On "Merge the free-agent search fix (PR 284) and deploy it from your PC?": **"Merge and deploy from my PC"** (his
+  card; not "Merge, deploy later" or "Hold"). PR #284 merged (main 2e1d19c); deployed from his PC at 10:23 AM PST
+  (20261222.3) by the audit thread.
+
 **Dec 22** (Tue, 11:04-11:08 AM PST; the project chat, then the thread "Get Hawks trade values right")
 - Trade values: "this is very unrealstic", "your trade value is so far off", "we need to do a deep dive on trade
   values. lets brainstrom how we can do this correctly" (the Essengue price of two firsts); to the coordinator's six
@@ -1308,6 +1313,10 @@ Kept verbatim so nothing of the old wording is lost.
   starts, ballparks, aging and young upside first, then in-season updates, Double-A and spring time before Mar 24;
   each tested first; one merge card per batch). Batch 1's study: `mlb/studies/PREREG-model-v4.md`; results and what
   was adopted (later-season aging only): `docs/BASEBALL-MODEL-V4.md`. The bid list in force is not rewritten by it.
+
+**Dec 24** (Thu, 10:14 AM PST; the thread "Plan Gwinnett's free-agent bids")
+- His card on PR 301: **"Merge and deploy from my PC"** (over "Merge, deploy later" and "Hold"). Merged as main 80b4735;
+  he ran the deploy line at 10:18 AM, live 10:20 AM PST as 20261224.1.
 
 **Dec 24** (Thu, 10:14 AM PST; the audit thread)
 - His card "Fix the Hawks pick reader that a FODS wording change broke?": **"Fix it, ask before merging"** (over "Fix it

@@ -22,7 +22,7 @@
 import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { readFileSync } from "node:fs";
-import { type BaseballBidResult, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballPendingBids, readBaseballPlayer, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
+import { type BaseballBidResult, type BaseballFreeAgentRow, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, FREE_AGENT_LIST_PAGES, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballFreeAgentList, readBaseballPendingBids, readBaseballPlayer, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
 import { type Policy, pacificHour } from "@fa/autopilot";
 import { executionPolicy, isKyleActor, mayRunSubmitted, periodKey } from "@fa/core";
 import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
@@ -245,7 +245,7 @@ export async function ledgerMoves(db: Db, now: Date): Promise<{ bids: LedgerBid[
  * `teams` (the league's teams by name key) refuses a team from another league's page. A sign-in stop ends the read;
  * any other failure is that player's `readError` (nothing is proposed for him today).
  */
-export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonMovesPlan, skip: ReadonlySet<string> = new Set(), o: { since?: string; pending?: BaseballPendingBid[]; teams?: ReadonlySet<string>; pendingMissed?: (error: string) => void } = {}): Promise<MarketEntry[]> {
+export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonMovesPlan, skip: ReadonlySet<string> = new Set(), o: { since?: string; pending?: BaseballPendingBid[]; teams?: ReadonlySet<string>; pendingMissed?: (error: string) => void; listMissed?: (error: string) => void } = {}): Promise<MarketEntry[]> {
   let pending: BaseballPendingBid[] | undefined = o.pending;
   if (!pending) {
     try {
@@ -256,11 +256,21 @@ export async function readOffseasonMarket(browser: FodsBrowser, plan: OffseasonM
       o.pendingMissed?.((e as Error).message.slice(0, 200));
     }
   }
+  const targets = plan.bids.filter((b) => !skip.has(nameKey(b.player)));
+  // FODS's free-agent list from the top, once for every target (the name search found none of them on Dec 22-24 2026,
+  // though each was on the list's first two pages); a list that does not read leaves each target to the search.
+  let list: BaseballFreeAgentRow[] | undefined;
+  try {
+    const inList = (rows: readonly BaseballFreeAgentRow[], b: OffseasonMovesPlan["bids"][number]) => rows.some((r) => (b.fodsId ? r.id === b.fodsId : nameKey(r.name) === nameKey(b.player)));
+    if (targets.length) list = await readBaseballFreeAgentList(browser, plan.fodsLeagueId, { pages: FREE_AGENT_LIST_PAGES, done: (rows) => targets.every((b) => inList(rows, b)) });
+  } catch (e) {
+    if (e instanceof LoginRequiredError) throw e;
+    o.listMissed?.((e as Error).message.slice(0, 200));
+  }
   const out: MarketEntry[] = [];
-  for (const b of plan.bids) {
-    if (skip.has(nameKey(b.player))) continue;
+  for (const b of targets) {
     try {
-      const m = await findLeagueFreeAgent(browser, plan.fodsLeagueId, b.player, b.fodsId, pending);
+      const m = await findLeagueFreeAgent(browser, plan.fodsLeagueId, b.player, b.fodsId, { ...(pending ? { pendingBids: pending } : {}), ...(list ? { list } : { listPages: 0 }) });
       if (!m) {
         // Not in the pool or the pending bids: not a free agent yet, or his auction is over. His page says which.
         const page = b.fodsId ? await readBaseballPlayer(browser, b.fodsId) : undefined;
@@ -522,7 +532,13 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
   try {
     if (config) read = await readBidMarket(fods, plan.fodsLeagueId, () => now);
     const teams = leagueTeamKeys(deps.read);
-    market = await readOffseasonMarket(fods, plan, declined, { ...(config ? { since: config.offseasonFrom } : {}), ...(read?.pending ? { pending: read.pending } : {}), ...(teams ? { teams } : {}), pendingMissed: () => (pendingMissed = true) });
+    market = await readOffseasonMarket(fods, plan, declined, {
+      ...(config ? { since: config.offseasonFrom } : {}),
+      ...(read?.pending ? { pending: read.pending } : {}),
+      ...(teams ? { teams } : {}),
+      pendingMissed: () => (pendingMissed = true),
+      listMissed: (error) => deps.warn?.("baseball moves: FODS's free-agent list did not read; each target was searched by name", { error }),
+    });
   } finally {
     await fods.close();
   }

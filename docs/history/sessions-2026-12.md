@@ -6,6 +6,38 @@ entries as they were written.
 
 ---
 
+## Session 7o (Gwinnett's free-agent lookup, again) — Thu Dec 24, 2026, about 9:45-10:45 AM PST: the branch `claude/project-thread-fw7vcs`
+- The scheduled check after FODS's sign-in came back: the desk read worked (8:43 AM PST), and the morning run (9:10 AM
+  PST, its plan saved 9:25 AM, ceiling $274M, payroll after $273,463,067) proposed no bid. Every target carried the same `readError`: "FODS
+  changed the pending bids: no table and no "No pending bids" (... No MLB pending bids found. ...)". The plan of Dec 23
+  (12:10 PM PST) had the same. Both raised `baseball-market-unread`, which pushed Kyle each morning.
+- Two causes. The audit's X-09 check (batch 5, PR #294) takes a pending-bids page with no table for empty only on
+  FODS's words, and those changed from "No pending bids found." (Dec 10) to "No MLB pending bids found."; the check
+  now takes "no", up to two words, then "bids". And the pending bids were read at all only because FODS's name search
+  (`q`, as FODS's own form sends it since #284) found none of the targets, though the list read by points on Dec 16 had
+  every one of them on its first two pages (Arozarena 1st, Sale 2nd, Laureano 70th). What the search page shows is
+  still unseen (a `fods-page` capture is a database write, which now asks Kyle first); the Dec 11 search fixture
+  ("Abad" found three Abads) suggests a surname search.
+- Fix (`packages/connectors/fods/src/baseball-moves.ts`): `baseballFreeAgentListUrl` (FODS's pager links:
+  `league_id=&page=&type=mlb`), `readBaseballFreeAgentList` (from the top, up to `FREE_AGENT_LIST_PAGES` 4, no further
+  once the players wanted are on it or a page adds no one; a later page that fails ends it, a first page that fails is
+  an error), `searchTerms` (the whole name, then the surname without Jr./Sr./II-V). `findLeagueFreeAgent` takes options
+  (`pendingBids`, `list`, `listPages`): the caller's list first, the whole-name search, the surname search (one that
+  does not read leaves the first's answer), the pending bids, then the list read here when no list was given; pending
+  bids that did not read and no find throw, as X-09 meant. The morning market read (`apps/worker/src/lib/baseball-moves.ts`
+  `readOffseasonMarket`) reads the list once for every target, warns when it does not read, and searches only the ones
+  not on it; the bid sender uses the same lookup, so an approved bid finds its player. New fixtures:
+  `free-agents-aaa-page-2-2026-12-16.html` (three rows of the real page 2 with its pager) and
+  `bids-pending-aaa-empty-2026-12-24.html` (rebuilt from the page's text in the worker's error, said in the file).
+- Waits on Kyle's merge and one jobs deploy from his PC. Then: the next morning's `baseball-moves-plan` should have
+  Sale 2y $14.74M and Bohm 5y $9.64M as `fa_bid` rows awaiting his Approve and close the notice.
+- Docs: HANDOFF (Broken or waiting), BASEBALL-OFFSEASON-AUTOPILOT (the market read), ARCHITECTURE (the lookup and the
+  empty pending page), DECISIONS (his Dec 22 card on PR #284, missing until now).
+- After: Kyle's card at 10:14 AM PST, "Merge and deploy from my PC". Merged as main 80b4735 and deployed from his PC,
+  live 10:20 AM PST as 20261224.1; the first `scans-dispatch` run on it was clean.
+
+---
+
 ## Session 7n (the baseball model v4, batch 1) — Wed Dec 23, 2026, about 11:20 AM-1:30 PM PST: the branch `claude/project-thread-vcb0e3`
 - Kyle, 11:16 AM PST: "i want you to open a new thread for the mlb model we use"; 11:19: "please do a deep dive on
   the model and lets find ways to improve it". The deep dive (Claude Doc
@@ -47,6 +79,8 @@ entries as they were written.
   ("Protected (from POR to NOP): 2029 top-3 protected, then 2030 unprotected.") beside the old ones, and a pick tagged
   PROTECTED counts as a protection in any words, so the next rewording cannot refuse the page. Tested on the real page
   the nightly read kept (420 picks; a cut copy is the new fixture). In PR 299; not merged, not deployed.
+
+---
 
 ## Session 7m (the audit's batch 2: knowing when something is dead) — Tue Dec 22, 2026, about 8:00 PM PST to late evening: the local branch `audit-batch-2` (stacked on `claude/project-thread-85s77t`)
 - Kyle's "yes lets fix it all" covers it; his rules as in batch 1 (one commit per finding with its ID, tests and

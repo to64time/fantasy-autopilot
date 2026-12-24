@@ -1,4 +1,4 @@
-# Handoff — Thu Dec 24, 2026, about 10:20 AM PST
+# Handoff — Thu Dec 24, 2026, about 10:35 AM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -7,10 +7,10 @@ here is in `docs/history/` (the long handoff this replaced: `docs/history/handof
 snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
-- **Jobs:** Trigger.dev production from main `3fba538` (PRs 291 to 298, every audit batch), deployed from Kyle's PC Dec 23,
-  11:28 AM PST. The version before it is 20261223.2 (`e55f09f`).
+- **Jobs:** Trigger.dev production 20261224.1 from main `80b4735` (PR 301 on top of every audit batch, PRs 291 to 298),
+  deployed from Kyle's PC Dec 24, 10:20 AM PST. The one before it: main `3fba538`, Dec 23, 11:28 AM PST.
 - **Database:** migrations through 0023 (0022: a move can only be created as proposed; 0023: Undo a Done for 24 hours).
-- **The first full morning on them (Dec 24) was clean:** the 4 AM planner, the Hawks' 9 AM plan, the baseball desk,
+- **The first full morning on the audit's fixes (Dec 24) was clean:** the 4 AM planner, the Hawks' 9 AM plan, the baseball desk,
   moves and news all left their heartbeat; Browserless is counted; FODS reads work again.
 - **Site:** builds itself from `main`. **PC:** the Yahoo loop runs `3fba538`; it was off from Dec 23, 11:12 PM until
   about 9:47 AM PST Dec 24 (the new "loop is not running" notice told Kyle) and passes again.
@@ -25,8 +25,9 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   (`docs/BASEBALL-*.md`); bids up to the $274M ceiling, each on his Approve.
 
 ## Broken or waiting
-- **No Gwinnett bid is proposed:** FODS changed its empty pending-bids page, so all 11 targets read as unreadable on Dec 23
-  and 24. The fix is PR 301 (its thread: "Plan Gwinnett's free-agent bids"); it needs a merge and one jobs deploy.
+- **No Gwinnett bid was proposed on Dec 23 and 24:** FODS changed its empty pending-bids page and its name search found none
+  of the 11 targets. Fixed in PR 301, live since Dec 24, 10:20 AM PST; the plan of Dec 25 (about 9 AM PST) should show Sale
+  and Bohm for his Approve and close the `baseball-market-unread` notice.
 - **The Hawks' Pick Ledger read has failed since Tue Dec 22, 6:43 PM PST** (FODS reworded a protected pick's terms). Fixed
   in PR 299, tested on the real page; needs Kyle's merge and a jobs deploy. The last good read (Dec 21, 11:39 PM) counts
   for 72 hours; from then until the deploy, swap and protected-pick ideas stop and a pick already tied up in another deal
@@ -41,7 +42,7 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Yahoo's trade pages are refused until real pages are captured (next season).
 
 ## Waiting on Kyle
-- PR 299 (the Pick Ledger fix and these docs) and PR 301: his merge, then one jobs deploy for both.
+- PR 299 (the Pick Ledger fix and these docs): his merge, then a jobs deploy.
 - The baseball model's batch 2 card (its thread: "Improve the baseball projection model").
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5); D-11 and U-09 wait on them.
@@ -51,6 +52,6 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).
 
 ## Next
-1. One PC jobs deploy once PRs 299 and 301 are merged, then check that the next `fods-pick-ledger` snapshot has a `page`.
+1. Dec 25, about 9:30 AM PST: `baseball-moves-plan` has bids. After PR 299's deploy: `fods-pick-ledger` has a `page`.
 2. The Jan 15 deadline: the Hawks' pitches and answers. Dec 31: the last day for extensions.
 3. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and deploy it.
