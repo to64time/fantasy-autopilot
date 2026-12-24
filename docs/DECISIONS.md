@@ -1188,6 +1188,12 @@ Kept verbatim so nothing of the old wording is lost.
 - On "Merge the $274M ceiling and the rewritten bid list (PR 270)?": **"Merge now"** (his card; not "Hold for now"). PR
   #270 merged (main b080434); live with the PC deploy of 8:13 PM PST (20261222.1).
 
+**Dec 21** (Mon, 5:27 PM PST; the thread "Plan Gwinnett's money beyond 2027", then the project chat)
+- On "Release Woodruff, Cortes and Winker, and when?": he tapped "Keep them", then wrote seconds later "i dont wnat to
+  do anythign yet lets wait to hear from justin". So the releases are undecided, not refused: nobody is released, the
+  money plan keeps the three as its suggestion (`leagues/baseball/money-plan.json` dump, `docs/BASEBALL-MONEY.md`), and
+  the question comes back once Justin answers the billing question (sent that day at 5:20 PM PST).
+
 **Dec 21** (Mon, 5:36-6:02 PM PST; the project chat)
 - "put the rest of my team besides ejiofor and peterson on the FODS trade block"; "when you post about kuzma i want you
   to say his deal and that i will keep up to half his salalry for the right deal". In the deadline plan
@@ -1295,6 +1301,16 @@ Kept verbatim so nothing of the old wording is lost.
   each platform's roster for every move marked done): a Done he tapped can be undone on the site for a day, putting
   the card back. `@fa/db` `undoDone`, migration 0023, `docs/ARCHITECTURE.md` → Act from the site.
 
+**Dec 22-23** (the audit thread: the Dec 22 audit's fixes, `AUDIT.md`)
+- Dec 22: **"yes lets fix it all"** (every finding, one commit each); **"yes merge and deploy"** (PRs 291 and 292).
+- Dec 22, 10:19 PM: his card **"Undo for 24 hours"**: a Done he tapped himself can be taken back for a day (migration
+  0023, `@fa/db` `undoDone`).
+- Dec 23, 7:26 AM: **"yes merge"** to merging the remaining fixes, migrations 0022 and 0023 on the live database, the
+  jobs deploy and the HypeSeason restart; 11:21 AM: **"yes do that"** to the deploy and the restart. He ran the deploy
+  line himself on his PC.
+- Dec 23, 7:44 AM: **"dont worry about hype season"**: the audit's open HypeSeason questions are dropped and no new
+  HypeSeason fixes are started; its lineups keep running on Approve.
+
 **Dec 23** (Wed, 11:16 AM-12:31 PM PST; the thread "Improve the baseball projection model")
 - "i want you to open a new thread for the mlb model we use", then "please do a deep dive on the model and lets find
   ways to improve it": the deep dive is the Claude Doc https://claude.ai/artifact/GpNSxDLRt8MaMoCoa3k1gH (nine ranked
@@ -1317,3 +1333,9 @@ Kept verbatim so nothing of the old wording is lost.
   `mlb/studies/PREREG-reliever-roles.md`; it lost 2023 by a hair in both frames, so it was not adopted
   (`docs/BASEBALL-MODEL-V5.md` → After batch 2: reliever roles).
 
+**Dec 24** (Thu, 10:14 AM PST; the audit thread)
+- His card "Fix the Hawks pick reader that a FODS wording change broke?": **"Fix it, ask before merging"** (over "Fix it
+  and merge it" and "Leave it for now"). Built in PR 299; its merge and deploy wait for his word.
+- 10:34 AM, his card in the project chat, "If injury news is out of date, can the Hawks autopilot still put a benched
+  player back in your lineup?": **"Keep it automatic"** (audit D-11: closed, nothing built; the card said a late scratch
+  he benched could go back in).
