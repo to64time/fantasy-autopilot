@@ -977,7 +977,12 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   after the pitcher fit), and `report.compute` takes each slot's replacement rate from the two seasons before as they
   happened (`mlb/models/replacement-<season>.json` via `value.load_replacement`; `FA_MLB_REPL=projected` gives the
   projections' own; a missing file is said and falls back); the summary names `rate_models` and `replacement_source`,
-  and `pnpm mlb:values` carries them into the fixture's `model` line. **The offseason planner** (Session 6k, Dec 10 2026;
+  and `pnpm mlb:values` carries them into the fixture's `model` line. **Model v4** (Dec 23 2026,
+  `docs/BASEBALL-MODEL-V4.md`, `mlb/studies/PREREG-model-v4.md`): `aging.py` fits stat-by-stat aging curves by the
+  delta method on league-relative rates; `pt.project` names the adopted curves (`mlb/models/aging-v1.json`) on each
+  projection (`Projection.later_aging`) and `value.season_lines` ages the later seasons by them (`FA_MLB_AGING=flat`:
+  the flat rule); the summary says `later_aging`. `parks.py` (park and Triple-A league factors) and quality starts v2
+  (`qs.fit_v2`) were tested and not adopted: only the study calls them. **The offseason planner** (Session 6k, Dec 10 2026;
   `docs/BASEBALL-OFFSEASON.md`): `league.py` each team's best daily lineup by PAR (exact Hungarian assignment of the
   9 hitter slots and 6 SP + 4 RP), what a player adds, the 30 teams' strength; `money.py` buy-in, luxury tax by band
   and offense, room (inputs `leagues/baseball/offseason-2027.json`, every rule with its source); `offseason.py` /
