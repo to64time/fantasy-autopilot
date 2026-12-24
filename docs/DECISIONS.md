@@ -1332,6 +1332,13 @@ Kept verbatim so nothing of the old wording is lost.
   deep dive; "Baseball changes only go in if they beat today's model in testing"). Pre-registered in
   `mlb/studies/PREREG-reliever-roles.md`; it lost 2023 by a hair in both frames, so it was not adopted
   (`docs/BASEBALL-MODEL-V5.md` → After batch 2: reliever roles).
+- 10:14 AM PST (the thread "Plan Gwinnett's free-agent bids"), his card "Merge and deploy from my PC" on "Merge the
+  free-agent lookup fix (PR 301) and deploy it from your PC?": PR 301 merged (main 80b4735) and deployed from his PC,
+  Trigger.dev 20261224.1, live 10:20 AM PST (he pasted the one PowerShell line).
+- 10:36 AM PST (the same thread; audit U-07), his card "Not at this price" on "When you reject a Gwinnett free-agent
+  bid, what should that mean?" ("The player stays on the list, and I ask again only if the price changes"): a Reject no
+  longer drops the target for the offseason; the same years and AAV are not asked again, another price is.
+  `packages/planner/src/mlb/offseason-moves.ts` `turnedDownAt`, `REJECT_MEANS`; `docs/BASEBALL-OFFSEASON-AUTOPILOT.md`.
 
 **Dec 24** (Thu, 10:14 AM PST; the audit thread)
 - His card "Fix the Hawks pick reader that a FODS wording change broke?": **"Fix it, ask before merging"** (over "Fix it
