@@ -41,17 +41,18 @@ def season_stats(client: PoliteClient, group: str, sport_id: int, season: int) -
     return f.json()["stats"][0]["splits"]
 
 
-def date_range_stats(client: PoliteClient, group: str, sport_id: int, start: date, end: date) -> list[dict]:
-    """One row per player for games from start through end: the point-in-time summary for an as-of date."""
-    f = client.get(
-        SOURCE,
-        "summary",
-        f"{BASE}/stats",
-        {"stats": "byDateRange", "group": group, "sportId": sport_id, "startDate": start.isoformat(),
-         "endDate": end.isoformat(), "playerPool": "ALL", "limit": 10000},
-        **_open(end),
-    )
-    return f.json()["stats"][0]["splits"]
+def date_range_stats(client: PoliteClient, group: str, sport_id: int, start: date, end: date,
+                     game_type: str | None = None) -> list[dict]:
+    """One row per player for games from start through end: the point-in-time summary for an as-of date (a traded
+    player's teams combined). `game_type` "R" keeps the regular season only. Hitting and pitching only: MLB has no
+    by-date fielding rows (an empty answer, checked Dec 23 2026)."""
+    params = {"stats": "byDateRange", "group": group, "sportId": sport_id, "startDate": start.isoformat(),
+              "endDate": end.isoformat(), "playerPool": "ALL", "limit": 10000}
+    if game_type:
+        params["gameType"] = game_type
+    f = client.get(SOURCE, "summary", f"{BASE}/stats", params, **_open(end))
+    data = f.json().get("stats") or []
+    return data[0]["splits"] if data else []
 
 
 def day_stats(client: PoliteClient, group: str, sport_id: int, day: date) -> list[dict]:

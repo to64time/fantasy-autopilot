@@ -1,0 +1,32 @@
+{
+  "version": "ros-v1",
+  "prereg": "studies/PREREG-model-v5.md",
+  "form": "(p0 K + y n) / (K + n)",
+  "units": {
+    "H": "PA",
+    "SP": "outs",
+    "RP": "outs"
+  },
+  "k": {
+    "H": 850.0,
+    "SP": 290.0,
+    "RP": 110.0
+  },
+  "seasons": [
+    2018,
+    2019,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+  ],
+  "fitted": "2026-12-23",
+  "checkpoints": "1st of May-September",
+  "test": {
+    "pooled_base": 19.001,
+    "pooled_ros1": 18.654
+  },
+  "checksum": "e87b0220a24a36b6"
+}

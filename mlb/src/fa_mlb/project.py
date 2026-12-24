@@ -47,6 +47,30 @@ AGING_H1: dict | None = None
 AGING_LATER: dict | None = None
 HIT_REG, PIT_REG, REL_REG, FLD_REG = 1200.0, 300.0, 30.0, 600.0
 AAA_WEIGHT = 0.6
+# Double-A (studies/PREREG-model-v5.md stage 6): "off" leaves Double-A lines out (today's build); "add" projects the
+# players whose only line in the three seasons is Double-A, and nobody else changes; "all" puts Double-A lines in every
+# record. A Double-A season counts at 0.36 of an MLB one (0.6 taken once more for the level below), each stat times the
+# chained Triple-A/Double-A and MLB/Triple-A ratios, its part of the record regressed toward the translated Double-A
+# average.
+DOUBLE_A = "off"
+AA_WEIGHT = 0.36
+# What the study adopted (AA2): the tools read Double-A lines into every record (`pt.project` sets DOUBLE_A to "all"
+# while it projects), with playing time from models/pt-aa-v1.json and the two rate fits refitted on those records
+# (models/*-rates-aa.json). Without the three files, or with FA_MLB_AA=off, the tools build as before.
+_MODELS = Path(__file__).resolve().parents[2] / "models"
+DOUBLE_A_FILES = {"pt": _MODELS / "pt-aa-v1.json", "pitcher": _MODELS / "pitcher-rates-aa.json",
+                  "hitter": _MODELS / "hitter-rates-aa.json"}
+
+
+def double_a_in_use() -> bool:
+    import os
+
+    return os.environ.get("FA_MLB_AA") != "off" and all(p.exists() for p in DOUBLE_A_FILES.values())
+
+
+def levels() -> tuple[int, ...]:
+    """The Stats API sport ids the tools load: MLB and Triple-A, and Double-A when it is in use."""
+    return (1, 11, 12) if double_a_in_use() else (1, 11)
 RELIEF_OUTS = 3.3  # outs in an average relief appearance
 FIELD_POS = ("C", "1B", "2B", "3B", "SS", "LF", "CF", "RF")
 
@@ -138,6 +162,11 @@ class Context:
     hit_avg_aaa: dict[str, float] = field(default_factory=dict)
     pit_avg_aaa: dict[str, float] = field(default_factory=dict)
     level_target: bool = False
+    # Double-A (DOUBLE_A not "off"): chained translation factors and the translated Double-A averages.
+    mle_hit_aa: dict[str, float] = field(default_factory=dict)
+    mle_pit_aa: dict[str, float] = field(default_factory=dict)
+    hit_avg_aa: dict[str, float] = field(default_factory=dict)
+    pit_avg_aa: dict[str, float] = field(default_factory=dict)
 
 
 def _ratio(num: dict[str, float], den: float, keys) -> dict[str, float]:
@@ -197,6 +226,7 @@ def build_context(lines: dict[tuple[int, str], dict[int, SeasonLine]], season: i
                     depth[s][0] += so_
                     depth[s][1] += p["p_gs"]
     mle_hit, mle_pit = mle_factors(lines, [s for s in seasons])
+    aa = _double_a_context(lines, seasons, mle_hit, mle_pit) if DOUBLE_A != "off" else {}
     return Context(
         season=season,
         hit_avg=_ratio(hit_tot, pa_tot, HIT_RATES),
@@ -209,7 +239,32 @@ def build_context(lines: dict[tuple[int, str], dict[int, SeasonLine]], season: i
         hit_avg_aaa={k: v * mle_hit.get(k, 1.0) for k, v in _ratio(ah_tot, a_pa, HIT_RATES).items()},
         pit_avg_aaa={k: v * mle_pit.get(k, 1.0) for k, v in _ratio(ap_tot, a_outs, PIT_RATES).items()},
         level_target=level_target,
+        **aa,
     )
+
+
+def _double_a_context(lines, seasons, mle_hit, mle_pit) -> dict:
+    """Chained factors (Triple-A/Double-A from players at both in one season, times v0b's MLB/Triple-A) and the
+    Double-A averages in MLB terms, over the same seasons."""
+    fh, fp = mle_factors(lines, seasons, upper="AAA", lower="AA")
+    ch = {k: fh.get(k, 1.0) * mle_hit.get(k, 1.0) for k in HIT_RATES}
+    cp = {k: fp.get(k, 1.0) * mle_pit.get(k, 1.0) for k in PIT_RATES}
+    ht, hpa, pt_, pouts = defaultdict(float), 0.0, defaultdict(float), 0.0
+    for s in seasons:
+        for ln in lines.get((s, "AA"), {}).values():
+            if ln.bat.get("b_pa", 0) > 0 and not ln.pit.get("p_outs"):
+                b = _hit_counts(ln)
+                for k in HIT_RATES:
+                    ht[k] += b.get(k, 0.0)
+                hpa += ln.pa
+            if ln.outs > 0:
+                pc = _pit_counts(ln)
+                for k in PIT_RATES:
+                    pt_[k] += pc.get(k, 0.0)
+                pouts += ln.outs
+    return {"mle_hit_aa": ch, "mle_pit_aa": cp,
+            "hit_avg_aa": {k: v * ch[k] for k, v in _ratio(ht, hpa, HIT_RATES).items()} if hpa else {},
+            "pit_avg_aa": {k: v * cp[k] for k, v in _ratio(pt_, pouts, PIT_RATES).items()} if pouts else {}}
 
 
 def _depth_target(depth: dict, st_outs: float, gs_tot: float) -> float:
@@ -220,12 +275,14 @@ def _depth_target(depth: dict, st_outs: float, gs_tot: float) -> float:
     return (st_outs / gs_tot / 3) if gs_tot else 5.2
 
 
-def mle_factors(lines, seasons, min_pa=60, min_outs=45) -> tuple[dict[str, float], dict[str, float]]:
-    """MLB rate / AAA rate per stat, over players with both levels in one season, weighted by the smaller sample."""
+def mle_factors(lines, seasons, min_pa=60, min_outs=45, upper: str = "MLB",
+                lower: str = "AAA") -> tuple[dict[str, float], dict[str, float]]:
+    """Upper-level rate / lower-level rate per stat (MLB / AAA unless named), over players with both levels in one
+    season, weighted by the smaller sample."""
     hn, hd = defaultdict(float), defaultdict(float)
     pn, pd = defaultdict(float), defaultdict(float)
     for s in seasons:
-        mlb, aaa = lines.get((s, "MLB"), {}), lines.get((s, "AAA"), {})
+        mlb, aaa = lines.get((s, upper), {}), lines.get((s, lower), {})
         for pid, a in aaa.items():
             m = mlb.get(pid)
             if not m:
@@ -247,13 +304,25 @@ def mle_factors(lines, seasons, min_pa=60, min_outs=45) -> tuple[dict[str, float
     return fh, fp
 
 
-def _target(mlb: dict[str, float], aaa: dict[str, float], mlb_share: float, on: bool) -> dict[str, float]:
+def _target(mlb: dict[str, float], aaa: dict[str, float], mlb_share: float, on: bool,
+            aa: dict[str, float] | None = None, aa_share: float = 0.0) -> dict[str, float]:
     """Regression target: the MLB average (v0), or with `on` the MLB average for the MLB share of the player's
-    weighted playing time and the translated Triple-A average for the rest (v0b)."""
+    weighted playing time and the translated Triple-A average for the rest (v0b); with Double-A in the record, its
+    share goes to the translated Double-A average (stage 6)."""
     if not on or not aaa:
         return mlb
     m = max(0.0, min(1.0, mlb_share))
-    return {k: m * mlb[k] + (1 - m) * aaa.get(k, mlb[k]) for k in mlb}
+    d = max(0.0, min(1.0 - m, aa_share)) if aa else 0.0
+    return {k: m * mlb[k] + (1 - m - d) * aaa.get(k, mlb[k]) + (d * aa.get(k, mlb[k]) if d else 0.0) for k in mlb}
+
+
+def _level(h, ctx: "Context", side: str) -> tuple[float, dict[str, float]]:
+    """A line's weight in the record and its translation factors."""
+    if h.level == "MLB":
+        return 1.0, {}
+    if h.level == "AA":
+        return AA_WEIGHT, (ctx.mle_hit_aa if side == "H" else ctx.mle_pit_aa)
+    return AAA_WEIGHT, (ctx.mle_hit if side == "H" else ctx.mle_pit)
 
 
 def project_player(pid: int, history: list[SeasonLine], person: Person | None, ctx: Context) -> Projection | None:
@@ -265,7 +334,7 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
     pr = Projection(pid, person.name if person else str(pid), T, age)
 
     # Hitting.
-    num, den, den_mlb = defaultdict(float), 0.0, 0.0
+    num, den, den_mlb, den_aa = defaultdict(float), 0.0, 0.0, 0.0
     fnum, fden = defaultdict(float), 0.0
     pa_by_season = defaultdict(float)
     g_by_season = defaultdict(float)
@@ -276,12 +345,14 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
         if h.pa <= 0:
             continue
         wy = HIT_W[T - 1 - h.season]
-        lam = 1.0 if h.level == "MLB" else AAA_WEIGHT
+        lam, fac = _level(h, ctx, "H")
         b = _hit_counts(h)
         for k in HIT_RATES:
-            v = b.get(k, 0.0) * (ctx.mle_hit.get(k, 1.0) if h.level == "AAA" else 1.0)
+            v = b.get(k, 0.0) * fac.get(k, 1.0)
             num[k] += wy * lam * v
         den += wy * lam * h.pa
+        if h.level == "AA":
+            den_aa += wy * lam * h.pa
         a_s = season_age(birth, h.season)
         if a_s is not None:
             age_w_h[0] += wy * lam * h.pa * a_s
@@ -307,7 +378,7 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
     if is_hitter and den > 0:
         pr.pos_games = pos_last
         pr.main_pos = main_position(pos_last)
-        tgt = _target(ctx.hit_avg, ctx.hit_avg_aaa, den_mlb / den, ctx.level_target)
+        tgt = _target(ctx.hit_avg, ctx.hit_avg_aaa, den_mlb / den, ctx.level_target, ctx.hit_avg_aa, den_aa / den)
         eff = age_w_h[0] / age_w_h[1] if age_w_h[1] > 0 else None
         reg = {k: (num[k] + HIT_REG * tgt[k]) / (den + HIT_REG) * _age(age, eff, "H", k) for k in HIT_RATES}
         favg = ctx.pos_fld_avg.get(pr.main_pos or "", {k: 0.0 for k in FLD_RATES})
@@ -321,7 +392,7 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
         pr.hitter = hitter_line(reg, pa)
 
     # Pitching.
-    pnum, pden, pden_mlb = defaultdict(float), 0.0, 0.0
+    pnum, pden, pden_mlb, pden_aa = defaultdict(float), 0.0, 0.0, 0.0
     rnum, rden = defaultdict(float), 0.0
     snum, sden = defaultdict(float), 0.0
     w_outs_start, w_outs = 0.0, 0.0
@@ -331,12 +402,14 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
         if h.outs <= 0:
             continue
         wy = PIT_W[T - 1 - h.season]
-        lam = 1.0 if h.level == "MLB" else AAA_WEIGHT
+        lam, fac = _level(h, ctx, "P")
         p = _pit_counts(h)
         for k in PIT_RATES:
-            v = p.get(k, 0.0) * (ctx.mle_pit.get(k, 1.0) if h.level == "AAA" else 1.0)
+            v = p.get(k, 0.0) * fac.get(k, 1.0)
             pnum[k] += wy * lam * v
         pden += wy * lam * h.outs
+        if h.level == "AA":
+            pden_aa += wy * lam * h.outs
         a_s = season_age(birth, h.season)
         if a_s is not None:
             age_w_p[0] += wy * lam * h.outs * a_s
@@ -359,7 +432,7 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
         if h.level == "MLB":
             ip_by_season[h.season] += h.outs / 3
     if pden > 0 and (not is_hitter or pitched_outs >= 60):
-        tgt = _target(ctx.pit_avg, ctx.pit_avg_aaa, pden_mlb / pden, ctx.level_target)
+        tgt = _target(ctx.pit_avg, ctx.pit_avg_aaa, pden_mlb / pden, ctx.level_target, ctx.pit_avg_aa, pden_aa / pden)
         eff = age_w_p[0] / age_w_p[1] if age_w_p[1] > 0 else None
         rates = {k: (pnum[k] + PIT_REG * tgt[k]) / (pden + PIT_REG) * _age(age, eff, "P", k) for k in PIT_RATES}
         for k in REL_RATES:
@@ -415,7 +488,8 @@ RATE_INPUTS = ("p_so", "p_bbni", "p_hbp", "p_hr", "p_er", "p_h")
 
 
 def load_pitcher_model(path: Path | None = None) -> dict | None:
-    p = path or PITCHER_MODEL_FILE
+    p = path or (DOUBLE_A_FILES["pitcher"] if DOUBLE_A == "all" and DOUBLE_A_FILES["pitcher"].exists()
+                 else PITCHER_MODEL_FILE)
     return json.loads(p.read_text()) if p.exists() else None
 
 
@@ -459,10 +533,13 @@ def project_all(lines, people: dict[int, Person], season: int,
     committed (the studies pass None so they stay reproducible)."""
     ctx = build_context(lines, season, level_target)
     hist: dict[int, list[SeasonLine]] = defaultdict(list)
-    for (s, _lvl), ls in lines.items():
-        if season - 3 <= s < season:
+    for (s, lvl), ls in lines.items():
+        if season - 3 <= s < season and (lvl != "AA" or DOUBLE_A != "off"):
             for pid, ln in ls.items():
                 hist[pid].append(ln)
+    if DOUBLE_A == "add":  # Double-A only for the players with nothing above it in the window
+        hist = defaultdict(list, {pid: (h if all(x.level == "AA" for x in h) else [x for x in h if x.level != "AA"])
+                                  for pid, h in hist.items()})
     out = {}
     for pid, h in hist.items():
         pr = project_player(pid, h, people.get(pid), ctx)
@@ -497,7 +574,8 @@ HIT_TARGETS = ("b_1b", "b_2b", "b_3b", "b_hr", "b_bbni", "b_ibb", "b_hbp", "b_so
 
 
 def load_hitter_model(path: Path | None = None) -> dict | None:
-    p = path or HITTER_MODEL_FILE
+    p = path or (DOUBLE_A_FILES["hitter"] if DOUBLE_A == "all" and DOUBLE_A_FILES["hitter"].exists()
+                 else HITTER_MODEL_FILE)
     return json.loads(p.read_text()) if p.exists() else None
 
 

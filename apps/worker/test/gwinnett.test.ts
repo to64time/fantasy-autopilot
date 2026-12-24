@@ -868,3 +868,50 @@ describe("the day rates against the player values (audit H-17)", () => {
     expect(gwinnettRates(cfg).madeAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });
+
+describe("the in-season blend (studies/PREREG-model-v5.md stage 5)", () => {
+  const hittingYtd = JSON.parse(read("fixtures/baseball/mlb/season-stats-2026-hitting.json"));
+  const pitchingYtd = JSON.parse(read("fixtures/baseball/mlb/season-stats-2026-pitching.json"));
+  const on = { ...cfg, inSeason: { on: true, model: "ros-v1", k: { H: 850, SP: 290, RP: 110 } } };
+
+  it("reads MLB's season stats in the run's MLB connection when on, and nothing more when off", async () => {
+    const { db, close, deps } = await setup();
+    try {
+      const asked: string[][] = [];
+      const fetchJsons: GwinnettRunDeps["fetchJsons"] = async (urls) => (asked.push(urls), urls.map((url) => ({ url, json: url.includes("group=hitting") ? hittingYtd : url.includes("group=pitching") ? pitchingYtd : url.includes("/schedule") ? schedule : tx })));
+      const r = await runGwinnettLineup(db, { ...deps, config: on, fetchJsons });
+      expect(r).toMatchObject({ outcome: "saved" });
+      expect(asked[0]!.filter((u) => u.includes("stats=season"))).toEqual([
+        "https://statsapi.mlb.com/api/v1/stats?stats=season&group=hitting&sportId=1&season=2027&gameType=R&playerPool=ALL&limit=10000",
+        "https://statsapi.mlb.com/api/v1/stats?stats=season&group=pitching&sportId=1&season=2027&gameType=R&playerPool=ALL&limit=10000",
+      ]);
+    } finally {
+      await close();
+    }
+    const off = await setup();
+    try {
+      const asked: string[][] = [];
+      await runGwinnettLineup(off.db, { ...off.deps, fetchJsons: async (urls) => (asked.push(urls), urls.map((url) => ({ url, json: url.includes("/schedule") ? schedule : tx }))) });
+      expect(asked.flat().some((u) => u.includes("stats=season"))).toBe(false);
+    } finally {
+      await off.close();
+    }
+  });
+
+  it("a season-stats read that fails keeps the preseason rates, says so, and the lineup still saves", async () => {
+    const { db, close, deps } = await setup();
+    try {
+      const warned: string[] = [];
+      const r = await runGwinnettLineup(db, {
+        ...deps,
+        config: on,
+        warn: (m) => void warned.push(m),
+        fetchJsons: async (urls) => urls.map((url) => (url.includes("stats=season") ? { url, error: "HTTP 503" } : { url, json: url.includes("/schedule") ? schedule : tx })),
+      });
+      expect(r).toMatchObject({ outcome: "saved" });
+      expect(warned.some((w) => w.startsWith("gwinnett in season: MLB's season stats were not read"))).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+});

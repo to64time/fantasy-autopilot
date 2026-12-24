@@ -19,8 +19,9 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - **HypeSeason** is in its playoffs: lineups on Approve. Kyle, Dec 23: "dont worry about hype season": no new fixes there.
 - **Hawks:** lineups on auto, tanking on purpose; G League and pickups on Approve; the trade push for Kuzma and the block
   runs to **Jan 15** (`docs/DEADLINE-PLAN.md`); pitches wait on his tap.
-- **The baseball model:** v4 batch 1 is merged (PR 300: later-season aging; `docs/BASEBALL-MODEL-V4.md`); the bid list in
-  force is not rewritten by it. Batch 2 (in-season updates, Double-A, spring playing time) is built, not pushed.
+- **The baseball model:** batches 1 and 2 are merged (PRs 300 and 302, his cards "Merge it, keep the bid list" and "Merge,
+  on for Opening Day"; `docs/BASEBALL-MODEL-V4.md`, `-V5.md`) and live for every `fa-mlb` run. Batch 2's worker part
+  rides the next jobs deploy; nothing in it acts before Mar 17 2027.
 - **Gwinnett:** the desk, bids, bid watch, rivals, money, news, draft board and trade agent run each morning
   (`docs/BASEBALL-*.md`); bids up to the $274M ceiling, each on his Approve.
 
@@ -42,8 +43,7 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Yahoo's trade pages are refused until real pages are captured (next season).
 
 ## Waiting on Kyle
-- PR 299 (the Pick Ledger fix and these docs): his merge, then a jobs deploy.
-- The baseball model's batch 2 card (its thread: "Improve the baseball projection model").
+- PR 299 (the Pick Ledger fix and these docs): his merge, then a jobs deploy (it carries PR 302's worker part too).
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5); D-11 and U-09 wait on them.
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
@@ -55,3 +55,5 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 1. Dec 25, about 9:30 AM PST: `baseball-moves-plan` has bids. After PR 299's deploy: `fods-pick-ledger` has a `page`.
 2. The Jan 15 deadline: the Hawks' pitches and answers. Dec 31: the last day for extensions.
 3. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and deploy it.
+4. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
+   pinned tests moved) and deploy before Mar 24; `inSeason.on` is already true and acts from Mar 25.

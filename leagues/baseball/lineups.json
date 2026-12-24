@@ -12,5 +12,6 @@
   "spring": { "windowDays": 7 },
   "callUps": { "minGain": 15, "maxIdeas": 3, "spMax": 6, "approvalHours": 24 },
   "pitching": { "matchupsPath": "fixtures/models/mlb-matchups-2027.json", "lookbackDays": 21, "horizonDays": 8, "firstDayOffset": 3, "streamers": 5 },
-  "gameDayCapture": null
+  "gameDayCapture": null,
+  "inSeason": { "_doc": "The in-season blend (mlb/models/ros-v1.json, studies/PREREG-model-v5.md stage 5): on, each run after regularSeason.start moves the day rates by MLB's season so far. On by Kyle's card of Dec 24 2026, \"Merge, on for Opening Day\"; it moves only rates that carry the pre columns, which the day rates rebuilt on Mar 18 2027 have.", "on": true, "model": "ros-v1", "k": { "H": 850, "SP": 290, "RP": 110 } }
 }

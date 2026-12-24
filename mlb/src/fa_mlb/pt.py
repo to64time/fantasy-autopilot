@@ -49,6 +49,14 @@ FEATURES = {
     "P": ["m0", "m1", "m2", "a0", "a1", "a2", "g0", "gs0", "start_share", "age", "q", "on40_end", "act_end", "il_end",
           "il60_end", "on40_dec", "il_days", "share", "elbow"],
 }
+# PT-AA (studies/PREREG-model-v5.md stage 6): the same arms with Double-A time (d0, d1, d2) added. A fit records the
+# features it was made on, so a model file of either kind predicts with its own list.
+DOUBLE_A_FEATURES = ["d0", "d1", "d2"]
+FEATURES_AA = {s: FEATURES[s] + DOUBLE_A_FEATURES for s in FEATURES}
+# SP1 (PREREG-model-v5.md stage 7): what the spring adds, seven days before the regular season. `on40_dec` is then read
+# on that date and `elbow` also takes a spring UCL placement; these two are new.
+SPRING_FEATURES = ["il_spr", "il60_spr"]
+SPRING_DAYS = 7
 MONOTONE = {"m0": 1, "q": 1, "on40_dec": 1}  # the trees may only rise with these (the pre-registration)
 GBM = dict(loss="poisson", learning_rate=0.05, max_iter=400, max_leaf_nodes=15, min_samples_leaf=40,
            l2_regularization=1.0, early_stopping=False, random_state=2027)
@@ -64,6 +72,7 @@ SHORT_IL = {"D7", "D10", "D15"}
 ELBOW = re.compile(r"ulnar collateral|\bucl\b|tommy john", re.I)
 IL_PLACE = re.compile(r"placed .*? on the (\d+)-day (?:injured|disabled) list", re.I)
 IL_OFF = re.compile(r"(?:activated|reinstated) .*? from the (\d+)-day (?:injured|disabled) list", re.I)
+IL_TO60 = re.compile(r"transferred .*? to the 60-day (?:injured|disabled) list", re.I)
 RETRO = re.compile(r"retroactive to ([A-Za-z]+) (\d{1,2}), (\d{4})")
 MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
                                       "september", "october", "november", "december"], start=1)}
@@ -80,6 +89,16 @@ class AsOf:
     elbow: set[int] = field(default_factory=set)  # an injured-list placement in A naming the UCL or Tommy John
     season_end: date | None = None
     dec_date: date | None = None
+
+
+@dataclass
+class SpringAsOf:
+    season: int  # S, the season about to start
+    day: date  # seven days before its first regular-season date
+    on40: set[int] = field(default_factory=set)  # on a 40-man that day
+    il: set[int] = field(default_factory=set)  # placed on an injured list from Jan 1 and not activated by that day
+    il60: set[int] = field(default_factory=set)  # the same, on (or moved to) the 60-day list
+    elbow: set[int] = field(default_factory=set)  # one of those placements names the UCL or Tommy John
 
 
 def _d(s: str | None) -> date | None:
@@ -135,6 +154,66 @@ def il_from_transactions(txns: list[dict], start: date, end: date, known_by: dat
         if tot:
             days[pid] = float(tot)
     return days, elbow
+
+
+def spring_from_transactions(txns: list[dict], day: date) -> tuple[set[int], set[int], set[int]]:
+    """(on an injured list on `day`, on the 60-day list, with an elbow placement) from the transactions announced by
+    `day`: a placement (or a move to the 60-day list) not followed by an activation by then; the elbow set takes any
+    placement naming the UCL or Tommy John."""
+    ev: dict[int, list[tuple[date, int, bool, bool]]] = {}  # (day, 0 on / 1 off, 60-day, elbow)
+    for t in txns:
+        pid = (t.get("person") or {}).get("id")
+        desc = t.get("description") or ""
+        when = _d(t.get("date")) or _d(t.get("effectiveDate"))
+        if pid is None or when is None or when > day:
+            continue
+        m, to60 = IL_PLACE.search(desc), IL_TO60.search(desc)
+        if m or to60:
+            ev.setdefault(pid, []).append((when, 0, bool(to60) or m.group(1) == "60", bool(ELBOW.search(desc))))
+        elif IL_OFF.search(desc):
+            ev.setdefault(pid, []).append((when, 1, False, False))
+    il, il60, elbow = set(), set(), set()
+    for pid, es in ev.items():
+        es.sort(key=lambda e: (e[0], e[1]))
+        on = sixty = ucl = False
+        for _when, kind, is60, is_elbow in es:
+            if kind == 0:
+                on, sixty, ucl = True, sixty or is60, ucl or is_elbow
+            else:
+                on = sixty = False
+        if on:
+            il.add(pid)
+            if sixty:
+                il60.add(pid)
+        if ucl:  # any placement in the window naming it, as `elbow` reads the season before
+            elbow.add(pid)
+    return il, il60, elbow
+
+
+def spring_day(client, season: int) -> date | None:
+    """Seven days before `season`'s first regular-season date (None while MLB has not set one)."""
+    f = client.get(statsapi.SOURCE, "summary", f"{statsapi.BASE}/seasons/{season}", {"sportId": 1},
+                   **statsapi._open(date(season, 1, 1)))
+    info = (f.json().get("seasons") or [{}])[0]
+    start = _d(info.get("regularSeasonStartDate"))
+    return start - timedelta(days=SPRING_DAYS) if start else None
+
+
+def load_spring(client, season: int, today: date | None = None) -> SpringAsOf | None:
+    """The 40-man rosters and the injured list seven days before `season`'s first regular-season date; None before
+    that day (the Dec 1 facts are then all there is)."""
+    today = today or date.today()
+    day = spring_day(client, season)
+    if day is None or day >= today:
+        return None
+    teams = [t for t in statsapi.teams(client, (1,), season) if (t.get("sport") or {}).get("id") == 1]
+    out = SpringAsOf(season, day)
+    for t in teams:
+        for r in statsapi.roster(client, t["id"], "40Man", day):
+            out.on40.add(r["person"]["id"])
+    tx = statsapi.transactions(client, date(season, 1, 1), day, sport_id=1)
+    out.il, out.il60, out.elbow = spring_from_transactions(tx, day)
+    return out
 
 
 def load_asof(client, season: int, today: date | None = None) -> AsOf:
@@ -225,10 +304,12 @@ def quality_means(projs: dict[int, Projection], lines, A: int, rs) -> dict[str, 
     return out
 
 
-def features(pr: Projection, side: str, lines, asof: AsOf, qmean: dict[str, float], rs) -> dict[str, float]:
+def features(pr: Projection, side: str, lines, asof: AsOf, qmean: dict[str, float], rs,
+             spring: SpringAsOf | None = None) -> dict[str, float]:
     A, pid = asof.season, pr.mlbam_id
     f = {f"m{k}": _count(lines, A - k, "MLB", pid, side) for k in range(3)}
     f.update({f"a{k}": _count(lines, A - k, "AAA", pid, side) for k in range(3)})
+    f.update({f"d{k}": _count(lines, A - k, "AA", pid, side) for k in range(3)})
     ln = lines.get((A, "MLB"), {}).get(pid)
     if side == "H":
         f["g0"] = (ln.bat.get("b_g", 0.0) if ln else 0.0)
@@ -250,11 +331,23 @@ def features(pr: Projection, side: str, lines, asof: AsOf, qmean: dict[str, floa
     f["on40_dec"] = float(pid in asof.dec40)
     f["il_days"] = asof.il_days.get(pid, 0.0)
     f["share"] = mlb_share(lines, pid, A + 1, side)
+    if spring is not None:
+        with_spring(f, pid, side, spring)
     return f
 
 
-def matrix(rows: list[dict[str, float]], side: str) -> np.ndarray:
-    return np.array([[r[k] for k in FEATURES[side]] for r in rows], dtype=float)
+def with_spring(f: dict[str, float], pid: int, side: str, spring: SpringAsOf) -> dict[str, float]:
+    """SP1's reading of a row's features seven days before the season (in place; returns it)."""
+    f["on40_dec"] = float(pid in spring.on40)
+    f["il_spr"] = float(pid in spring.il)
+    f["il60_spr"] = float(pid in spring.il60)
+    if side == "P":
+        f["elbow"] = float(f.get("elbow", 0.0) > 0 or pid in spring.elbow)
+    return f
+
+
+def matrix(rows: list[dict[str, float]], side: str, names: list[str] | None = None) -> np.ndarray:
+    return np.array([[r.get(k, 0.0) for k in (names or FEATURES[side])] for r in rows], dtype=float)
 
 
 # --- the hurdle-linear arm ---------------------------------------------------------------------------------------
@@ -263,9 +356,9 @@ def _hinge(x, k):
     return np.maximum(0.0, x - k)
 
 
-def basis(X: np.ndarray, side: str) -> np.ndarray:
-    """M2a's columns (the pre-registration's list)."""
-    c = {k: X[:, i] for i, k in enumerate(FEATURES[side])}
+def basis(X: np.ndarray, side: str, names: list[str] | None = None) -> np.ndarray:
+    """M2a's columns (the pre-registration's list; with Double-A time, d0..d2 each with its hinge, as a0..a2)."""
+    c = {k: X[:, i] for i, k in enumerate(names or FEATURES[side])}
     age = np.where(np.isnan(c["age"]), AGE_FILL, c["age"])
     kn = (100, 300, 500) if side == "H" else (60, 180, 450)
     k1 = 200 if side == "H" else 150
@@ -273,7 +366,7 @@ def basis(X: np.ndarray, side: str) -> np.ndarray:
     for m in ("m0", "m1"):
         cols += [c[m]] + [_hinge(c[m], k) for k in kn]
     cols += [c["m2"], _hinge(c["m2"], k1)]
-    for a in ("a0", "a1", "a2"):
+    for a in ("a0", "a1", "a2") + (tuple(DOUBLE_A_FEATURES) if "d0" in c else ()):
         cols += [c[a], _hinge(c[a], k1)]
     cols += [age, _hinge(age, 27), _hinge(age, 31), _hinge(age, 35)]
     cols += [c["q"], c["q"] * c["share"], c["g0"]]
@@ -282,6 +375,8 @@ def basis(X: np.ndarray, side: str) -> np.ndarray:
     else:
         cols += [c["c"], c["dh"]]
     cols += [c["on40_end"], c["act_end"], c["il_end"], c["il60_end"], c["on40_dec"], c["il_days"], c["share"]]
+    if "il_spr" in c:  # SP1: the spring's two, as they are
+        cols += [c["il_spr"], c["il60_spr"]]
     return np.column_stack(cols)
 
 
@@ -295,8 +390,8 @@ def _design(B, mu, sd):
     return np.column_stack([np.ones(len(B)), (B - mu) / sd])
 
 
-def fit_hurdle(X: np.ndarray, y: np.ndarray, side: str) -> dict:
-    B = basis(X, side)
+def fit_hurdle(X: np.ndarray, y: np.ndarray, side: str, names: list[str] | None = None) -> dict:
+    B = basis(X, side, names)
     mu, sd = _std(B)
     D = _design(B, mu, sd)
     pen = np.eye(D.shape[1]) * RIDGE
@@ -315,11 +410,14 @@ def fit_hurdle(X: np.ndarray, y: np.ndarray, side: str) -> dict:
     pos = y > 0
     Dp = D[pos]
     b = np.linalg.solve(Dp.T @ Dp + pen, Dp.T @ y[pos])
-    return {"arm": "M2a", "mu": mu.tolist(), "sd": sd.tolist(), "logit": w.tolist(), "level": b.tolist()}
+    out = {"arm": "M2a", "mu": mu.tolist(), "sd": sd.tolist(), "logit": w.tolist(), "level": b.tolist()}
+    if names and names != FEATURES[side]:
+        out["features"] = list(names)
+    return out
 
 
 def predict_hurdle(m: dict, X: np.ndarray, side: str) -> np.ndarray:
-    D = _design(basis(X, side), np.array(m["mu"]), np.array(m["sd"]))
+    D = _design(basis(X, side, m.get("features")), np.array(m["mu"]), np.array(m["sd"]))
     p = 1 / (1 + np.exp(-np.clip(D @ np.array(m["logit"]), -30, 30)))
     lvl = np.clip(D @ np.array(m["level"]), 0.0, CAP)
     return np.clip(p * lvl, 0.0, CAP)
@@ -363,8 +461,8 @@ def predict_trees(m: dict, X: np.ndarray, clip: bool = True) -> np.ndarray:
     return np.clip(out, 0.0, CAP) if clip else out
 
 
-def fit_arm(arm: str, X, y, side) -> dict:
-    return fit_hurdle(X, y, side) if arm == "M2a" else fit_trees(X, y, side)
+def fit_arm(arm: str, X, y, side, names: list[str] | None = None) -> dict:
+    return fit_hurdle(X, y, side, names) if arm == "M2a" else fit_trees(X, y, side)
 
 
 def predict(m: dict, X: np.ndarray, side: str) -> np.ndarray:
@@ -404,31 +502,35 @@ def load_model(path: str | Path | None = None) -> dict | None:
     return m
 
 
-def apply(projs: dict[int, Projection], lines, asof: AsOf, model: dict, rs) -> dict[str, int]:
+def apply(projs: dict[int, Projection], lines, asof: AsOf, model: dict, rs,
+          qmean: dict[str, float] | None = None, spring: SpringAsOf | None = None) -> dict[str, int]:
     """Set each projection's playing time to what the study adopted for its side (`model['decisions']`): h = 1 in the
     projection's own lines, h = 2 and 3 in `pa_ahead` / `outs_ahead` for the values' later seasons (`value.py`).
     Returns how many projections each side changed."""
     dec = model["decisions"]
-    qmean = quality_means(projs, lines, asof.season, rs)
+    qmean = qmean or quality_means(projs, lines, asof.season, rs)
     changed = {"H": 0, "P": 0}
     for side in SIDES:
         sel = [pr for pr in projs.values() if (pr.hitter if side == "H" else pr.pitcher)]
         if not sel:
             continue
-        X = matrix([features(pr, side, lines, asof, qmean, rs) for pr in sel], side)
+        feats = [features(pr, side, lines, asof, qmean, rs, spring) for pr in sel]
+
+        def X_for(fit: dict):
+            return matrix(feats, side, fit.get("features"))
         for h in HORIZONS:
             how = dec[side][str(h)]
             if h == 1:
                 if how == "M0":
                     continue
-                pt = (predict(model["fits"][side]["1"], X, side) if how == "M2"
+                pt = (predict(model["fits"][side]["1"], X_for(model["fits"][side]["1"]), side) if how == "M2"
                       else np.array([marcel_share(pr, side, lines) for pr in sel]))
                 for pr, v in zip(sel, pt):
                     set_time(pr, side, float(v))
-                    pr.pt_model = VERSION
+                    pr.pt_model = model.get("version", VERSION)
                 changed[side] = len(sel)
             elif how == "M2":
-                pt = predict(model["fits"][side][str(h)], X, side)
+                pt = predict(model["fits"][side][str(h)], X_for(model["fits"][side][str(h)]), side)
                 for pr, v in zip(sel, pt):
                     (pr.pa_ahead if side == "H" else pr.outs_ahead)[h] = float(v)
     return changed
@@ -440,6 +542,46 @@ def set_time(pr: Projection, side: str, v: float) -> None:
         pr.hitter = hitter_line(pr.hit_rates, v)
     else:
         pr.pitcher = pitcher_line(pr.pit_rates, v, pr.start_share, pr.ip_per_gs)
+
+
+SPRING_MODEL_PATH = MODEL_PATH.parent / "pt-spring-v1.json"
+
+
+def spring_in_use() -> bool:
+    """SP1 (PREREG-model-v5.md stage 7) was fitted on Double-A's build: it is in use with Double-A, its file there and
+    FA_MLB_SPRING not "off"; a tool then reads it once the season's spring facts exist (`load_spring`)."""
+    import os
+
+    from . import project as P
+
+    return P.double_a_in_use() and SPRING_MODEL_PATH.exists() and os.environ.get("FA_MLB_SPRING") != "off"
+
+
+def model_path() -> Path:
+    """The playing-time model file the tools use before the spring: Double-A's when it is in use, else v1's."""
+    from . import project as P
+
+    return P.DOUBLE_A_FILES["pt"] if P.double_a_in_use() else MODEL_PATH
+
+
+def model_for(client, season: int, aa: bool, path=None, today: date | None = None):
+    """(model, spring facts) for projecting `season`: a named file as it is; otherwise, with Double-A in, the spring
+    model once the spring facts exist (seven days before the season), else Double-A's; else v1's."""
+    if path:
+        return load_model(path), None
+    spring = load_spring(client, season, today) if aa and spring_in_use() else None
+    if spring is not None:
+        return load_model(SPRING_MODEL_PATH), spring
+    from . import project as P
+
+    return load_model(P.DOUBLE_A_FILES["pt"] if aa else MODEL_PATH), None
+
+
+def levels() -> tuple[int, ...]:
+    """The sport ids a tool loads for `project`: MLB and Triple-A, with Double-A when it is in use."""
+    from . import project as P
+
+    return P.levels()
 
 
 def project(client, lines, people, season: int, path: str | Path | None = None, today: date | None = None):
@@ -455,16 +597,23 @@ def project(client, lines, people, season: int, path: str | Path | None = None, 
     # v0b's rates first: the playing-time fit's quality feature was measured on them. The adopted rate fits go on
     # last, over this model's time: pitchers (studies/PREREG-pitcher-rates-v1.md), then hitters
     # (PREREG-hitter-rates-v1.md and PREREG-values-v2.md; no model file, no change). Then the later seasons' aging
-    # curves are named (PREREG-model-v4.md stage 3).
-    projs = P.project_all(lines, people, season, pitcher_model=None)
-    env = os.environ.get("FA_MLB_PT")
-    model = None if env == "off" else load_model(path or env)
-    if model is not None:
-        asof = load_asof(client, season - 1, today)
-        apply(projs, lines, asof, model, scoring.variant(scoring.load_ruleset(), "rule"))
-    P.apply_adopted_pitcher_model(projs)
-    P.apply_adopted_hitter_model(projs)
-    P.apply_adopted_aging(projs)  # the seasons after this one (studies/PREREG-model-v4.md stage 3)
+    # curves are named (PREREG-model-v4.md stage 3). With Double-A lines loaded and in use (PREREG-model-v5.md stage
+    # 6, `project.levels()`), they are in every record and the playing time and rate fits are the ones refitted so.
+    aa = P.double_a_in_use() and any(lvl == "AA" for (_s, lvl) in lines)
+    before = P.DOUBLE_A
+    P.DOUBLE_A = "all" if aa else "off"
+    try:
+        projs = P.project_all(lines, people, season, pitcher_model=None)
+        env = os.environ.get("FA_MLB_PT")
+        model, spring = (None, None) if env == "off" else model_for(client, season, aa, path or env, today)
+        if model is not None:
+            asof = load_asof(client, season - 1, today)
+            apply(projs, lines, asof, model, scoring.variant(scoring.load_ruleset(), "rule"), spring=spring)
+        P.apply_adopted_pitcher_model(projs)
+        P.apply_adopted_hitter_model(projs)
+        P.apply_adopted_aging(projs)  # the seasons after this one (studies/PREREG-model-v4.md stage 3)
+    finally:
+        P.DOUBLE_A = before
     return projs
 
 
@@ -474,9 +623,15 @@ def table(client, lines, people, season: int, rosters: str | None = None, path: 
     one, two and three seasons ahead, with the features that drive it and his FODS team (`fa-mlb pt`)."""
     from . import fods, idmaps, project as P, scoring
 
-    model = load_model(path)
+    aa = P.double_a_in_use() and any(lvl == "AA" for (_s, lvl) in lines)
+    model, spring = model_for(client, season, aa, path, today)
     rs = scoring.variant(scoring.load_ruleset(), "rule")
-    base = P.project_all(lines, people, season, pitcher_model=None)  # the inputs as the fit saw them
+    before = P.DOUBLE_A
+    P.DOUBLE_A = "all" if aa else "off"
+    try:
+        base = P.project_all(lines, people, season, pitcher_model=None)  # the inputs as the fit saw them
+    finally:
+        P.DOUBLE_A = before
     asof = load_asof(client, season - 1, today)
     qmean = quality_means(base, lines, asof.season, rs)
     fp, _, _ = fods.load_rosters(rosters)
@@ -486,19 +641,19 @@ def table(client, lines, people, season: int, rosters: str | None = None, path: 
     out = []
     for side in SIDES:
         sel = [pr for pr in base.values() if (pr.hitter if side == "H" else pr.pitcher)]
-        feats = [features(pr, side, lines, asof, qmean, rs) for pr in sel]
-        X = matrix(feats, side)
+        feats = [features(pr, side, lines, asof, qmean, rs, spring) for pr in sel]
         pred = {}
         for h in HORIZONS:
             fit = (model or {}).get("fits", {}).get(side, {}).get(str(h))
-            pred[h] = predict(fit, X, side) if fit else np.full(len(sel), np.nan)
+            pred[h] = predict(fit, matrix(feats, side, fit.get("features")), side) if fit else np.full(len(sel), np.nan)
         for i, (pr, f) in enumerate(zip(sel, feats)):
             out.append({
                 "name": pr.name, "mlbam_id": pr.mlbam_id, "side": side, "fantasy_team": team.get(pr.mlbam_id, ""),
                 "age": "" if pr.age is None else int(pr.age), "role": pr.role,
                 "marcel": round(marcel(pr, side)), "share_floor": round(marcel_share(pr, side, lines)),
                 **{f"v1_h{h}": ("" if np.isnan(pred[h][i]) else round(float(pred[h][i]))) for h in HORIZONS},
-                "mlb_last": round(f["m0"]), "aaa_last": round(f["a0"]), "mlb_share": round(f["share"], 2),
+                "mlb_last": round(f["m0"]), "aaa_last": round(f["a0"]), "aa_last": round(f["d0"]),
+                "mlb_share": round(f["share"], 2),
                 "on40_dec": int(f["on40_dec"]), "end_status": asof.end_status.get(pr.mlbam_id, ""),
                 "il_days": round(f["il_days"]), "quality": round(f["q"], 3),
             })
