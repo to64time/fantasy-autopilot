@@ -51,6 +51,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - PR 306 (Approve asks "Yes, send it" on messages, bids, offers and drops, audit U-09, his card "Add a second tap"):
   his merge, then the same jobs deploy.
 - PR 305 (Reject on a Gwinnett bid means "not at this price", audit U-07): his merge, then the same jobs deploy.
+- PR 304 (the deadline plan's dynasty file, its price and the values file on the Dec 24 model, $157,683 a point; the
+  same buy and sell): his merge, then the same jobs deploy.
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
 - Gwinnett: accept the baseball ruleset; Justin's answers (18 questions sent Dec 21), and with them the release of
   Woodruff, Cortes and Winker.

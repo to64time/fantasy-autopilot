@@ -6,6 +6,17 @@ entries as they were written.
 
 ---
 
+## Session 6t, part 4 (the deadline plan on the Dec 24 model) — Thu Dec 24, 2026, about 10:35-11 AM PST: the branch `claude/project-thread-l8csee`
+- The plan went live with the Dec 21 PC deploy (20261222.1, main c32b14b): first build and push "Gwinnett deadline plan
+  is on" Dec 21 8:26 PM PST (Slack); the Dec 22 9:01 AM build changed nothing and pushed nothing.
+- The baseball model's batches 1 and 2 (Double-A lines, the refit playing time pt-aa-v1, aging curves aging-v1;
+  `docs/BASEBALL-MODEL-V5.md`) reran the live values ($157,683 a point, was $158,018). `pnpm mlb:values` and
+  `pnpm mlb:dynasty` rerun on them (one model date, Dec 24; the dynasty file 2,227 rostered players, was 1,763: the
+  Double-A rows), `value.pricePerPar` 157683; both builders' model lines name the aging curves. No OUT OF STEP left.
+- Reads on Dec 10 rosters: the same shape ($537K of room, one buy Gusto for Lara + Jared Young, sell Sale to El Paso for
+  Hernandez + Bodendorf; Gwinnett 1,661, Jacksonville 1,592). A throwaway run without Stowers: $7.3M of room, rentals
+  Adell, Rutschman, Kwan, Joe Ryan, Nootbaar.
+
 ## Session 7p (the second tap, audit U-09) — Thu Dec 24, 2026, about 10:35-11:10 AM PST: the branch `claude/project-thread-imffyk`
 - Kyle's card "Add a second tap" (about 10:35 AM PST): Approve on a move that cannot be taken back asks "Yes, send it".
   Built from main `0836a1c` in PR 306: `@fa/core` `SECOND_TAP_TYPES` (messages sent as him, trade answers, bids,
