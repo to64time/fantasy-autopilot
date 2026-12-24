@@ -61,7 +61,7 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   error, that target's `readError`, never "not a free agent" (Dec 22 2026). Why the list: from Dec 22 to 24 2026 the
   name search found none of the targets, every one of them on the list's first two pages; and the pending bids' empty
   page said "No MLB pending bids found." from Dec 23, which the reader did not know, so every target was a
-  `readError` and no bid was proposed (fixed Dec 24: `docs/history/sessions-2026-12.md` → Session 7n).
+  `readError` and no bid was proposed (fixed Dec 24: `docs/history/sessions-2026-12.md` → Session 7o).
 - `planOffseasonMoves` (`@fa/planner/mlb-offseason-moves`) decides, and the plan is saved as `baseball-moves-plan`
   (league `gwinnett`):
   - Bids go **in the plan's order**. A primary keeps its place in the budget (its price, or its open bid's) until it

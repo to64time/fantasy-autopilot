@@ -38,6 +38,13 @@ BAD = {"b_so", "b_gidp", "b_cs", "p_bbni", "p_ibb", "p_hbp", "p_hr", "p_er", "p_
 NO_AGE = set(FLD_RATES) | {"b_ibb", "b_sh", "b_sf", "p_pko"} | set(REL_RATES) | set(START_RATES)
 
 HIT_W, PIT_W = (5, 4, 3), (3, 2, 1)
+# Model v4 switches (studies/PREREG-model-v4.md); the defaults are the build before it.
+# DEPTH_TARGET: what each pitcher's IP per start is regressed toward: "pooled" the three seasons before together,
+# "last" the season before (2020 skipped). AGING_H1: stat-by-stat aging curves (`aging.fit`) for the projected season
+# in place of the flat rule; AGING_LATER: the same for the seasons after it (`value.season_lines`).
+DEPTH_TARGET = "pooled"
+AGING_H1: dict | None = None
+AGING_LATER: dict | None = None
 HIT_REG, PIT_REG, REL_REG, FLD_REG = 1200.0, 300.0, 30.0, 600.0
 AAA_WEIGHT = 0.6
 RELIEF_OUTS = 3.3  # outs in an average relief appearance
@@ -68,6 +75,9 @@ class Projection:
     pt_model: str = ""
     # The adopted rate fits applied after v0b ("pitcher-v1", "hitter-v1L", ...; empty = v0b's rates as projected).
     rate_models: list[str] = field(default_factory=list)
+    # The aging curves for the seasons after this one ("aging-v1" = `models/aging-v1.json`, set by `pt.project`;
+    # empty = the flat rule; studies/PREREG-model-v4.md stage 3).
+    later_aging: str = ""
 
 
 def _hit_counts(ln: SeasonLine) -> dict[str, float]:
@@ -89,6 +99,18 @@ def age_mult(age: float | None, stat: str) -> float:
         return 1.0
     m = 1 + 0.006 * (29 - age) if age < 29 else 1 - 0.003 * (age - 29)
     return 1 / m if stat in BAD else m
+
+
+def _age(age: float | None, eff: float | None, side: str, stat: str) -> float:
+    """The age adjustment of one rate: the flat rule, or with `AGING_H1` the curves from the player's weighted mean
+    age over the seasons in his rate to his age in the projected season (studies/PREREG-model-v4.md stage 3)."""
+    if AGING_H1 is None:
+        return age_mult(age, stat)
+    from . import aging
+
+    if stat in NO_AGE:
+        return 1.0
+    return aging.mult(AGING_H1, side, stat, age, eff)
 
 
 def main_position(pos_games: dict[str, int]) -> str | None:
@@ -143,6 +165,7 @@ def build_context(lines: dict[tuple[int, str], dict[int, SeasonLine]], season: i
     pit_tot, outs_tot = defaultdict(float), 0.0
     rel_tot, rel_apps = defaultdict(float), 0.0
     st_tot, gs_tot, st_outs = defaultdict(float), 0.0, 0.0
+    depth = defaultdict(lambda: [0.0, 0.0])  # season -> [start outs, starts]
     for s in seasons:
         for ln in lines.get((s, "MLB"), {}).values():
             if ln.bat.get("b_pa", 0) > 0 and not ln.pit.get("p_outs"):
@@ -169,7 +192,10 @@ def build_context(lines: dict[tuple[int, str], dict[int, SeasonLine]], season: i
                     for k in START_RATES:
                         st_tot[k] += p.get(k, 0.0)
                     gs_tot += p["p_gs"]
-                    st_outs += max(0.0, ln.outs - max(0.0, apps) * RELIEF_OUTS)
+                    so_ = max(0.0, ln.outs - max(0.0, apps) * RELIEF_OUTS)
+                    st_outs += so_
+                    depth[s][0] += so_
+                    depth[s][1] += p["p_gs"]
     mle_hit, mle_pit = mle_factors(lines, [s for s in seasons])
     return Context(
         season=season,
@@ -179,11 +205,19 @@ def build_context(lines: dict[tuple[int, str], dict[int, SeasonLine]], season: i
         rel_avg=_ratio(rel_tot, rel_apps, REL_RATES),
         start_avg=_ratio(st_tot, gs_tot, START_RATES),
         mle_hit=mle_hit, mle_pit=mle_pit,
-        ipgs_avg=(st_outs / gs_tot / 3) if gs_tot else 5.2,
+        ipgs_avg=_depth_target(depth, st_outs, gs_tot),
         hit_avg_aaa={k: v * mle_hit.get(k, 1.0) for k, v in _ratio(ah_tot, a_pa, HIT_RATES).items()},
         pit_avg_aaa={k: v * mle_pit.get(k, 1.0) for k, v in _ratio(ap_tot, a_outs, PIT_RATES).items()},
         level_target=level_target,
     )
+
+
+def _depth_target(depth: dict, st_outs: float, gs_tot: float) -> float:
+    if DEPTH_TARGET == "last":
+        for s in sorted(depth, reverse=True):
+            if s != 2020 and depth[s][1] > 0:
+                return depth[s][0] / depth[s][1] / 3
+    return (st_outs / gs_tot / 3) if gs_tot else 5.2
 
 
 def mle_factors(lines, seasons, min_pa=60, min_outs=45) -> tuple[dict[str, float], dict[str, float]]:
@@ -235,6 +269,8 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
     fnum, fden = defaultdict(float), 0.0
     pa_by_season = defaultdict(float)
     g_by_season = defaultdict(float)
+    birth = person.birth_date if person else None
+    age_w_h = [0.0, 0.0]  # sum(weight x age), sum(weight) over the seasons in the hitting rate
     pos_last: dict[str, int] = {}
     for h in hist:
         if h.pa <= 0:
@@ -246,6 +282,10 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
             v = b.get(k, 0.0) * (ctx.mle_hit.get(k, 1.0) if h.level == "AAA" else 1.0)
             num[k] += wy * lam * v
         den += wy * lam * h.pa
+        a_s = season_age(birth, h.season)
+        if a_s is not None:
+            age_w_h[0] += wy * lam * h.pa * a_s
+            age_w_h[1] += wy * lam * h.pa
         if h.level == "MLB":
             den_mlb += wy * h.pa
         for k in FLD_RATES:
@@ -268,7 +308,8 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
         pr.pos_games = pos_last
         pr.main_pos = main_position(pos_last)
         tgt = _target(ctx.hit_avg, ctx.hit_avg_aaa, den_mlb / den, ctx.level_target)
-        reg = {k: (num[k] + HIT_REG * tgt[k]) / (den + HIT_REG) * age_mult(age, k) for k in HIT_RATES}
+        eff = age_w_h[0] / age_w_h[1] if age_w_h[1] > 0 else None
+        reg = {k: (num[k] + HIT_REG * tgt[k]) / (den + HIT_REG) * _age(age, eff, "H", k) for k in HIT_RATES}
         favg = ctx.pos_fld_avg.get(pr.main_pos or "", {k: 0.0 for k in FLD_RATES})
         for k in FLD_RATES:
             reg[k] = (fnum[k] + FLD_REG * favg.get(k, 0.0)) / (fden + FLD_REG)
@@ -285,6 +326,7 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
     snum, sden = defaultdict(float), 0.0
     w_outs_start, w_outs = 0.0, 0.0
     ip_by_season = defaultdict(float)
+    age_w_p = [0.0, 0.0]
     for h in hist:
         if h.outs <= 0:
             continue
@@ -295,6 +337,10 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
             v = p.get(k, 0.0) * (ctx.mle_pit.get(k, 1.0) if h.level == "AAA" else 1.0)
             pnum[k] += wy * lam * v
         pden += wy * lam * h.outs
+        a_s = season_age(birth, h.season)
+        if a_s is not None:
+            age_w_p[0] += wy * lam * h.outs * a_s
+            age_w_p[1] += wy * lam * h.outs
         if h.level == "MLB":
             pden_mlb += wy * h.outs
         apps = max(0.0, p.get("p_g", 0) - p.get("p_gs", 0))
@@ -314,7 +360,8 @@ def project_player(pid: int, history: list[SeasonLine], person: Person | None, c
             ip_by_season[h.season] += h.outs / 3
     if pden > 0 and (not is_hitter or pitched_outs >= 60):
         tgt = _target(ctx.pit_avg, ctx.pit_avg_aaa, pden_mlb / pden, ctx.level_target)
-        rates = {k: (pnum[k] + PIT_REG * tgt[k]) / (pden + PIT_REG) * age_mult(age, k) for k in PIT_RATES}
+        eff = age_w_p[0] / age_w_p[1] if age_w_p[1] > 0 else None
+        rates = {k: (pnum[k] + PIT_REG * tgt[k]) / (pden + PIT_REG) * _age(age, eff, "P", k) for k in PIT_RATES}
         for k in REL_RATES:
             rates[k] = (rnum[k] + REL_REG * ctx.rel_avg[k]) / (rden + REL_REG)
         for k in START_RATES:
@@ -484,6 +531,18 @@ def apply_hitter_model(projs: dict[int, "Projection"], model: dict, batter_table
         pr.hitter = hitter_line(pr.hit_rates, pr.hitter["b_pa"])
         pr.rate_models.append(f"hitter-{name}")
     return name
+
+
+def apply_adopted_aging(projs: dict[int, Projection]) -> str | None:
+    """Names the adopted later-season aging curves on finished projections (`models/aging-v1.json`; none or
+    FA_MLB_AGING=flat: the flat rule stays). Returns the name used, or None."""
+    from . import aging
+
+    if aging.load_model() is None:
+        return None
+    for pr in projs.values():
+        pr.later_aging = aging.MODEL_NAME
+    return aging.MODEL_NAME
 
 
 def apply_adopted_hitter_model(projs: dict[int, Projection], hitter_model: dict | str | None = "auto",

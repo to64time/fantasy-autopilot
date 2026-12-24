@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Session 7n (Gwinnett's free-agent lookup, again) — Thu Dec 24, 2026, about 9:45-10:45 AM PST: the branch `claude/project-thread-fw7vcs`
+## Session 7o (Gwinnett's free-agent lookup, again) — Thu Dec 24, 2026, about 9:45-10:45 AM PST: the branch `claude/project-thread-fw7vcs`
 - The scheduled check after FODS's sign-in came back: the desk read worked (8:43 AM PST), and the morning run (9:10 AM
   PST, its plan saved 9:25 AM, ceiling $274M, payroll after $273,463,067) proposed no bid. Every target carried the same `readError`: "FODS
   changed the pending bids: no table and no "No pending bids" (... No MLB pending bids found. ...)". The plan of Dec 23
@@ -33,6 +33,27 @@ entries as they were written.
   Sale 2y $14.74M and Bohm 5y $9.64M as `fa_bid` rows awaiting his Approve and close the notice.
 - Docs: HANDOFF (Broken or waiting), BASEBALL-OFFSEASON-AUTOPILOT (the market read), ARCHITECTURE (the lookup and the
   empty pending page), DECISIONS (his Dec 22 card on PR #284, missing until now).
+
+---
+
+## Session 7n (the baseball model v4, batch 1) — Wed Dec 23, 2026, about 11:20 AM-1:30 PM PST: the branch `claude/project-thread-vcb0e3`
+- Kyle, 11:16 AM PST: "i want you to open a new thread for the mlb model we use"; 11:19: "please do a deep dive on
+  the model and lets find ways to improve it". The deep dive (Claude Doc
+  https://claude.ai/artifact/GpNSxDLRt8MaMoCoa3k1gH): playing time is about 70% of the miss; quality starts the
+  biggest starter-rate miss (the league's share fell from .501 to .325); Coors and the PCL unmodelled; young players
+  under-projected; 138 unprojected players with positive PAR, 102 from Double-A; nine ranked fixes.
+- His card, 12:31 PM PST: "All of it, values first". The prereg (72a78ab, f1a55d4) before any code, one amendment
+  before stage 3 ran (6e645ff: aging ratios relative to each season's league, after the curves fit on 2006-2017 alone
+  read the 2015-17 home-run surge as aging).
+- Results (`mlb/studies/results/model-v4-2026-12-23.json`; B0 pooled points RMSE 60.422, PAR RMSE 27.471): QS v2
+  60.439 / 27.506 and its depth variant failed; parks 60.375 / 27.498 failed (PAR); aging for next season failed,
+  for two and three seasons out passed (69.117 → 69.064, 73.481 → 73.064), adopted as AG-later; the upside map
+  27.471 → 28.039 failed. A found bug fixed: `qs.exact_counts` stopped at Oct 2 (94 of 2022's starts missing).
+- Live after the merge: `mlb/models/aging-v1.json` (every MLB pair 2006-2026), named by `pt.project`, used by
+  `value.season_lines`; `FA_MLB_AGING=flat` undoes it. 2027 values unchanged; side-by-side tables in `model-v4/`
+  folders (values, bids, money). The bid planner on it: same 11 players, prices 4-22% lower; the list in force not
+  rewritten. The money plan on it drops Marte's 2029-30 extension.
+- Python tests: 10 new (`mlb/tests/test_model_v4.py`), all pass.
 
 ---
 

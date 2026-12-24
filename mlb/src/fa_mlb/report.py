@@ -140,6 +140,9 @@ def write(run: Run, out_dir: str | Path) -> dict[str, Path]:
         "playing_time": ",".join(sorted({p.proj.pt_model for p in run.players if p.proj and p.proj.pt_model})) or "marcel",
         # The adopted rate fits on top of v0b (models/pitcher-rates.json, models/hitter-rates.json), or none.
         "rate_models": sorted({m for p in run.players if p.proj for m in p.proj.rate_models}),
+        # The later seasons' aging (models/aging-v1.json, studies/PREREG-model-v4.md stage 3), or the flat rule.
+        "later_aging": ",".join(sorted({p.proj.later_aging for p in run.players if p.proj and p.proj.later_aging}))
+        or "flat",
     }
     p = out / f"values-{tag}-summary.json"
     write_atomic(p, json.dumps(summary, indent=2, ensure_ascii=False))

@@ -1295,3 +1295,12 @@ Kept verbatim so nothing of the old wording is lost.
   each platform's roster for every move marked done): a Done he tapped can be undone on the site for a day, putting
   the card back. `@fa/db` `undoDone`, migration 0023, `docs/ARCHITECTURE.md` → Act from the site.
 
+**Dec 23** (Wed, 11:16 AM-12:31 PM PST; the thread "Improve the baseball projection model")
+- "i want you to open a new thread for the mlb model we use", then "please do a deep dive on the model and lets find
+  ways to improve it": the deep dive is the Claude Doc https://claude.ai/artifact/GpNSxDLRt8MaMoCoa3k1gH (nine ranked
+  fixes).
+- His card "Which baseball model fixes should I build first?", 12:31 PM PST: "All of it, values first" (quality
+  starts, ballparks, aging and young upside first, then in-season updates, Double-A and spring time before Mar 24;
+  each tested first; one merge card per batch). Batch 1's study: `mlb/studies/PREREG-model-v4.md`; results and what
+  was adopted (later-season aging only): `docs/BASEBALL-MODEL-V4.md`. The bid list in force is not rewritten by it.
+
