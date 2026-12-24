@@ -27,7 +27,7 @@ function Item({ item, now, back }: { item: TodoItem; now: Date; back: string }) 
       <div className="row" style={{ marginTop: 8 }}>
         <span className={`tag ${tag.tone}`}>{tag.text}</span>
         <small className="muted">{when(item.at, now)}</small>
-        {item.actionId && item.status ? <DecisionButtons actionId={item.actionId} status={item.status} executable={item.executable} back={back} /> : null}
+        {item.actionId && item.status ? <DecisionButtons actionId={item.actionId} status={item.status} type={item.actionType} executable={item.executable} back={back} /> : null}
         {item.scanHitId ? (
           <form action={actUrl("clearFinding")} method="post">
             <input type="hidden" name="id" value={item.scanHitId} />

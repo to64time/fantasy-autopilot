@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_TRANSITIONS, AUTO_ACTOR, APPROVAL_TRANSITIONS, TERMINAL_STATUSES, canonicalJson, idempotencyKey, isKyleActor, keyRevision, kyleApproved, mayRunSubmitted, periodKey, revisionKey } from "../src/index";
+import { ACTION_TRANSITIONS, ACTION_TYPES, AUTO_ACTOR, APPROVAL_TRANSITIONS, SECOND_TAP_TYPES, TERMINAL_STATUSES, canonicalJson, idempotencyKey, isKyleActor, keyRevision, kyleApproved, mayRunSubmitted, needsSecondTap, periodKey, revisionKey } from "../src/index";
 
 describe("idempotency keys", () => {
   it("ignore object key order, so the same move always gets the same key", () => {
@@ -43,6 +43,14 @@ describe("idempotency keys", () => {
   it("period keys", () => {
     expect(periodKey({ season: 2026, week: 6 })).toBe("2026-w06");
     expect(periodKey({ season: 2026, date: "2026-10-27" })).toBe("2026-2026-10-27");
+  });
+});
+
+describe("the second tap (audit U-09; Kyle's card Dec 24 2026, \"Add a second tap\")", () => {
+  it("covers messages sent as Kyle, bids, offers and drops; lineups and the rest stay one tap", () => {
+    expect([...SECOND_TAP_TYPES].sort()).toEqual(["add_drop", "drop", "fa_bid", "fa_offer", "gleague_bid", "gleague_drop", "league_message", "trade_propose", "trade_respond"]);
+    expect(ACTION_TYPES.filter((t) => !needsSecondTap(t))).toEqual(["set_lineup", "move_to_ir", "add", "waiver_claim", "contract", "draft_pick", "two_way", "tender", "restructure", "roster_move"]);
+    expect(needsSecondTap("not_a_type")).toBe(false);
   });
 });
 
