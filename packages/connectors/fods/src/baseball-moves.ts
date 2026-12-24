@@ -45,6 +45,19 @@ export function baseballFreeAgentsUrl(leagueId: string, q?: string): string {
   }
   return u.toString();
 }
+/**
+ * A page of the league's free-agent list as FODS's own pager links it (read Dec 22 2026: `league_id`, `page`,
+ * `type=mlb`), in its default order, by 2026 points: the best free agents first.
+ */
+export function baseballFreeAgentListUrl(leagueId: string, page = 1): string {
+  const u = new URL("/baseball/free-agents", FODS_ORIGIN);
+  u.searchParams.set("league_id", leagueId);
+  if (page > 1) u.searchParams.set("page", String(page));
+  u.searchParams.set("type", "mlb");
+  return u.toString();
+}
+/** How many pages of the free-agent list (50 players each) a lookup reads at most: the top 200 by 2026 points. */
+export const FREE_AGENT_LIST_PAGES = 4;
 export function baseballPendingBidsUrl(leagueId: string): string {
   const u = new URL("/baseball/bids/pending", FODS_ORIGIN);
   u.searchParams.set("league_id", leagueId);
@@ -323,8 +336,9 @@ export interface BaseballPendingBid {
 export function parseBaseballPendingBids(html: string): BaseballPendingBid[] {
   const table = listTable(html, "the pending bids", (h) => h.includes("High Bidder"));
   if (!table) {
-    // No table is FODS's empty state only when the page says so (audit X-09): anything else is not "no bids".
-    if (/no (pending )?bids/i.test(txt(mainOf(html)))) return [];
+    // No table is FODS's empty state only when the page says so (audit X-09): anything else is not "no bids". Its words
+    // changed by Dec 23 2026 from "No pending bids found." to "No MLB pending bids found." (the tab's name in them).
+    if (/\bno (\w+ ){0,2}bids\b/i.test(txt(mainOf(html)))) return [];
     throw new Error(`FODS changed the pending bids: no table and no "No pending bids" (${txt(mainOf(html)).slice(0, 120) || "an empty page"})`);
   }
   const h = needColumns(table, "the pending bids", ["Player", "High Bidder", "Bid Points", "Years", "AAV"]);
@@ -486,16 +500,110 @@ export interface LeaguePlayerMatch {
  * The player in this league's own market by name (and uuid when known): its free-agent pool first, then its pending
  * bids (a player with a bid on him can leave the pool's list). One match or none: two players of one name are neither.
  */
-export async function findLeagueFreeAgent(browser: FodsBrowser, leagueId: string, name: string, id?: string, pendingBids?: readonly BaseballPendingBid[]): Promise<LeaguePlayerMatch | undefined> {
+export async function findLeagueFreeAgent(browser: FodsBrowser, leagueId: string, name: string, id?: string, o: FindFreeAgentOptions = {}): Promise<LeaguePlayerMatch | undefined> {
   const key = baseballNameKey(name);
-  const pool = parseBaseballFreeAgents(await read(browser, baseballFreeAgentsUrl(leagueId, name), "the free-agent search")).filter((r) => baseballNameKey(r.name) === key && (!id || r.id === id));
-  if (pool.length === 1) return { id: pool[0]!.id, name: pool[0]!.name, via: "free-agents" };
-  if (pool.length > 1) return undefined;
+  const matching = (rows: readonly BaseballFreeAgentRow[]) => rows.filter((r) => baseballNameKey(r.name) === key && (!id || r.id === id));
+  const hit = (r: BaseballFreeAgentRow): LeaguePlayerMatch => ({ id: r.id, name: r.name, via: "free-agents" });
+  if (o.list) {
+    const m = matching(o.list);
+    if (m.length === 1) return hit(m[0]!);
+    if (m.length > 1) return undefined;
+  }
+  const [whole, ...narrower] = searchTerms(name);
+  const searched = matching(parseBaseballFreeAgents(await read(browser, baseballFreeAgentsUrl(leagueId, whole!), "the free-agent search")));
+  if (searched.length === 1) return hit(searched[0]!);
+  if (searched.length > 1) return undefined;
+  // The surname alone: a search that does not read leaves the whole name's answer standing.
+  for (const q of narrower) {
+    let m: BaseballFreeAgentRow[];
+    try {
+      m = matching(parseBaseballFreeAgents(await read(browser, baseballFreeAgentsUrl(leagueId, q), "the free-agent search")));
+    } catch (e) {
+      if (e instanceof LoginRequiredError) throw e;
+      continue;
+    }
+    if (m.length === 1) return hit(m[0]!);
+    if (m.length > 1) return undefined;
+  }
   // The league's pending bids: the caller's read of them (one page for many players), else a read now.
-  const bids = pendingBids ?? (await readBaseballPendingBids(browser, leagueId));
-  const pending = bids.filter((r) => baseballNameKey(r.name) === key && (!id || r.playerId === id));
+  let bids = o.pendingBids;
+  let bidsError: Error | undefined;
+  if (!bids) {
+    try {
+      bids = await readBaseballPendingBids(browser, leagueId);
+    } catch (e) {
+      if (e instanceof LoginRequiredError) throw e;
+      bidsError = e as Error;
+    }
+  }
+  const pending = (bids ?? []).filter((r) => baseballNameKey(r.name) === key && (!id || r.playerId === id));
   if (pending.length === 1) return { id: pending[0]!.playerId, name: pending[0]!.name, via: "pending-bids", pending: pending[0]! };
+  // FODS's list itself, from the top, when the caller has not read it: the name search found none of Gwinnett's
+  // targets on Dec 22-24 2026 though each was on the list's first two pages. A list that does not read leaves the
+  // search's answer standing.
+  const pages = o.list ? 0 : (o.listPages ?? FREE_AGENT_LIST_PAGES);
+  if (pages > 0) {
+    try {
+      const m = matching(await readBaseballFreeAgentList(browser, leagueId, { pages, done: (rows) => matching(rows).length > 0 }));
+      if (m.length === 1) return hit(m[0]!);
+    } catch (e) {
+      if (e instanceof LoginRequiredError) throw e;
+    }
+  }
+  // Pending bids that did not read are no "nobody bid on him" (audit X-09).
+  if (bidsError) throw bidsError;
   return undefined;
+}
+
+export interface FindFreeAgentOptions {
+  /** The caller's read of the league's pending bids (one page for many players); else read here when needed. */
+  pendingBids?: readonly BaseballPendingBid[];
+  /** The caller's read of the free-agent list (`readBaseballFreeAgentList`): looked in first, and not read again here. */
+  list?: readonly BaseballFreeAgentRow[];
+  /** Pages of the list read here when the searches and the pending bids miss him and no `list` is given (0: none). */
+  listPages?: number;
+}
+
+/** Name suffixes the search is not tried on alone ("Mark Leiter Jr." is searched as "Leiter"). */
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|v)\.?$/i;
+
+/**
+ * What the name search is tried with: the whole name, then the surname alone (FODS's search found no target by his
+ * whole name on Dec 22-24 2026; a surname search, "Abad", found every Abad on Dec 11). The match is always the whole
+ * name and the uuid, so a wider search never finds the wrong player.
+ */
+export function searchTerms(name: string): string[] {
+  const words = clean(name).split(" ").filter(Boolean);
+  while (words.length > 1 && NAME_SUFFIX.test(words.at(-1)!)) words.pop();
+  const last = words.length > 1 ? words.at(-1)! : undefined;
+  return last && last.length >= 2 && baseballNameKey(last) !== baseballNameKey(name) ? [clean(name), last] : [clean(name)];
+}
+
+/**
+ * The league's free-agent list, page by page from the top (FODS sorts it by 2026 points), until `done` says the players
+ * wanted are in it, a page adds no one new (past the last page), or `pages` are read. Rows are one per player. A later
+ * page that does not read ends the list there (it is only ever looked in, never taken for "not a free agent"); a first
+ * page that does not read is an error.
+ */
+export async function readBaseballFreeAgentList(browser: FodsBrowser, leagueId: string, o: { pages: number; done?: (rows: readonly BaseballFreeAgentRow[]) => boolean }): Promise<BaseballFreeAgentRow[]> {
+  const out: BaseballFreeAgentRow[] = [];
+  const seen = new Set<string>();
+  for (let page = 1; page <= o.pages; page++) {
+    let rows: BaseballFreeAgentRow[];
+    try {
+      rows = parseBaseballFreeAgents(await read(browser, baseballFreeAgentListUrl(leagueId, page), "the free-agent list"));
+    } catch (e) {
+      if (page === 1 || e instanceof LoginRequiredError) throw e;
+      break;
+    }
+    const fresh = rows.filter((r) => !seen.has(r.id));
+    for (const r of fresh) {
+      seen.add(r.id);
+      out.push(r);
+    }
+    if (!fresh.length || o.done?.(out)) break;
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ the bid ------------------------------------------------------------------ */

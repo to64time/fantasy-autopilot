@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, FodsSignInRefusedError, RecordedBrowser, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster } from "@fa/connector-fods";
+import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, FodsSignInRefusedError, RecordedBrowser, baseballFreeAgentListUrl, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster } from "@fa/connector-fods";
 import { actions, applyDecision, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
@@ -56,8 +56,9 @@ async function setup() {
   return h;
 }
 
-function market(found: { search?: string; page?: string } = {}) {
-  const pages: Record<string, string> = { [baseballPendingBidsUrl(AAA)]: emptyPending };
+function market(found: { search?: string; page?: string; list?: string } = {}) {
+  // FODS's free-agent list (read once for every target) holds none of them unless a test puts one in.
+  const pages: Record<string, string> = { [baseballPendingBidsUrl(AAA)]: emptyPending, [baseballFreeAgentListUrl(AAA)]: found.list ?? noFreeAgents };
   for (const b of plan.bids) pages[baseballFreeAgentsUrl(AAA, b.player)] = noFreeAgents;
   if (found.search) pages[baseballFreeAgentsUrl(AAA, "Randy Arozarena")] = found.search;
   if (found.page) pages[baseballPlayerUrl(AROZARENA)] = found.page;
@@ -315,6 +316,31 @@ describe("the executor", () => {
     const settled = await rows(db);
     expect(settled.every((a) => a.status === "confirmed")).toBe(true);
     expect(settled.find((a) => a.type === "fa_bid")!.platformRef).toMatch(/^fods:bid:0a0a0a0a-1111-4222-8333-444444444444:109\.62 @ /);
+  });
+
+  it("reads FODS's free-agent list once for every target and searches by name only for the ones not on it (Dec 24 2026)", async () => {
+    const withId = { ...plan, bids: plan.bids.map((b) => (b.player === "Randy Arozarena" ? { ...b, fodsId: AROZARENA } : b)) };
+    // The list's first page has him (the name search for him would find no one); its second page does not read.
+    const fods = market({ list: arozarenaSearch, page: arozarenaPage });
+    const got: string[] = [];
+    const get = fods.get.bind(fods);
+    fods.get = (u: string) => (got.push(u), get(u));
+    const warned: string[] = [];
+    const read = await readOffseasonMarket(fods, withId, new Set(), { pending: [], listMissed: (e) => void warned.push(e) });
+    expect(read.find((m) => m.player === "Randy Arozarena")).toMatchObject({ found: true, fodsId: AROZARENA });
+    expect(got.filter((u) => u === baseballFreeAgentListUrl(AAA))).toHaveLength(1);
+    expect(got).not.toContain(baseballFreeAgentsUrl(AAA, "Randy Arozarena"));
+    // Each other target, not on it, is searched by name (whole, then surname) and not read on the list again.
+    expect(got).toContain(baseballFreeAgentsUrl(AAA, "Ian Happ"));
+    expect(got).toContain(baseballFreeAgentsUrl(AAA, "Happ"));
+    expect(got.filter((u) => u.includes("page="))).toEqual([baseballFreeAgentListUrl(AAA, 2)]);
+    expect(warned).toEqual([]);
+    // A list whose first page does not read is said once, and the targets are searched as before.
+    const broken = market({ page: arozarenaPage });
+    broken.set(baseballFreeAgentListUrl(AAA), "<html><body><main><table><thead><tr><th>Who</th></tr></thead></table></main></body></html>");
+    const again = await readOffseasonMarket(broken, withId, new Set(), { pending: [], listMissed: (e) => void warned.push(e) });
+    expect(warned).toEqual([expect.stringMatching(/^FODS changed the free-agent search: its table.s headers are Who/)]);
+    expect(again.find((m) => m.player === "Randy Arozarena")).toEqual({ player: "Randy Arozarena", found: false });
   });
 
   it("prices a raise over FODS's rounded header as the sender checks it, so the approved bid goes out (audit X-16)", async () => {

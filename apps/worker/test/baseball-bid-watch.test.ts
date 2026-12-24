@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { RecordedBrowser, baseballBidHistoryUrl, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster, submitBaseballBid } from "@fa/connector-fods";
+import { RecordedBrowser, baseballBidHistoryUrl, baseballFreeAgentListUrl, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster, submitBaseballBid } from "@fa/connector-fods";
 import { actions, history, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
@@ -65,6 +65,7 @@ function market(bids: Bid[]) {
     [baseballPendingBidsUrl(AAA)]: pendingPage(top, top ? plus48(bids.at(-1)!) : "2027-01-01T00:00:00Z"),
     [baseballBidHistoryUrl(AAA)]: historyPage(bids),
     [baseballFreeAgentsUrl(AAA, "Randy Arozarena")]: arozarenaSearch,
+    [baseballFreeAgentListUrl(AAA)]: noFreeAgents,
     [baseballPlayerUrl(AROZARENA)]: withBids(bids),
   };
   for (const b of plan.bids) if (b.player !== "Randy Arozarena") pages[baseballFreeAgentsUrl(AAA, b.player)] = noFreeAgents;
