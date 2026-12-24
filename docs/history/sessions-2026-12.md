@@ -85,6 +85,29 @@ entries as they were written.
   rewritten. The money plan on it drops Marte's 2029-30 extension.
 - Python tests: 10 new (`mlb/tests/test_model_v4.py`), all pass.
 
+## Session 7n-b (the rest of the audit merged, the two migrations, the instructions cut down) — Wed Dec 23, 2026, 7:26 AM PST to about noon
+- Kyle, 7:26 AM PST, to "merge all the remaining fixes, make two small updates to the live database, then deploy and
+  restart HypeSeason on your PC": "yes merge". PRs 293, 294, 295, 297 and batch 9 were merged into PR 296's branch
+  (conflicts: imports, and two places in `baseball-moves.ts` / `offseason-moves.ts` where both fixes were kept);
+  `pnpm check` on the whole: 355 files, 3,666 tests. Merged as main 5d07cba; PR 298 followed (3fba538).
+- Migrations 0022 and 0023 applied to the live database in one statement about 11:17 AM PST, after two tries whose
+  confirm prompt nobody answered; checked by a read (the insert guard is on, `reported_done` may step to `alerted`).
+- Kyle, 7:44 AM PST: "dont worry about hype season" (read as: drop the open HypeSeason audit questions, no new fixes).
+- The jobs deploy: the PC session's auto mode blocked `pnpm run deploy` twice ("Destructive or Unwanted Actions"), even
+  with Kyle's "yes do that" attached, so he pasted one PowerShell line himself (deploy, then `restart-loop.cmd`).
+  Production deployed 11:28:27 AM PST from 3fba538; the loop restarted 11:28:36 AM on it, first pass clean.
+- Found on the way: FODS turned the stored login down Dec 22, 11:39 PM PST; every FODS read has been on hold since.
+- O-04 and H-11: CLAUDE.md 52 KB to 12 KB, its old text whole in `docs/RULES-IN-DETAIL.md`; the handoff 85 KB to one
+  page, its old text in `docs/history/handoff-2026-12-22.md`.
+- Dec 24, about 10:10 AM PST: `main` (PR 300) merged into the docs PR 299; the short CLAUDE.md and handoff kept, PR 300's
+  aging line put in `docs/RULES-IN-DETAIL.md`. The first morning on the new jobs checked by reads: every heartbeat there,
+  FODS back since Dec 23, 12:00 PM (Kyle resolved the sign-in notice). Found: FODS reworded the Pick Ledger's protection
+  terms, so every ledger read since Dec 22 is refused.
+- Dec 24, 10:14 AM PST, his card on that: "Fix it, ask before merging". `parseLedgerTerms` reads the new words
+  ("Protected (from POR to NOP): 2029 top-3 protected, then 2030 unprotected.") beside the old ones, and a pick tagged
+  PROTECTED counts as a protection in any words, so the next rewording cannot refuse the page. Tested on the real page
+  the nightly read kept (420 picks; a cut copy is the new fixture). In PR 299; not merged, not deployed.
+
 ---
 
 ## Session 7m (the audit's batch 2: knowing when something is dead) — Tue Dec 22, 2026, about 8:00 PM PST to late evening: the local branch `audit-batch-2` (stacked on `claude/project-thread-85s77t`)
