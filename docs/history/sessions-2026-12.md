@@ -6,6 +6,24 @@ entries as they were written.
 
 ---
 
+## Session 7n, reliever roles (RR1) — Thu Dec 24, 2026, about 10:40 AM-12:15 PM PST: the branch `claude/project-thread-vcb0e3`
+- Kyle's card (10:36 AM PST, "What should I build next?"): "Reliever roles". Read how the build projects relief items
+  (`project.REL_RATES`, Marcel's 3/2/1 rates per relief appearance, `REL_REG` 30) and what MLB's day lines hold
+  (`/mnt/project-files/mlb-pitching/day-lines/`, 2015-2026: about 15-16k relief appearances, 1,250 saves and 2,600
+  holds a season). Pre-registered RR1 before any code (`mlb/studies/PREREG-reliever-roles.md`, b2e2f86): 21 features,
+  four Poisson tree models with monotone limits, walk-forward on 2016-2026 but 2020, a winter frame against AA2 and a
+  spring frame against SP1, stage 6's gate.
+- Code (study only): `mlb/studies/relief_roles.py` (the relief seasons from the day lines, the 40-man clubs on a day,
+  each club's bullpen order, the features, the fit, `apply`), `mlb/studies/reliever_roles.py` (the harness), and a
+  `post` hook in `model_v5.project_aa` (runs after the rate fits, before scoring).
+- Result: both frames better pooled (winter PAR 23.753 -> 23.738, spring 23.605 -> 23.585), in 2024-26, every group
+  and the later seasons, relievers' PAR -1.1% / -1.5%; both lose 2023 by 0.005 / 0.008 PAR, so rule 2 fails and
+  neither is adopted (no fallback: that one is for rule 4). Rerun from scratch after moving the code: the same numbers.
+  `mlb/studies/results/reliever-roles-2026-12-24.json`; `docs/BASEBALL-MODEL-V5.md` → After batch 2.
+- Nothing in force changes; no deploy. Told the deadline thread (its PR #304 owns the dynasty and values fixtures).
+
+---
+
 ## Session 7o (Gwinnett's free-agent lookup, again) — Thu Dec 24, 2026, about 9:45-10:45 AM PST: the branch `claude/project-thread-fw7vcs`
 - The scheduled check after FODS's sign-in came back: the desk read worked (8:43 AM PST), and the morning run (9:10 AM
   PST, its plan saved 9:25 AM, ceiling $274M, payroll after $273,463,067) proposed no bid. Every target carried the same `readError`: "FODS

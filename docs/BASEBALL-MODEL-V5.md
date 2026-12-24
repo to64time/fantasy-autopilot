@@ -85,8 +85,34 @@ it; test seasons 2023-2026. The stages run in order, each against what the one b
   force (Dec 11, on Marcel's playing time) stays until Mar 18 2027, the first day with the spring facts, when it is
   rebuilt (Kyle's card, Dec 24 2026: "Merge, on for Opening Day") and deployed before Mar 24.
 
+## After batch 2: reliever roles (RR1), Dec 24 2026, not adopted
+
+Kyle's card of Dec 24 2026 (10:36 AM PST, "What should I build next?"): "Reliever roles", fix 8 of the deep dive
+(saves were 12.8 of relievers' 23.8 points RMSE). Pre-registered in `mlb/studies/PREREG-reliever-roles.md` (b2e2f86,
+before any code): four rates per relief appearance (saves, holds, blown saves, inherited runners stranded), each a
+Poisson tree model on Marcel's rates, last season's rates (all of it and from Aug 1), the bullpen order on the 40-man
+that names him on the as-of day, a move and free agency, fitted walk-forward on 2016-2026 (not 2020) and put in the
+build's rates at the same playing time. Two frames, each decided on its own: winter (as-of Dec 1, against AA2) and
+spring (the spring day, against SP1). The gate is stage 6's four rules.
+
+| Points RMSE 2023-26 (PAR) | baseline | role rates | 2023 PAR | 2024 | 2025 | 2026 | relievers' PAR |
+|---|---|---|---|---|---|---|---|
+| Winter, RR1 vs AA2 | 53.135 (23.753) | 53.114 (23.738) | 25.634 -> 25.639 | 23.024 -> 23.007 | 22.083 -> 22.050 | 24.389 -> 24.374 | 8.562 -> 8.472 (-1.1%) |
+| Spring, RR1s vs SP1 | 52.085 (23.605) | 52.062 (23.585) | 25.600 -> 25.608 | 22.678 -> 22.657 | 22.004 -> 21.959 | 24.262 -> 24.241 | 8.460 -> 8.334 (-1.5%) |
+
+Both are better pooled, in three seasons of four, in every group and in the later seasons, but both lose 2023 (by
+0.005 and 0.008 PAR), and rule 2 wants 2023 among the seasons won: **neither is adopted**. The one fallback is for a
+frame that fails rule 4 alone, so it was not scored. The model in use is unchanged. Reported only (relievers, each
+item's points at the real relief appearances): saves 4.65 -> 4.58 winter / 4.40 spring, holds 2.33 -> 2.20 / 2.16,
+blown saves 1.46 -> 1.32 / 1.32, stranded runners 2.49 -> 2.31 / 2.31; the top 30 projected closers' saves still came
+in under what they saved in 2023 (460 projected winter, 468 spring, against 575 and 568). A rerun from scratch gave the
+same numbers. The study code stays in `mlb/studies/` (`relief_roles.py`, `reliever_roles.py`; nothing in `fa_mlb`
+imports it), the results in `mlb/studies/results/reliever-roles-2026-12-24.json`. Any second try needs its own
+pre-registration, and a fair test of one is a season the study has not seen (2027).
+
 ## Rerun
 
 `cd mlb && .venv/bin/python studies/model_v5.py --stages 5,6,7 --json out.json` (about an hour the first time: 15
 springs of 30 rosters; then minutes from the cache). `--write-aa` and `--write-spring` rewrite the three Double-A files
-and the spring file from the same rows.
+and the spring file from the same rows. The reliever roles study: `.venv/bin/python studies/reliever_roles.py --json
+out.json` on batch 2's cache (`FA_MLB_V5_CACHE`; a few minutes once its builds are cached).

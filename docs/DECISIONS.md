@@ -1312,4 +1312,8 @@ Kept verbatim so nothing of the old wording is lost.
 - His card "Merge batch 2 after batch 1, and turn its season parts on?": "Merge, on for Opening Day" (merged after
   batch 1; `lineups.json` `inSeason.on` true, acting from Mar 25 2027; the day rates rebuilt on Mar 18 2027, the
   spring model's first day, and deployed before Mar 24; `docs/BASEBALL-MODEL-V5.md`).
+- His card "What should I build next?", 10:36 AM PST (relayed from the project chat): "Reliever roles" (fix 8 of the
+  deep dive; "Baseball changes only go in if they beat today's model in testing"). Pre-registered in
+  `mlb/studies/PREREG-reliever-roles.md`; it lost 2023 by a hair in both frames, so it was not adopted
+  (`docs/BASEBALL-MODEL-V5.md` → After batch 2: reliever roles).
 

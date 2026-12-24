@@ -242,9 +242,10 @@ def rate_rows_aa(D, A_: AA, mode: str) -> tuple[dict, dict]:
     return cached("rate_rows_aa_all", make)
 
 
-def project_aa(client, D, A_: AA, mode: str, pt_for=None, name: str | None = None) -> dict:
+def project_aa(client, D, A_: AA, mode: str, pt_for=None, name: str | None = None, post=None) -> dict:
     """{S: {pid: projected row}} for the stage's build, scored as batch 1 scores (later seasons under B1's aging).
-    `pt_for(S)` -> (playing-time model, spring facts) replaces PT-AA for everyone (stage 7, on the "all" build)."""
+    `pt_for(S)` -> (playing-time model, spring facts) replaces PT-AA for everyone (stage 7, on the "all" build);
+    `post(S, projs)` runs after the rate fits, before scoring (the reliever-roles study)."""
     def make():
         rows = pt_rows(client, D, A_, mode)
         prow, hrow = rate_rows_aa(D, A_, mode)
@@ -271,6 +272,8 @@ def project_aa(client, D, A_: AA, mode: str, pt_for=None, name: str | None = Non
                 PT.apply(base, A_.U, D.asof[S], ptm_aa, D.rs, spring=spring)
             P.apply_pitcher_model(base, pm, D.ptable)
             P.apply_hitter_model(base, hm, D.btable)
+            if post:
+                post(S, base)
             out["rows"][S] = M4.score_season(D, S, base, cfg)
             if mode == "add":  # what happened, for everyone either arm projects (one replacement level for both)
                 out["actual"][S] = realized_u(D, S, base)
