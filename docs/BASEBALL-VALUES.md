@@ -22,8 +22,13 @@ for Gwinnett's bids, trades and roster. Thread "Rebuild player values on the new
    leave over. `report.compute` reads it for the season; `FA_MLB_REPL=projected` gives the old way back. With no file
    for the season it says so and uses the projections' own.
 
+6. **Since model v4 (Dec 23 2026): the seasons after the projected one are aged by stat-by-stat curves**
+   (`mlb/models/aging-v1.json`, `aging.py`), not the flat rule; the projected season is unchanged.
+   `FA_MLB_AGING=flat` gives the old rule back. The four fixes tested and the three not adopted:
+   `docs/BASEBALL-MODEL-V4.md`.
+
 Every tool reads values through `report.compute` (values, offseason, bids, trades, offers, prospects, spring), so all of
-them move together. The summary names what ran: `playing_time`, `rate_models`, `replacement_source`.
+them move together. The summary names what ran: `playing_time`, `rate_models`, `replacement_source`, `later_aging`.
 
 ## The tests (pre-registered, each committed before its code or run)
 

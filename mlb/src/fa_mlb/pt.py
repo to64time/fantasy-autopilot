@@ -454,7 +454,8 @@ def project(client, lines, people, season: int, path: str | Path | None = None, 
 
     # v0b's rates first: the playing-time fit's quality feature was measured on them. The adopted rate fits go on
     # last, over this model's time: pitchers (studies/PREREG-pitcher-rates-v1.md), then hitters
-    # (PREREG-hitter-rates-v1.md and PREREG-values-v2.md; no model file, no change).
+    # (PREREG-hitter-rates-v1.md and PREREG-values-v2.md; no model file, no change). Then the later seasons' aging
+    # curves are named (PREREG-model-v4.md stage 3).
     projs = P.project_all(lines, people, season, pitcher_model=None)
     env = os.environ.get("FA_MLB_PT")
     model = None if env == "off" else load_model(path or env)
@@ -463,6 +464,7 @@ def project(client, lines, people, season: int, path: str | Path | None = None, 
         apply(projs, lines, asof, model, scoring.variant(scoring.load_ruleset(), "rule"))
     P.apply_adopted_pitcher_model(projs)
     P.apply_adopted_hitter_model(projs)
+    P.apply_adopted_aging(projs)  # the seasons after this one (studies/PREREG-model-v4.md stage 3)
     return projs
 
 
