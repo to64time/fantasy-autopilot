@@ -300,6 +300,16 @@ describe("protected picks and swaps in the ideas (Kyle, Dec 21 2026)", () => {
     expect([...f.values()].some((x) => x.stepienLocked)).toBe(true);
   });
 
+  it("keeps a protected pick and its frozen backup encumbered in FODS's words since Dec 22 2026, and in words not known yet", () => {
+    const html = readFileSync(root + "fixtures/hawks/fods/pick-ledger-2026-12-24.html", "utf8");
+    for (const h of [html, html.replace("Protected (from POR to NOP): 2029 top-3 protected, then 2030 unprotected.", "Shielded for picks 1 to 3.")]) {
+      const f = ledgerFlags(parsePickLedgerPage(h));
+      expect(f.get("2029|1|POR")).toMatchObject({ encumbered: true });
+      expect(f.get("2030|1|POR")).toMatchObject({ encumbered: true });
+      expect(f.get("2028|1|ATL")).toMatchObject({ encumbered: false });
+    }
+  });
+
   it("uses the newest ledger with a page, only while it is fresh (72 hours)", async () => {
     const { db, close } = await openMemoryDb();
     await db.insert(leagues).values([{ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" }]);

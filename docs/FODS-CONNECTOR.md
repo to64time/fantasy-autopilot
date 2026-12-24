@@ -207,12 +207,15 @@ with the salaries, in the same session (`readPickLedger`, `@fa/connector-fods` `
 `readHawksPickLedger`, snapshot `fods-pick-ledger`). One server-rendered page, read only (its one form is a GET
 filter): every pick of the league (year, round, the original team's code as the pick column writes it, the current
 owner, ACQUIRED), its status tags (✓ TRADEABLE, 🔒 STEPIEN, ⇄ SWAP STREAM, 🛡 PROTECTED, ❄ FROZEN) and the terms FODS
-generated ("Swap: LAL receives least favorable of MEM/NYK.", "Top-3 protected (from POR to NOP); if protected, carries
-over unprotected to 2030 1st (POR).", "Cannot be #1 or top 5 (consecutive-draft lottery rule)", a frozen backup's
+generated ("Swap: LAL receives least favorable of MEM/NYK.", "Protected (from POR to NOP): 2029 top-3 protected, then 2030
+unprotected." (until Dec 22 "Top-3 protected (from POR to NOP); if protected, carries over unprotected to 2030 1st
+(POR).", still read), "Cannot be #1 or top 5 (consecutive-draft lottery rule)", a frozen backup's
 "Frozen/Conditional: conveys ..."); the cards count the active protections and swap stacks ("8 ENCUMBRANCES"), which
 the parser checks the rows against (`pickLedgerProblem`); an audit log of pick events. A sentence the parser does not
-know is kept whole as `other` (and the pick treated as encumbered by the ideas), never guessed at. The terms use the
+know is kept whole as `other` (and the pick treated as encumbered by the ideas), never guessed at. A pick tagged
+🛡 PROTECTED counts as a protection whatever its words, so a new wording no longer refuses the page (it did from Dec 22,
+6:43 PM to Dec 24 2026: FODS had reworded the one protected pick). The terms use the
 NBA's codes (NOP, GSW, BKN, SAS, WAS); the pick column and Fantrax use NO, GS, BRK, SA, WSH (`LEDGER_CODE_ALIASES`).
-Fixture: `fixtures/hawks/fods/pick-ledger-2026-12-21-rebuilt.html`, rebuilt from the structure of the real page read in
-Kyle's Chrome on Dec 21 (the page could not be saved whole there); replace it with a real capture (a `fods-page` read
-of `/nba/pick-ledger`, which `fodsCapturePath` allows) when one is taken.
+Fixtures: `fixtures/hawks/fods/pick-ledger-2026-12-24.html`, the real page the nightly read kept (its menu and most
+unencumbered rows cut), and `pick-ledger-2026-12-21-rebuilt.html`, the old wording, rebuilt from the structure of the page
+read in Kyle's Chrome on Dec 21.
