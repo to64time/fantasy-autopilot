@@ -43,8 +43,8 @@
     "minSalarySource": "aaa-cba: \"2027: $780,000\" (rivals.json)."
   },
   "value": {
-    "pricePerPar": 158018,
-    "pricePerParSource": "The values model's summary (values-2027-rule-summary.json price_per_par, values v3 of Dec 16 2026; $177,858 on Dec 11's model): what a point above replacement costs in the AAA market, the price of every reading here. Change it with each rerun of pnpm mlb:dynasty (the builder says when they differ).",
+    "pricePerPar": 157683,
+    "pricePerParSource": "The values model's summary (values-2027-rule-summary.json price_per_par, the model of Dec 24 2026: Double-A lines, the refit playing time pt-aa-v1 and the aging curves aging-v1; $158,018 on values v3 of Dec 16, $177,858 on Dec 11's model): what a point above replacement costs in the AAA market, the price of every reading here. Change it with each rerun of pnpm mlb:dynasty (the builder says when they differ).",
     "weights": { "compete": [1.0, 0.6, 0.35, 0.2, 0.1], "retool": [0.7, 0.8, 0.7, 0.5, 0.3], "rebuild": [0.3, 0.6, 0.9, 1.0, 0.8] },
     "weightsSource": "The values model's directions (mlb/src/fa_mlb/value.py DIRECTIONS), 2027-2031; fixtures/models/mlb-dynasty-2027.json carries each player's readings (pnpm mlb:dynasty).",
     "prospectShare": { "compete": 0.22, "retool": 0.5, "rebuild": 0.9 },
