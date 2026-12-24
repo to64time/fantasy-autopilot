@@ -85,7 +85,7 @@ The push after a save: "Gwinnett lineup saved: N changes", the biggest starts fi
 starter)"), then who sits and why, and the projected points. The site's **Lineup** tab under `/l/gwinnett` shows the
 newest run.
 
-## In season: the rest-of-season blend (built Dec 23 2026, off until Kyle turns it on)
+## In season: the rest-of-season blend (built Dec 23 2026, on from Opening Day)
 
 The model study's stage 5 (`mlb/studies/PREREG-model-v5.md`, `docs/BASEBALL-MODEL-V5.md`) adopted a blend of each
 player's preseason rate with his season so far: rate = (p0·K + points so far) / (K + PA or outs so far), K = 850 PA
@@ -96,7 +96,8 @@ With `inSeason.on` true, each lineup run after the regular season's first day re
 pitching, two JSON reads in the run's one MLB connection: `@fa/ingest` `mlbSeasonStatsUrl`) and moves every rate by
 `inSeasonRates` before the plan; a failed read warns and the run saves on the preseason rates. It needs `preRate` and
 `preUnit` in the rates file, which only a file made from the Dec 23 values tables has (an older file reads the same as
-before). Off until Kyle's word.
+before). On since Kyle's card of Dec 24 2026 ("Merge, on for Opening Day"): it acts from Mar 25 2027, on the day
+rates rebuilt on Mar 18.
 
 ## IL moves (`@fa/planner/mlb-pickups` `ilMoveIdeas`)
 
@@ -171,13 +172,15 @@ field, where a type cast let it run on as missing numbers.
 
 ## What is not done (yet)
 
-- **In-season form**: built (above), off until Kyle turns it on.
+- **In-season form**: built (above), on from Opening Day.
 - **The rates are still the Dec 11 values** (audit H-17, Dec 23 2026): 17 tests pin the Dec 11 numbers. A rebuilt
   file on the batch 2 model is side by side in `/mnt/project-files/mlb-model-v5/day-rates-2027.json` (4,899 players,
   every in-force player but one: a player the playing time leaves at 0 now keeps his rate at a start rate of 0, so the
   94 rostered players the Dec 17 refit dropped are back), Gwinnett's beside the file in force in
   `day-rates-gwinnett-compare.csv`. The best day to rebuild is Mar 18 2027, the first day with the spring facts
-  (`docs/BASEBALL-MODEL-V5.md`). The rebuild waits for Kyle; the check above tells him from Feb 1 until it is done.
+  (`docs/BASEBALL-MODEL-V5.md`). Kyle's card of Dec 24 2026 ("Merge, on for Opening Day") says rebuild it then: `fa-mlb values` on Mar 18, then
+  `pnpm baseball:rates`, the 17 tests moved to the new numbers, and a jobs deploy before Mar 24; the check above
+  tells him from Feb 1 until it is done.
 - **Platoons** (a hitter against a left- or right-handed starter) are not in the day value. A start's matchup
   (opponent against his hand, park, home) is, when the pitching plan's study adopted it (`docs/BASEBALL-PITCHING.md`).
 - **Waiver claims** need FODS's claim form captured once the wire has a player.

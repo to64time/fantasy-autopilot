@@ -1301,3 +1301,10 @@ Kept verbatim so nothing of the old wording is lost.
   Batch 2 under the same card: `mlb/studies/PREREG-model-v5.md`, `docs/BASEBALL-MODEL-V5.md` (in-season blend,
   Double-A and the spring refresh adopted; the blend is off and the day rates in force unchanged until his word).
 
+**Dec 24** (Thu, 10:08 AM PST; the thread "Improve the baseball projection model")
+- His card "Merge batch 1 of the baseball model fixes (PR 300)?": "Merge it, keep the bid list" (PR 300 merged,
+  main 3ec22dc; `leagues/baseball/offseason-moves.json` not rewritten).
+- His card "Merge batch 2 after batch 1, and turn its season parts on?": "Merge, on for Opening Day" (merged after
+  batch 1; `lineups.json` `inSeason.on` true, acting from Mar 25 2027; the day rates rebuilt on Mar 18 2027, the
+  spring model's first day, and deployed before Mar 24; `docs/BASEBALL-MODEL-V5.md`).
+

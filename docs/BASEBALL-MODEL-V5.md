@@ -51,11 +51,12 @@ it; test seasons 2023-2026. The stages run in order, each against what the one b
 - **Spring, from Mar 18 2027.** `mlb/models/pt-spring-v1.json` (`--write-spring`). `pt.model_for` uses it once
   `pt.load_spring` finds the season's spring facts: MLB has the 2027 season starting Mar 24, so the facts are read on
   Mar 17 and used from Mar 18. Before that, Double-A's model. `FA_MLB_SPRING=off` keeps Double-A's.
-- **In-season updates, off until Kyle turns them on.** `leagues/baseball/lineups.json` `inSeason` (`on: false`,
-  `k` = ros-v1's). When on, Gwinnett's lineup run reads MLB's season stats (hitting and pitching, two more JSON reads
+- **In-season updates, on from Opening Day** (Kyle's card, Dec 24 2026: "Merge, on for Opening Day").
+  `leagues/baseball/lineups.json` `inSeason` (`on: true`, `k` = ros-v1's). When on, Gwinnett's lineup run reads MLB's season stats (hitting and pitching, two more JSON reads
   in its one MLB connection) after Opening Day and moves each player's day rate by the blend
   (`@fa/planner/mlb-lineup` `inSeasonRates`); a failed read warns and the lineup saves on the preseason rates. It needs
-  the preseason rate in the day-rates file (`preRate`, `preUnit`), which only a rebuilt file has.
+  the preseason rate in the day-rates file (`preRate`, `preUnit`), which only a rebuilt file has: the day rates are rebuilt on Mar 18 2027 (the same card), the first day with the
+  spring facts.
 - **The values table** has five more columns (`bat_per_pa`, `core_per_out`, `pts_per_pa`, `pts_per_out`,
   `outs_per_start`), unrounded; a player the playing time leaves at 0 gets them from a nominal line, so a call-up has a
   rate. `pnpm baseball:rates` reads them.
@@ -81,8 +82,8 @@ it; test seasons 2023-2026. The stages run in order, each against what the one b
   `day-rates-gwinnett-compare.csv`): 4,899 players (3,520 in force, all but one kept), on today's playing time and
   rates. Aces lower per start (Webb 11.72 → 10.90, Cole 11.29 → 10.33, N. Martinez 10.65 → 8.57), most hitters' start
   shares lower than Marcel's were (Muncy .763 → .620, Diaz .894 → .757), Holliday 2.72 → 2.92 a start. The file in
-  force (Dec 11, on Marcel's playing time) stays until Kyle's word; the best day to rebuild it is Mar 18 2027, the
-  first day with the spring facts.
+  force (Dec 11, on Marcel's playing time) stays until Mar 18 2027, the first day with the spring facts, when it is
+  rebuilt (Kyle's card, Dec 24 2026: "Merge, on for Opening Day") and deployed before Mar 24.
 
 ## Rerun
 
