@@ -4,6 +4,9 @@ import { LoginRequiredError, PICK_LEDGER_URL, RecordedBrowser, parseLedgerTerms,
 
 const html = readFileSync(new URL("../../../../fixtures/hawks/fods/pick-ledger-2026-12-21-rebuilt.html", import.meta.url), "utf8");
 
+// The real page as the nightly read kept it on Dec 24 2026, its rows cut (FODS reworded a protection's terms by Dec 22).
+const real = readFileSync(new URL("../../../../fixtures/hawks/fods/pick-ledger-2026-12-24.html", import.meta.url), "utf8");
+
 describe("FODS's pick ledger page", () => {
   const page = parsePickLedgerPage(html);
   const find = (year: number, round: 1 | 2, from: string) => page.picks.find((p) => p.year === year && p.round === round && p.from === from);
@@ -46,6 +49,47 @@ describe("FODS's pick ledger page", () => {
       { kind: "protected", top: 10, from: "ATL", to: "DAL", else: { year: 2029, round: 1, from: "ATL", unprotected: true }, text: "Top-10 protected (from ATL to DAL); if protected, carries over unprotected to 2029 1st (ATL)." },
     ]);
     expect(parseLedgerTerms("")).toEqual([]);
+  });
+
+  it("reads the real page of Dec 24 2026, with a protection's terms in FODS's new words", () => {
+    const now = parsePickLedgerPage(real);
+    const pick = (year: number, round: 1 | 2, from: string) => now.picks.find((p) => p.year === year && p.round === round && p.from === from);
+    expect(now.picks).toHaveLength(76);
+    expect(now.encumbrances).toBe(8);
+    expect(pickLedgerProblem(now)).toBeUndefined();
+    expect(pick(2029, 1, "POR")).toMatchObject({
+      owner: "New Orleans Pelicans",
+      protected: true,
+      tradeable: true,
+      terms: "Protected (from POR to NOP): 2029 top-3 protected, then 2030 unprotected.",
+      parsed: [{ kind: "protected", top: 3, from: "POR", to: "NO", else: { year: 2030, unprotected: true } }],
+    });
+    expect(pick(2030, 1, "POR")).toMatchObject({ owner: "Portland Trail Blazers", frozen: true, tradeable: false, parsed: [{ kind: "conditional", to: "NO" }] });
+    // Nothing on the page is in words the parser does not know.
+    expect(now.picks.filter((p) => p.parsed.some((t) => t.kind === "other"))).toEqual([]);
+    expect(now.events).toHaveLength(26);
+    expect(now.events[0]).toEqual({ at: "Dec 24, 9:48 AM CST", pick: "2029 R2 (TOR)", event: "TRADED", teams: "TOR → LAL", details: "TOR traded 2029 2nd (TOR) to LAL." });
+  });
+
+  it("reads a longer chain's next step, and keeps an end it does not know as text", () => {
+    expect(parseLedgerTerms("Protected (from ATL to DAL): 2029 top-10 protected, then 2030 top-5 protected, then 2031 unprotected.")).toEqual([
+      { kind: "protected", top: 10, from: "ATL", to: "DAL", else: { year: 2030, unprotected: false }, text: "Protected (from ATL to DAL): 2029 top-10 protected, then 2030 top-5 protected, then 2031 unprotected." },
+    ]);
+    expect(parseLedgerTerms("Protected (from ATL to DAL): 2029 top-10 protected, then two 2nds.")).toEqual([
+      { kind: "protected", top: 10, from: "ATL", to: "DAL", text: "Protected (from ATL to DAL): 2029 top-10 protected" },
+      { kind: "other", text: "then two 2nds" },
+    ]);
+  });
+
+  it("uses a page whose protection is in words it does not know: the tag counts it, the words stay text", async () => {
+    const reworded = real.replace("Protected (from POR to NOP): 2029 top-3 protected, then 2030 unprotected.", "Shielded for picks 1 to 3.");
+    expect(reworded).not.toBe(real);
+    const read = await readPickLedger(new RecordedBrowser({ [PICK_LEDGER_URL]: reworded }));
+    expect(read.error).toBeUndefined();
+    expect(read.page?.picks.find((p) => p.year === 2029 && p.round === 1 && p.from === "POR")).toMatchObject({ protected: true, parsed: [{ kind: "other", text: "Shielded for picks 1 to 3." }] });
+    // An encumbrance no row shows still refuses the page.
+    const hidden = real.replace("Protected (from POR to NOP): 2029 top-3 protected, then 2030 unprotected.", "Unencumbered").replace("🛡 PROTECTED", "");
+    expect((await readPickLedger(new RecordedBrowser({ [PICK_LEDGER_URL]: hidden }))).error).toBe("the Pick Ledger counts 8 encumbrances, the rows read 0 protections and 7 swaps");
   });
 
   it("says when a page does not add up: no rows, a pick twice, or a count that disagrees", () => {
