@@ -1260,6 +1260,11 @@ Kept verbatim so nothing of the old wording is lost.
   over Biome; Dependabot monthly, grouped, minor and patch only, Playwright and `hyparquet` left out; `node-html-parser`
   9 and `hyparquet` 1.35 held back (both change what the live readers see); Dependabot's branches get no Vercel build.
 
+**Dec 22** (Tue, 10:08 AM PST; the thread "Plan Gwinnett's free-agent bids")
+- On "Merge the free-agent search fix (PR 284) and deploy it from your PC?": **"Merge and deploy from my PC"** (his
+  card; not "Merge, deploy later" or "Hold"). PR #284 merged (main 2e1d19c); deployed from his PC at 10:23 AM PST
+  (20261222.3) by the audit thread.
+
 **Dec 22** (Tue, 11:04-11:08 AM PST; the project chat, then the thread "Get Hawks trade values right")
 - Trade values: "this is very unrealstic", "your trade value is so far off", "we need to do a deep dive on trade
   values. lets brainstrom how we can do this correctly" (the Essengue price of two firsts); to the coordinator's six

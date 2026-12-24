@@ -1528,8 +1528,12 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   (`/baseball/restructure`); `/baseball/extension` and `/baseball/real-life-extension` refused with the other forbidden
   paths. `baseball-moves.ts` (verified on the pages in `fixtures/baseball/fods/moves/`): `parseBaseballPlayerPage`
   (status, team, contract by year, the bid form, the spring-training invite, the current bid and its end, Bid History,
-  the restructure form), `parseBaseballFreeAgents` (columns by header: a 2026 Pts column since Dec 16), `parseBaseballPendingBids`, `parseBaseballMyBids`, `highBid`,
-  `findLeagueFreeAgent` (AAA's own pool or pending bids: uuids differ by league), `submitBaseballBid` (read first:
+  the restructure form), `parseBaseballFreeAgents` (columns by header: a 2026 Pts column since Dec 16), `parseBaseballPendingBids` (no table
+  is empty only on FODS's words: "No pending bids found.", and "No MLB pending bids found." since Dec 23), `parseBaseballMyBids`, `highBid`,
+  `findLeagueFreeAgent` (AAA's own market: uuids differ by league; the caller's list read first, then the search by
+  whole name and by surname, the pending bids, and up to 4 pages of FODS's free-agent list from the top,
+  `readBaseballFreeAgentList`, when no list was given; pending bids that do not read and no find is an error, never
+  "not in the market"), `submitBaseballBid` (read first:
   already high → confirmed, not posted; outbid → failed, not posted; then the urlencoded form and the Bid History
   re-read), `restructuresLeft`, `submitBaseballRestructure` (roster count, the form's years, no earlier restructure
   unless allowed, at most half, $10,000 steps; the multipart form; confirmed when the contract re-read moved by the

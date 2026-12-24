@@ -51,11 +51,17 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   0/1") and the team-control page: the newest desk read of the last 30 hours that has Gwinnett's roster with its
   2027 payroll, not merely the newest read (audit R-02; the bid watch's passes and the send's ceiling check too).
 - Then one read-only Browserless browser: AAA's pending bids and the league's bid history (every team's bids: the
-  rival bid watch, `docs/BASEBALL-BID-WATCH.md`), a free-agent search for each target in AAA's own pool (FODS's player
-  uuids differ by league; sent as FODS's own form, `type=mlb&league_id=&q=&sort=points`; the sorted column's header
-  carries an arrow, dropped; a list whose table has headers the reader does not know is an error, that target's
-  `readError`, never "not a free agent": Dec 22 2026), and the page of each one found (his status, the high bid this offseason, his team; an
-  earlier season's bids on his page are left out by `bid-watch.json` `offseasonFrom`).
+  rival bid watch, `docs/BASEBALL-BID-WATCH.md`), AAA's own free-agent list read once from the top for every target
+  (FODS's pager links, `league_id=&page=&type=mlb`, by 2026 points, up to 4 pages of 50 and no further once every
+  target is on it; FODS's player uuids differ by league), then for a target not on it the free-agent search (FODS's own
+  form, `type=mlb&league_id=&q=&sort=points`, by his whole name and then his surname alone; the match is always the
+  whole name and the plan's uuid) and the pending bids, and the page of each one found (his status, the high bid this
+  offseason, his team; an earlier season's bids on his page are left out by `bid-watch.json` `offseasonFrom`). The
+  sorted column's header carries an arrow, dropped; a list whose table has headers the reader does not know is an
+  error, that target's `readError`, never "not a free agent" (Dec 22 2026). Why the list: from Dec 22 to 24 2026 the
+  name search found none of the targets, every one of them on the list's first two pages; and the pending bids' empty
+  page said "No MLB pending bids found." from Dec 23, which the reader did not know, so every target was a
+  `readError` and no bid was proposed (fixed Dec 24: `docs/history/sessions-2026-12.md` → Session 7n).
 - `planOffseasonMoves` (`@fa/planner/mlb-offseason-moves`) decides, and the plan is saved as `baseball-moves-plan`
   (league `gwinnett`):
   - Bids go **in the plan's order**. A primary keeps its place in the budget (its price, or its open bid's) until it

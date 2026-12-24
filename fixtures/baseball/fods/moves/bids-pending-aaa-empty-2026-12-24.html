@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<title>Pending Bids - Front Office Dynasty</title>
+</head>
+<body class="bb-mode">
+<!-- AAA's pending bids with no bid, as FODS showed them on Dec 23-24 2026. Not a recorded page: rebuilt from the page's
+     text in the worker's error of Dec 24 ("MLB Bids MiLB Bids IFA Bids MLB Pending Bids All Leagues AA AAA High A MLB
+     NBA NFL No MLB pending bids found." and a .filter-bar style), in the markup of the Dec 10 page. The words changed
+     from that page's "No pending bids found." -->
+<main>
+<div class="bid-tabs">
+<a href="/baseball/bids/pending?league_id=22222222-2222-2222-2222-222222222222&amp;type=mlb" class="active">MLB Bids</a><a href="/baseball/bids/pending?league_id=22222222-2222-2222-2222-222222222222&amp;type=milb">MiLB Bids</a><a href="/baseball/bids/pending?league_id=22222222-2222-2222-2222-222222222222&amp;type=ifa">IFA Bids</a>
+</div>
+<h2>MLB Pending Bids</h2>
+<style>
+.filter-bar { display: flex; gap: 8px; }
+</style>
+<div class="filter-bar">
+<a href="/baseball/bids/pending?type=mlb">All Leagues</a>
+<a href="/baseball/bids/pending?league_id=33333333-3333-3333-3333-333333333333&amp;type=mlb">AA</a>
+<a href="/baseball/bids/pending?league_id=22222222-2222-2222-2222-222222222222&amp;type=mlb" class="active">AAA</a>
+<a href="/baseball/bids/pending?league_id=44444444-4444-4444-4444-444444444444&amp;type=mlb">High A</a>
+<a href="/baseball/bids/pending?league_id=11111111-1111-1111-1111-111111111111&amp;type=mlb">MLB</a>
+<a href="/baseball/bids/pending?league_id=55555555-5555-5555-5555-555555555555&amp;type=mlb">NBA</a>
+<a href="/baseball/bids/pending?league_id=66666666-6666-6666-6666-666666666666&amp;type=mlb">NFL</a>
+</div>
+<div>
+<p>No MLB pending bids found.</p>
+</div>
+</main>
+</body></html>
