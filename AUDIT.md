@@ -16,7 +16,7 @@ Stage 2 began Dec 22, 2026 on your "yes lets fix it all". One commit per finding
 |---|---|---|
 | 1. HypeSeason playoffs | X-01, R-06, R-07, X-02, D-01, O-01, D-06, D-07, X-06, R-20, R-13 | Fixed Dec 22 (D-01, X-02, D-06 partly: see each); PR 291, merged Dec 22 on your "yes merge and deploy" |
 | 2. Knowing when something is dead | R-03, R-04, R-01, R-05, R-11, R-18, R-19, R-10, R-21 | Fixed Dec 22 (R-05, R-21 partly: see each); PR 296, merged Dec 23 on your "yes merge" |
-| 3. Hawks lineup | B-02, D-13, D-02, D-10, H-01, B-03, R-08, O-03, D-12, R-14, X-07, U-05, B-04 (D-11 not built: waits on your answer) | Fixed Dec 22 by its thread: PR 293, merged Dec 23 on your "yes merge" |
+| 3. Hawks lineup | B-02, D-13, D-02, D-10, H-01, B-03, R-08, O-03, D-12, R-14, X-07, U-05, B-04 (D-11 closed Dec 24 on your answer: nothing to build) | Fixed Dec 22 by its thread: PR 293, merged Dec 23 on your "yes merge" |
 | 4. G League and pickups, plus X-08 | D-03, D-04, X-15, B-01, H-07, X-03, D-25, H-09, X-10, R-09, U-06, D-14, D-24, X-08 | Fixed Dec 22 by its thread: PR 292, merged Dec 22 on your "yes merge and deploy" (291 and 292 checked together first: 3,443 tests pass) |
 | 5. Gwinnett bids | D-05, R-02, X-09, D-15, X-16, R-16, U-07, B-05, S-01, B-07 | Fixed Dec 22 by its thread (U-07 partly): PR 294, merged Dec 23 on your "yes merge" |
 | 6. Security | S-02, S-03, S-07, S-06, S-08, S-05, B-06, H-03, H-04, H-06, S-04 | Fixed Dec 22 by its thread: PR 297 (with batch 7), merged Dec 23 on your "yes merge"; it adds migrations 0022 and 0023 |
@@ -242,7 +242,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A false alarm on a real league-wide postponement day; a move planned on the fallback could be refused by Fantrax's preview, which is a safe failure.
 
 #### D-11: A run with no fresh injury data still saves by itself, and can undo a bench move Kyle just made
-- **Not built (Dec 22; batch 3 thread):** waits on your answer to the section 5 question on stale injury data.
+- **Closed, nothing built (Dec 24):** your card, "Keep it automatic": when the injury news is out of date, an automatic save may still bring a benched player back. The behaviour below stays, on purpose.
 - **Severity:** medium
 - **Confidence:** Verified for the path (read `hawks-daily.ts:236-249,389-400` and `sourceProblems`); Likely for the scenario. Lowered because three things must coincide (ESPN's live read fails, the daily file misses him, Fantrax has not tagged him yet), Fantrax's tag is still read live on every run, and both halves are recorded choices: "the plan still goes out" on stale sources, and `auto` saving "even over his own edits" (CLAUDE.md, DECISIONS.md:47).
 - **Affects:** Hawks; Fantrax; cloud; live
@@ -1556,7 +1556,7 @@ Each of these depends on a league rule, a live setting or a site's behaviour tha
 - **D-01** (The T-90 "late-scratch check" cannot see game-day inactives, and a Questionable starter is never flagged): on a game day, does Yahoo's team page change a player's tag to O (or anything) once he is declared inactive? One saved page from a Sunday morning answers it.
 - **D-08** (A lineup Kyle set himself keeps a Doubtful starter, with no move and no alert): in a lineup you set yourself, should a Doubtful starter be (a) swapped like an Out player, (b) kept, with an Approve alert offering the swap, or (c) left as now?
 - **D-09** (The deep tier's 64% "healthy" play rate still decides flex spots; the Dec 2 stopgap covers only K / DEF streams between two untagged players): extend the Dec 2 stopgap to flex spots now, or wait for the play-rate study?
-- **D-11** (A run with no fresh injury data still saves by itself, and can undo a bench move Kyle just made): When injury data is stale, should an automatic save still be allowed to bring a player back into the lineup, or should that one wait for your Approve?
+- **Answered Dec 24, "Keep it automatic": D-11** (A run with no fresh injury data still saves by itself, and can undo a bench move Kyle just made): When injury data is stale, should an automatic save still be allowed to bring a player back into the lineup, or should that one wait for your Approve?
 - **D-12** (A healed player left on Fantrax's IR is never started and never mentioned): What does Fantrax do in this league when the roster goes "illegal" for a healthy player on IR (block lineup changes, zero the score, nothing)? And would the commissioner treat a healthy player parked on IR as tanking?
 - **D-21** (When players lock is an open question for the commissioner, and the design assumes the lenient answer): Ask Justin: does each player lock at his own game's first pitch, or the whole lineup at the day's first pitch?
 - **D-25** ("Spent this season" assumes FODS's "Budget" figure falls after a win): On FODS's G-League page now, after the Dec 7 wins, does "Budget" still read $100,000 or has it gone down by what the wins cost? (One capture of `/nba/gleague-fa` settles it.)

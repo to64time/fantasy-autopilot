@@ -1330,3 +1330,6 @@ Kept verbatim so nothing of the old wording is lost.
 **Dec 24** (Thu, 10:14 AM PST; the audit thread)
 - His card "Fix the Hawks pick reader that a FODS wording change broke?": **"Fix it, ask before merging"** (over "Fix it
   and merge it" and "Leave it for now"). Built in PR 299; its merge and deploy wait for his word.
+- 10:34 AM, his card in the project chat, "If injury news is out of date, can the Hawks autopilot still put a benched
+  player back in your lineup?": **"Keep it automatic"** (audit D-11: closed, nothing built; the card said a late scratch
+  he benched could go back in).
