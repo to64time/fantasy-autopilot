@@ -29,7 +29,7 @@ const { values: args } = parseArgs({
   },
 });
 
-const summary = JSON.parse(readFileSync(args.summary!, "utf8")) as { season: number; variant?: string; playing_time?: string; rate_models?: string[]; replacement_source?: string; price_per_par: number; directions: Record<string, number[]> };
+const summary = JSON.parse(readFileSync(args.summary!, "utf8")) as { season: number; variant?: string; playing_time?: string; rate_models?: string[]; replacement_source?: string; later_aging?: string; price_per_par: number; directions: Record<string, number[]> };
 const n = (s: string | undefined) => (s === undefined || s.trim() === "" ? undefined : Number(s));
 const r2 = (x: number | undefined) => Math.round((x ?? 0) * 100) / 100;
 const players: MlbDynastyFile["players"] = {};
@@ -48,7 +48,7 @@ const file: MlbDynastyFile = {
   season: summary.season,
   // The newest input's own day (Pacific) unless --date says otherwise: the same tables give the same file (audit H-27).
   modelDate: modelDateArg(args.date, [args.values!, args.summary!].map((p) => statSync(p).mtime)),
-  model: `values-${summary.season}-${summary.variant ?? "rule"} (fa-mlb values${summary.playing_time ? `, playing time ${summary.playing_time}` : ""}${summary.rate_models?.length ? `, rates ${summary.rate_models.join(" + ")}` : ""}${summary.replacement_source ? `, replacement ${summary.replacement_source}` : ""}): 2027 surplus and the 2027-2031 dynasty readings`,
+  model: `values-${summary.season}-${summary.variant ?? "rule"} (fa-mlb values${summary.playing_time ? `, playing time ${summary.playing_time}` : ""}${summary.rate_models?.length ? `, rates ${summary.rate_models.join(" + ")}` : ""}${summary.replacement_source ? `, replacement ${summary.replacement_source}` : ""}${summary.later_aging ? `, later seasons aged by ${summary.later_aging}` : ""}): 2027 surplus and the 2027-2031 dynasty readings`,
   source: args.values!,
   pricePerPar: summary.price_per_par,
   weights: { compete: w.compete, retool: w.retool, rebuild: w.rebuild },
