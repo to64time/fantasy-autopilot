@@ -23,6 +23,8 @@ export interface TodoItem {
   /** A move's ledger id and status: the site shows its Approve / Reject, Done / Skip or Cancel buttons. */
   actionId?: string;
   status?: string;
+  /** The move's kind: one that cannot be taken back asks "Yes, send it" on its Approve (audit U-09). */
+  actionType?: string;
   /** Whether the ladder in force lets an executor run the move's type: Approve only then, else Done / Skip (audit BUG-012). */
   executable?: boolean;
   /** For an exception: whether it holds moves (false for an informational one, `blocks: false` or never-blocking kinds). */
@@ -204,7 +206,7 @@ export function buildTodo(input: TodoInput): { needsYou: TodoItem[]; fyi: TodoIt
   for (const a of input.actions) {
     const executable = input.canRun ? input.canRun(a.leagueId, a.type) : true;
     const message = slackMessageOf(a);
-    const base = { leagueId: a.leagueId, context: ctx(a.leagueId, periodLabel(a.periodKey), actionLabel(a.type)), title: moveTitle(a), href: movePath(a), actionId: a.id, status: a.status, executable, ...(message ? { message } : {}) };
+    const base = { leagueId: a.leagueId, context: ctx(a.leagueId, periodLabel(a.periodKey), actionLabel(a.type)), title: moveTitle(a), href: movePath(a), actionId: a.id, status: a.status, actionType: a.type, executable, ...(message ? { message } : {}) };
     const gain = moveGain(a);
     const raw = input.notes.get(a.id)?.note;
     const note = raw ? readableNote(raw) : undefined;

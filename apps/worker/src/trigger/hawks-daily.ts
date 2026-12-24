@@ -23,7 +23,7 @@ import { decideAndRecord } from "../lib/autopilot";
 import { type Db, type LeagueSettings, type NoticeGroup, actions, leagues, openPostgres, isPaused, raiseException, recordIntent, resolveOpenExceptions, snapshots, transition } from "@fa/db";
 import { composeAlert } from "@fa/notify";
 import { and, asc, eq } from "drizzle-orm";
-import { heldPushOncePerDay, notePushed, splitByPolicy } from "../lib/alerts";
+import { heldPushOncePerDay, notePushed, secondTapFor, splitByPolicy } from "../lib/alerts";
 import { autoSubmit } from "../lib/auto";
 import { hawksPreTipBooking } from "../lib/bookings";
 import { env } from "../lib/env";
@@ -597,6 +597,8 @@ export async function notifyHawks(
     body: a.body,
     actionId: a.actionId,
     mode: a.mode,
+    // A move that cannot be taken back asks "Yes, send it" on its Approve (audit U-09).
+    secondTap: a.mode === "approve" && (await secondTapFor(db, [a.actionId])),
     platformUrl: a.path ? `${env.approvalBaseUrl()}${a.path}` : FANTRAX_ROSTER_URL,
     platformLabel: a.path ? "Open the site" : "Open Fantrax",
     approvalBaseUrl: env.approvalBaseUrl(),

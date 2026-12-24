@@ -801,7 +801,17 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   `@fa/db` `undoDone`, which takes only Kyle's own Done (`isKyleActor`) within `UNDO_DONE_HOURS` back to `alerted`, so
   the card is on the to-do again and the planner and the site treat the move as not made (`reported_done → alerted`
   in `ACTION_TRANSITIONS` and in the database, migration 0023); the 7-day by-hand clock still runs from the card's first
-  alert. The link's and Slack's Done answers end with `DONE_UNDO_HINT`. Settings edits the registry's site-editable keys (name, team
+  alert. The link's and Slack's Done answers end with `DONE_UNDO_HINT`. **An Approve of a move that cannot be taken
+  back asks twice** (audit Dec 22 2026 U-09; his card Dec 24 2026, "Add a second tap"): for the types in `@fa/core`
+  `SECOND_TAP_TYPES` (`trade_propose`, `trade_respond`, `league_message`, `gleague_bid`, `fa_bid`, `fa_offer`,
+  `gleague_drop`, `drop`, `add_drop`: a message sent as Kyle, a bid, an offer, a drop) the site's Approve opens
+  "Yes, send it" (`DecisionButtons` with the row's `type`, a `<details>` whose own button posts `confirm=yes`), and
+  `decideFromSite` refuses an Approve without it (`SECOND_TAP_MISSING`, the move keeps waiting), so a page opened
+  before the deploy cannot send one in one tap; the alert link's page says "This can't be taken back once it goes
+  out." and its button reads "Yes, send it"; Slack's Approve carries Slack's own confirm dialog (`SECOND_TAP`, set
+  when the push is built, so a push sent before the deploy keeps one tap until it expires) and ntfy's Approve opens the
+  link's page instead of posting. Lineups, IR and roster moves, `two_way`, `tender`, `restructure`, `add`,
+  `waiver_claim`, `contract` and `draft_pick` stay one tap; Reject, Done, Skip and Cancel never ask twice. Settings edits the registry's site-editable keys (name, team
   names, waiver alert; `updateRegistry`, actor `kyle:site`), the automation level per move type (`saveLadder` →
   `@fa/db` `updateLadder`: up to Approve, an `auto` level may be lowered, never set, Kyle Oct 27; a type set here leaves
   the after-first-save block; the types are the league's own, `ladderTypesFor` its sport, the list the page shows:
@@ -1141,7 +1151,10 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   while pending or running, closing stale ones inline. `readRegistry` tolerates one bad row.
 - **`@fa/core` / `@fa/notify`:** `canonicalJson` throws on anything that is not plain JSON; `PlatformId` names
   `fantrax`. Slack and ntfy pushes time out after 10 s; `composeAlert` takes `tags`; an alert whose approval link would
-  pass Slack's 2,000-character button limit goes without buttons and says to approve on the site.
+  pass Slack's 2,000-character button limit goes without buttons and says to approve on the site. An Approve alert
+  must say `secondTap` (the type checks it; the worker's `lib/alerts.ts` `secondTapFor` reads the rows' types, and a
+  row it cannot read counts as asking twice): true gives Slack's Approve the "Yes, send it" dialog and ntfy's a view
+  action (audit U-09).
 - **`@fa/connector-yahoo`:** a row's approval time counts only real moves into `submitted` (hold and sending notes do
   not); an older approved lineup is superseded only by a newer one the pass would run, and the push says so; the
   pre-save check also covers pause, the level in force and approval expiry. A lineup save's confirming event carries

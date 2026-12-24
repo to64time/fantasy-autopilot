@@ -34,6 +34,7 @@ import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { MARKET_UNREAD_KIND, emptyMorningsBefore, marketHealth } from "./baseball-market-health";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import { composeAlert } from "@fa/notify";
+import { secondTapFor } from "./alerts";
 import { env, repoFile } from "./env";
 import { gwinnettMoneyInForce } from "./gwinnett-money";
 import type { GwinnettMoney } from "@fa/rules";
@@ -880,6 +881,8 @@ export async function notifyGwinnett(
     body: a.body,
     ...(a.actionId ? { actionId: a.actionId } : {}),
     mode: a.mode,
+    // A bid asks "Yes, send it" on its Approve (audit U-09).
+    secondTap: a.mode === "approve" && (await secondTapFor(db, [a.actionId])),
     platformUrl: `${FODS_ORIGIN}/baseball/roster/${offseasonMovesConfig().team.id}`,
     platformLabel: "Open FODS",
     approvalBaseUrl: env.approvalBaseUrl(),

@@ -1188,6 +1188,12 @@ Kept verbatim so nothing of the old wording is lost.
 - On "Merge the $274M ceiling and the rewritten bid list (PR 270)?": **"Merge now"** (his card; not "Hold for now"). PR
   #270 merged (main b080434); live with the PC deploy of 8:13 PM PST (20261222.1).
 
+**Dec 21** (Mon, 5:27 PM PST; the thread "Plan Gwinnett's money beyond 2027", then the project chat)
+- On "Release Woodruff, Cortes and Winker, and when?": he tapped "Keep them", then wrote seconds later "i dont wnat to
+  do anythign yet lets wait to hear from justin". So the releases are undecided, not refused: nobody is released, the
+  money plan keeps the three as its suggestion (`leagues/baseball/money-plan.json` dump, `docs/BASEBALL-MONEY.md`), and
+  the question comes back once Justin answers the billing question (sent that day at 5:20 PM PST).
+
 **Dec 21** (Mon, 5:36-6:02 PM PST; the project chat)
 - "put the rest of my team besides ejiofor and peterson on the FODS trade block"; "when you post about kuzma i want you
   to say his deal and that i will keep up to half his salalry for the right deal". In the deadline plan
@@ -1336,3 +1342,12 @@ Kept verbatim so nothing of the old wording is lost.
 - 10:34 AM, his card in the project chat, "If injury news is out of date, can the Hawks autopilot still put a benched
   player back in your lineup?": **"Keep it automatic"** (audit D-11: closed, nothing built; the card said a late scratch
   he benched could go back in).
+
+**Dec 24** (Thu, about 10:35 AM PST; the audit's questions, the thread "Fix security and Approve screens")
+- His card "Add a second tap" on "Should Approve need a second tap on moves you can't take back?" (audit Dec 22 2026
+  U-09; beside it: "This covers messages sent as you, bids, offers and drops. Lineups would stay one tap either way.
+  Those moves ask 'Yes, send it' before they go out."): the Approve of a Slack message sent as him (pitches, counter
+  replies, the GM session's DM replies, Ask Memphis, Gwinnett's pitches), a trade answer, a bid (G League, Gwinnett),
+  a free-agent offer and a drop asks "Yes, send it" first, on the site, the alert link's page and Slack's button;
+  lineups, IR and roster moves, two-way switches, tenders and the restructure stay one tap; Reject, Done and Skip
+  never ask twice. `@fa/core` `SECOND_TAP_TYPES`, `docs/ARCHITECTURE.md` → Act from the site.

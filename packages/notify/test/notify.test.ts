@@ -35,7 +35,7 @@ describe("approval tokens", () => {
     // A real key never accepts the empty-key forgery.
     expect(verifyApproval(secret, forged)).toEqual({ ok: false, reason: "bad-signature" });
     // composeAlert signs through the same check: no alert goes out with guessable links.
-    expect(() => composeAlert({ title: "t", body: "b", actionId: "a1", mode: "approve", approvalBaseUrl: "https://x", secret: "", expiresAt: new Date(t.expiresAt), ntfyTopic: "t" })).toThrow(ApprovalSecretError);
+    expect(() => composeAlert({ title: "t", body: "b", actionId: "a1", mode: "approve", secondTap: false, approvalBaseUrl: "https://x", secret: "", expiresAt: new Date(t.expiresAt), ntfyTopic: "t" })).toThrow(ApprovalSecretError);
   });
 });
 
@@ -99,20 +99,32 @@ describe("composeAlert", () => {
     expect(hawks.ntfy.actions![0]).toMatchObject({ label: "Open Fantrax", kind: "view" });
     const done = manual.ntfy.actions![1]!.url.split("/a/")[1]!;
     expect(verifyApproval(K, done, new Date("2026-10-18T15:00:00Z"))).toMatchObject({ ok: true, token: { actionId: "a1", decision: "done" } });
-    const approve = composeAlert({ ...base, actionId: "a2", mode: "approve" });
+    const approve = composeAlert({ ...base, actionId: "a2", mode: "approve", secondTap: false });
     expect(approve.ntfy.actions!.map((a) => a.label)).toEqual(["Approve", "Reject"]);
     expect((approve.slack.blocks[2] as { elements: unknown[] }).elements).toHaveLength(2);
     const info = composeAlert({ ...base, mode: "info" });
     expect(info.ntfy.actions).toEqual([]);
   });
+  it("a move that cannot be taken back asks \"Yes, send it\" on Slack's Approve, and ntfy opens the page that asks (audit U-09)", () => {
+    const once = composeAlert({ ...base, actionId: "a2", mode: "approve", secondTap: false });
+    const twice = composeAlert({ ...base, actionId: "a2", mode: "approve", secondTap: true });
+    const buttons = (a: typeof once) => (a.slack.blocks[2] as { elements: Array<{ text: { text: string }; confirm?: unknown }> }).elements;
+    expect(buttons(once).map((b) => b.confirm)).toEqual([undefined, undefined]);
+    expect(buttons(twice)[0]).toMatchObject({ text: { text: "Approve" }, confirm: { title: { type: "plain_text", text: "Send it?" }, text: { type: "plain_text", text: "This can't be taken back once it goes out." }, confirm: { type: "plain_text", text: "Yes, send it" }, deny: { type: "plain_text", text: "Not yet" }, style: "primary" } });
+    // Reject stays one tap.
+    expect(buttons(twice)[1]!.confirm).toBeUndefined();
+    expect(twice.ntfy.actions!.map((a) => [a.label, a.kind])).toEqual([["Approve", "view"], ["Reject", "http"]]);
+    expect(once.ntfy.actions!.map((a) => [a.label, a.kind])).toEqual([["Approve", "http"], ["Reject", "http"]]);
+    expect(JSON.parse(String(ntfyRequest("https://ntfy.sh", twice.ntfy).init.body)).actions[0]).toMatchObject({ action: "view", label: "Approve", url: expect.stringContaining("https://fa.example/a/") });
+  });
   it("an alert over too many moves for Slack's button values posts without its buttons, not at all (needs-confirmation 14)", () => {
     const ids = Array.from({ length: 40 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
-    const big = composeAlert({ ...base, actionId: ids[0], actionIds: ids, mode: "approve" });
+    const big = composeAlert({ ...base, actionId: ids[0], actionIds: ids, mode: "approve", secondTap: false });
     // Slack refuses a whole message whose button value is over 2,000 characters (about 36 moves in one link).
     expect(big.slack.blocks).toHaveLength(2);
     expect(JSON.stringify(big.slack.blocks)).toContain("approve them on the site");
     expect(big.ntfy.actions!.map((a) => a.label)).toEqual(["Approve", "Reject"]);
-    const small = composeAlert({ ...base, actionId: ids[0], actionIds: ids.slice(0, 5), mode: "approve" });
+    const small = composeAlert({ ...base, actionId: ids[0], actionIds: ids.slice(0, 5), mode: "approve", secondTap: false });
     const values = (small.slack.blocks[2] as { elements: Array<{ value: string }> }).elements.map((e) => e.value);
     expect(values).toHaveLength(2);
     expect(Math.max(...values.map((v) => v.length))).toBeLessThanOrEqual(SLACK_BUTTON_VALUE_MAX);
@@ -151,7 +163,7 @@ describe("sendPush: ntfy and Slack, each on its own", () => {
     expect(f.calls[1]!.body).toMatchObject({ channel: "U1", text: "Week 8\n2 moves" });
   });
   it("uses the composed Slack blocks (with their buttons) when given; a Slack error leaves ntfy delivered", async () => {
-    const alert = composeAlert({ title: "T-90", body: "lineup", actionId: "a1", mode: "approve", approvalBaseUrl: "https://x", secret: K, expiresAt: new Date(Date.now() + 60_000), ntfyTopic: "t" });
+    const alert = composeAlert({ title: "T-90", body: "lineup", actionId: "a1", mode: "approve", secondTap: false, approvalBaseUrl: "https://x", secret: K, expiresAt: new Date(Date.now() + 60_000), ntfyTopic: "t" });
     const ok = fake(200);
     await sendPush({ ntfyServer: "https://ntfy.sh", slack }, alert, ok.fn);
     expect(ok.calls[1]!.body).toMatchObject({ blocks: alert.slack.blocks });
