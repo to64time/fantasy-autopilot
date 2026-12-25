@@ -187,7 +187,11 @@ desk refuses any path outside `/baseball`. Leagues by `league_id`: MLB `1111…`
   it clears when Kyle resolves it on the site, when the stored login changes, or when a read gets in. A sign-in stop
   while an approved move is being sent raises the same exception and one push naming the move.
 - **The signed-in session is kept**: with `YAHOO_SESSION_KEY` set, the cookie jar after a sign-in is sealed into
-  `browser_sessions` (platform `fods`) and the next run starts from it; a jar FODS no longer takes is deleted.
+  `browser_sessions` (platform `fods`) and the next run starts from it; a jar FODS no longer takes is deleted. A session
+  lasts about a day. When it has run out, the sign-in starts from an empty browser (Dec 25 2026): with the old cookies
+  still in it, FODS answered the right login with its sign-in page again, on Dec 22 at 11:39 PM and Dec 24 at 5:07 PM PT,
+  the only two sign-ins made that way, while every nightly one from an empty browser (Nov 21 to Dec 21) got in. Why FODS
+  does that was not seen: no page of a refused sign-in is kept.
 - **The write gate checks what is sent**: no query string or fragment on a gated POST, and only the field names that
   form is known to take (`WRITE_FIELDS`). In-page POSTs time out after 15 seconds and a form POST does not follow a
   redirect (it is reported as a 302 and the re-read decides).
