@@ -6,6 +6,79 @@ entries as they were written.
 
 ---
 
+## The Dec 22 audit's thread, continued (the deploy of 7182999; the FODS sign-in that fails after a day) — Thu Dec 24, 11:42 AM PST, to Fri Dec 25, 2026, about 12:15 AM PST: the branch `claude/project-thread-85s77t`, restarted from main 7182999
+- Kyle ran the PC deploy ("done", 11:42 AM PST). A read-only check on his PC: `fa-deploy` clean at 7182999, production
+  **20261224.2** since 11:33 AM PST, every run on it completed. It carries PRs 299 and 302 to 306.
+- The night's salary read (11:39 PM PST) read nothing: FODS had refused the stored login at 5:07 PM PST (the draft room's
+  read), and the hold kept every FODS job from typing it again. So the Pick Ledger fix has not met the site yet, and the
+  last good ledger (Dec 21, 11:39 PM) ran out.
+- **Not a one-off, as the Dec 23 session took it to be.** The sign-in session is kept since the Dec 21 deploy (audit
+  O-04) and lasts about a day. Both refusals (Dec 22, 11:39 PM; Dec 24, 5:07 PM) were the first use after the kept session
+  had run out, typed in a browser that still held its cookies (Dec 22's by the code and the clock, 24 hours after the
+  sign-in before it; Dec 24's connections are on record); the sign-in page was still there 15 seconds later. Every
+  nightly sign-in from an empty browser got in (Nov 21 to Dec 21, `FODS_COOKIE` deleted Nov 21), and so did the one on Dec
+  23 at noon, after the refusal had deleted the kept session. Why FODS answers that way was not seen: no page is kept.
+- The fix: `typeLogin` empties the old cookies before it opens the sign-in's browser. With it a second fault showed:
+  `openFods` counted the run as settled once it dropped the run-out session, so the new one was never kept (one more
+  sign-in a day); it now keeps it. Tests: the connector's (kept jar and `FODS_COOKIE`) and the worker's (the new session
+  replaces the old one, the next run types nothing); both fail without the fix. Nothing ran against FODS.
+- The coordinator, not Kyle, said to build it while he was away and stop before the merge; his merge and deploy are open.
+
+## Session 7o, continued (PR #301 live; Reject on a bid means "not at this price") — Thu Dec 24, 2026, about 10:15-11:15 AM PST: the branch `claude/project-thread-fw7vcs`, restarted from main 0836a1c
+- Kyle's card "Merge and deploy from my PC" (10:14 AM PST). The Python tests were run again on the PR's main merge
+  (09c13b9: main had added only `mlb/` and docs), then PR #301 was merged (main 80b4735). Since the last deploy
+  (3fba538) the jobs had gained only #301: no lockfile, migration or task change. The deploy ran as one PowerShell line
+  he pasted at 10:18 AM PST (`fa-deploy`: fetch main, detach on it, deploy only if HEAD contains 80b4735; no loop
+  restart, the Yahoo side unchanged). A read-only check on his PC: `fa-deploy` clean at 80b4735, the deploy process
+  gone by 10:20:49, the 10:15 `scans-dispatch` run the first on **20261224.1**, clean. Trigger.dev's CLI 4.9.10 reads
+  no deployments; `runs list` gives each run's version and `runs get <id>` its error. The four `baseball-moves` runs
+  that failed Dec 23 11:10-11:55 AM PST were the FODS sign-in hold (`FodsSignInHeldError`), cleared that noon.
+- PR 302 (the baseball model's batch 2) merged after the deploy (main 0836a1c) and needs one of its own. That thread
+  and the audit thread were told: the same line deploys any main containing 80b4735.
+- Kyle's card "Not at this price" (10:36 AM PST) on audit U-07. `planOffseasonMoves` no longer drops a target he turned
+  down. He is not lost, so no backup opens for him, and he holds his place in the budget. He is read every morning and
+  on each watch pass (`readOffseasonMarket` lost its skip list; the watch's `out` no longer holds him). A proposal at the
+  same years and AAV (to the $10,000 the ask shows) is held as "you turned down ...: asked again only if the price
+  changes" (`turnedDownAt`). Any other price is asked. `bidsOut` counts a bid of his that is out even after a later
+  Reject. `REJECT_MEANS` on every ask and push now says it. Tests: the planner (same price, a rival's bid moves it, a
+  second Reject, past the walk-away, other years, a planner withdrawal, `bidsOut`) and the worker's run (Reject on the
+  site, the next morning's read, the raise at a new price).
+
+## Session 6t, part 4 (the deadline plan on the Dec 24 model) — Thu Dec 24, 2026, about 10:35-11 AM PST: the branch `claude/project-thread-l8csee`
+- The plan went live with the Dec 21 PC deploy (20261222.1, main c32b14b): first build and push "Gwinnett deadline plan
+  is on" Dec 21 8:26 PM PST (Slack); the Dec 22 9:01 AM build changed nothing and pushed nothing.
+- The baseball model's batches 1 and 2 (Double-A lines, the refit playing time pt-aa-v1, aging curves aging-v1;
+  `docs/BASEBALL-MODEL-V5.md`) reran the live values ($157,683 a point, was $158,018). `pnpm mlb:values` and
+  `pnpm mlb:dynasty` rerun on them (one model date, Dec 24; the dynasty file 2,227 rostered players, was 1,763: the
+  Double-A rows), `value.pricePerPar` 157683; both builders' model lines name the aging curves. No OUT OF STEP left.
+- Reads on Dec 10 rosters: the same shape ($537K of room, one buy Gusto for Lara + Jared Young, sell Sale to El Paso for
+  Hernandez + Bodendorf; Gwinnett 1,661, Jacksonville 1,592). A throwaway run without Stowers: $7.3M of room, rentals
+  Adell, Rutschman, Kwan, Joe Ryan, Nootbaar.
+
+## Session 7p (the second tap, audit U-09) — Thu Dec 24, 2026, about 10:35-11:10 AM PST: the branch `claude/project-thread-imffyk`
+- Kyle's card "Add a second tap" (about 10:35 AM PST): Approve on a move that cannot be taken back asks "Yes, send it".
+  Built from main `0836a1c` in PR 306: `@fa/core` `SECOND_TAP_TYPES` (messages sent as him, trade answers, bids,
+  free-agent offers, drops); `@fa/notify` makes every Approve alert say `secondTap` (Slack's confirm dialog, ntfy opens
+  the link's page); the worker sets it from the rows' types (`secondTapFor`); the site's buttons open the second step
+  and `decideFromSite` refuses an Approve without it; the link's page says so. `two_way` and `restructure` stay one
+  tap (the card named messages, bids, offers and drops). `pnpm check` 357 files, 3,689 pass.
+- Waits on his merge and one jobs deploy; Slack messages sent before it keep one tap until they expire.
+
+## Session 6y, continued (Gwinnett's money plan on the baseball model's batches 1 and 2) — Thu Dec 24, 2026, about 10:30-11:15 AM PST: the branch `claude/project-thread-iawaib`, restarted from main 0836a1c
+- PR #303 (this rerun) merged Dec 24 on Kyle's card "Merge now" (10:54 AM PST), after main's PR 299 (the one-page
+  handoff kept; only its Gwinnett line and the deploy line name #303). Live with the next jobs deploy.
+- PR #264 merged Dec 21 5:27 PM PST inside the audit thread's combined PR #272 on Kyle's "merge them all please"; live
+  with the PC deploy of 8:13 PM PST (20261222.1): the first run, 8:26 PM PST, saved the plan and pushed "Gwinnett money
+  plan is on"; the Dec 22 morning run saved it again with no push. Numbers matched the fixture.
+- Kyle on the releases card: "Keep them", then "i dont wnat to do anythign yet lets wait to hear from justin" (in
+  DECISIONS): no change to the plan.
+- The model's batches 1 and 2 (aging curves, Double-A, `pt-aa-v1`) merged; reran `fa-mlb money --write-fixture`
+  ($157,555 a point; the model thread's run of Dec 23 read $157,683, the payroll figures within $10K). What moved:
+  Marte's extension drops off ($0.16M of surplus, under the $1M rule; was 2029-30 for $4.6M); Holliday's prices at
+  about $14.4M (was $13.1M); the releases give up $11.5M (was $17.0M); 2029-31 with the plan $101.2M / $122.8M /
+  $114.0M; strength on contracts held falls fast after 2028 (1,243 / 624 / 512 / 377 PAR, 2nd in the NL East from
+  2029). 2027 and 2028 money unchanged ($273.5M; $259.1M as it stands, $240.4M with the releases).
+
 ## Session 7o (Gwinnett's free-agent lookup, again) — Thu Dec 24, 2026, about 9:45-10:45 AM PST: the branch `claude/project-thread-fw7vcs`
 - The scheduled check after FODS's sign-in came back: the desk read worked (8:43 AM PST), and the morning run (9:10 AM
   PST, its plan saved 9:25 AM, ceiling $274M, payroll after $273,463,067) proposed no bid. Every target carried the same `readError`: "FODS

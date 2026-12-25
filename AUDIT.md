@@ -18,9 +18,9 @@ Stage 2 began Dec 22, 2026 on your "yes lets fix it all". One commit per finding
 | 2. Knowing when something is dead | R-03, R-04, R-01, R-05, R-11, R-18, R-19, R-10, R-21 | Fixed Dec 22 (R-05, R-21 partly: see each); PR 296, merged Dec 23 on your "yes merge" |
 | 3. Hawks lineup | B-02, D-13, D-02, D-10, H-01, B-03, R-08, O-03, D-12, R-14, X-07, U-05, B-04 (D-11 closed Dec 24 on your answer: nothing to build) | Fixed Dec 22 by its thread: PR 293, merged Dec 23 on your "yes merge" |
 | 4. G League and pickups, plus X-08 | D-03, D-04, X-15, B-01, H-07, X-03, D-25, H-09, X-10, R-09, U-06, D-14, D-24, X-08 | Fixed Dec 22 by its thread: PR 292, merged Dec 22 on your "yes merge and deploy" (291 and 292 checked together first: 3,443 tests pass) |
-| 5. Gwinnett bids | D-05, R-02, X-09, D-15, X-16, R-16, U-07, B-05, S-01, B-07 | Fixed Dec 22 by its thread: PR 294, merged Dec 23 on your "yes merge"; the rest of U-07 is in PR 305, not merged yet |
+| 5. Gwinnett bids | D-05, R-02, X-09, D-15, X-16, R-16, U-07, B-05, S-01, B-07 | Fixed Dec 22 by its thread: PR 294, merged Dec 23 on your "yes merge"; the rest of U-07 is in PR 305, merged and live Dec 24 |
 | 6. Security | S-02, S-03, S-07, S-06, S-08, S-05, B-06, H-03, H-04, H-06, S-04 | Fixed Dec 22 by its thread: PR 297 (with batch 7), merged Dec 23 on your "yes merge"; it adds migrations 0022 and 0023 |
-| 7. Messages and Approve screens | U-01, U-02, X-11, X-12, D-16, D-17, D-26, X-17, R-22, H-05, U-08 (U-09 not built: waits on your answer) | Fixed Dec 22 by its thread: PR 297, merged Dec 23 on your "yes merge" |
+| 7. Messages and Approve screens | U-01, U-02, X-11, X-12, D-16, D-17, D-26, X-17, R-22, H-05, U-08 | Fixed Dec 22 by its thread: PR 297, merged Dec 23 on your "yes merge"; U-09 built on your answer in PR 306, merged and live Dec 24 |
 | 8. Before the baseball season | X-04, D-18, D-19, R-12, D-20, D-21, X-13, H-16, H-17, R-23, H-10, D-28 | Fixed Dec 22 by its thread (H-17 partly): PR 295, merged Dec 23 on your "yes merge" |
 | 9. Cleanup | Done: D-22, R-17, H-02, H-12, D-23, H-11, O-04; partly: D-08, X-14, H-13, H-15; R-15 covered by R-01; not built: D-09, D-27, X-05, P-01, U-03, O-02, U-04, H-08, H-14 (see each; the HypeSeason ones dropped on your Dec 23 word, "dont worry about hype season") | Fixed Dec 22 (O-04 Dec 23); in PR 296, merged Dec 23 on your "yes merge" |
 
@@ -1496,7 +1496,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 
 #### U-07: A bid's Approve push does not say when the auction ends, and Reject quietly drops the target for the whole offseason
 - **Partly fixed (Dec 22, PR 294, merged Dec 23 in PR 296; reported by the batch 5 thread):** each ask names its auction end in PT and expires by it, is asked again with no 2-day quiet, and says what Reject does.
-- **The rest built (Dec 24, PR 305; not merged yet; reported by the "Plan Gwinnett's free-agent bids" thread):** your card, "Not at this price": a rejected target stays on the list, the same years and price are not asked again, any other price is.
+- **The rest built (Dec 24, PR 305; live since Dec 24, 11:33 AM PST; reported by the "Plan Gwinnett's free-agent bids" thread):** your card, "Not at this price": a rejected target stays on the list, the same years and price are not asked again, any other price is.
 - **Severity:** low
 - **Confidence:** Verified by reading the planner (`:375-378`: "you turned a bid on him down: not asked again", counted as lost so a backup opens) and the proposed bid's fields (no end time, though the market entry has one).
 - **Affects:** Gwinnett; pushes and the to-do; live
@@ -1521,7 +1521,7 @@ Most severe first inside each category. "Dormant" means the code is built but do
 - **Fix risk:** A claim marked done does not show on the roster until waivers run; the check must wait for that.
 
 #### U-09: One tap approves in Slack and on the site, with Reject beside it and no confirm
-- **Not built (Dec 22; batches 6 and 7 thread):** waits on your answer to the question about a second tap.
+- **Fixed (Dec 24, PR 306; live since Dec 24, 11:33 AM PST; reported by the batches 6 and 7 thread):** built the way you picked on the card "Add a second tap". Approve on a message sent as you, a trade answer, a bid, a free-agent offer or a drop now asks "Yes, send it" first. On the site the step is checked by the server, so a page opened before the deploy cannot send in one tap. The approval link's page asks it too, and Slack's Approve shows Slack's own confirm box. Lineups, IR and roster moves, two-way switches, tenders and the restructure stay one tap, and Reject, Done and Skip never ask twice. The list is `@fa/core` `SECOND_TAP_TYPES`. It goes live with your merge and one jobs deploy, with no migration or secret. Slack messages sent before the deploy keep one tap until they expire. Reject was not moved away from Approve: on the site it now sits outside the second step.
 - **Severity:** low
 - **Confidence:** Verified by reading: Slack buttons carry no confirm step (`packages/notify/src/slack.ts:26-44`), the site's Approve and Reject are side by side in one form (`apps/web/components/DecisionButtons.tsx:28-34`), and an Approve wakes the executor at once (`apps/web/lib/decide.ts:99-102`). `docs/DECISIONS.md` records Kyle choosing one tap several times ("One tap per pitch" :421, "One tap each, sent as you" :851, "Send on my Approve" :831).
 - **Affects:** all leagues; Slack DM buttons and every page with the buttons; live
@@ -1575,7 +1575,7 @@ Each of these depends on a league rule, a live setting or a site's behaviour tha
 - **O-01** (On Thursday, Friday and Saturday game days the first lineup ask comes 90 minutes before kickoff): On non-Sunday game days, do you want the lineup ask earlier (that morning or the evening before) and not only 90 minutes before kickoff?
 - **H-10** (The baseball lineup shape is written separately in the valuation code, the Python model and the site): Does FODS score 1 SP a day or 2? (Already a question for Justin.)
 - **Answered Dec 24, "Not at this price" (PR 305): U-07** (A bid's Approve push does not say when the auction ends, and Reject quietly drops the target for the whole offseason): Should Reject on a bid mean "drop this player for the offseason" (today's behaviour) or "not at this price, ask again if it changes"?
-- **U-09** (One tap approves in Slack and on the site, with Reject beside it and no confirm): Do you want a second tap before a message as you, a bid, an offer or a drop goes out, or keep one tap everywhere?
+- **Answered Dec 24, "Add a second tap" (PR 306): U-09** (One tap approves in Slack and on the site, with Reject beside it and no confirm): Do you want a second tap before a message as you, a bid, an offer or a drop goes out, or keep one tap everywhere?
 
 ## 6. Suggested fix order
 

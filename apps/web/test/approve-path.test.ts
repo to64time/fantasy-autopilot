@@ -41,7 +41,7 @@ async function alerted() {
   // As plan-and-alert leaves it: the planner's row, moved to awaiting_approval by the notifier, and its alert.
   const r = await recordIntent(h.db, { leagueId: "hypeseason", period: { season: 2026, week: 5 }, type: "set_lineup", payload: { lineup: swapped }, actor: "planner", explanation: { summary } });
   await transition(h.db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: "T-90 CAR@GB" });
-  const alert = (expiresAt: Date) => composeAlert({ title: "T-90 CAR@GB: 1 move", body: summary, actionId: r.action.id, mode: "approve", approvalBaseUrl: "https://site.test", secret: SECRET, expiresAt, ntfyTopic: "t" });
+  const alert = (expiresAt: Date) => composeAlert({ title: "T-90 CAR@GB: 1 move", body: summary, actionId: r.action.id, mode: "approve", secondTap: false, approvalBaseUrl: "https://site.test", secret: SECRET, expiresAt, ntfyTopic: "t" });
   return { ...h, id: r.action.id, alert };
 }
 const tap = (link: string) => POST(new Request(link, { method: "POST" }), { params: Promise.resolve({ token: link.split("/a/")[1]! }) });

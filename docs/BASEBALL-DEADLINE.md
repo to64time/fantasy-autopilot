@@ -78,7 +78,7 @@ missing payroll is never read as room.
 
 ## The deals
 
-Every reading is the model's (`fa-mlb values`, values v3 of Dec 16 2026: $158,018 a point of PAR, `value.pricePerPar`; the direction weights compete
+Every reading is the model's (`fa-mlb values`, the model of Dec 24 2026, `docs/BASEBALL-MODEL-V5.md`: $157,683 a point of PAR, `value.pricePerPar`; the direction weights compete
 1.0/0.6/0.35/0.2/0.1, retool 0.7/0.8/0.7/0.5/0.3, rebuild 0.3/0.6/0.9/1.0/0.8):
 
 - **The rest of 2027** counts the lineup PAR a deal adds or costs over the games left, at the team's weight for this
@@ -124,19 +124,20 @@ from scout on begins, the posture changes in season, or a new best pitch leads i
 - Questions for Justin (in the plan and the rules file): the 2027 deadline date; whether the per-game rule also sets the
   luxury-tax count; the 28-man and postseason 40-man date.
 
-## First reads (Dec 21 2026, Dec 10 rosters, payroll $202,873,067 + the bid plan)
+## First reads (Dec 24 2026, Dec 10 rosters, payroll $202,873,067 + the bid plan)
 
-On values v3 (`fixtures/models/mlb-dynasty-2027.json` rebuilt from `values-2027-rule`: playing time v1, hitter and
-pitcher rates v1, replacement from the 2025-26 seasons as they happened; $158,018 per PAR, the rules file's price set to
-it on Dec 17 after the audit's B-15) and the $274M bid list (PR #270, Kyle's card of Dec 16 2026, 8:56 PM PST): deadline
-Wed Jul 14 (working); scout May 30, deal Jun 16, last call Jul 7; buy (Kyle's direction); $273.5M with the plan, $537K
-under the $274M ceiling. On paper Gwinnett 1,659 lineup PAR with the plan, Jacksonville 1,580. One buy: Syracuse's Ryan
-Gusto (signed past 2027) for Avinson Pinto + Jared Young, about even on salary. The list signs four outfielders
-(Laureano, Happ, Arozarena, Stowers), so the outfield rentals no longer add enough to Gwinnett's lineup to pass the plan's rules. If Stowers goes
-elsewhere (an answer bid: Gwinnett waits for a rival's bid, else opens Feb 1) the plan has $7.3M of room and the
-rentals come back: Norfolk's Jo Adell
-for Luke Hayden + Joe Musgrove, Reno's Steven Kwan, Iowa's Lars Nootbaar, Nashville's Isaac Paredes and Memphis's Yainer
-Diaz. If it came to selling: Chris Sale to El Paso for Melvin Hernandez + Sebastian Gongora (prospects). Earlier reads:
-the $264M list on v3 had Adell and Nootbaar as rentals ($1.2M of room); the Marcel-era values and the first bid plan had
-Rasmussen, Contreras and Rutschman. The lists change with every roster read; in July they will be read on July's rosters
-and standings.
+On the model of Dec 24 2026 (`fixtures/models/mlb-dynasty-2027.json` and `mlb-values-2027.json` rebuilt from
+`values-2027-rule`: Double-A lines in every projection, the refit playing time pt-aa-v1, hitter and pitcher rates v1,
+replacement from the 2025-26 seasons as they happened, later seasons aged by the stat-by-stat curves aging-v1; $157,683
+per PAR, the rules file's price set to it) and the $274M bid list (PR #270, Kyle's card of Dec 16 2026, 8:56 PM PST):
+deadline Wed Jul 14 (working); scout May 30, deal Jun 16, last call Jul 7; buy (Kyle's direction); $273.5M with the
+plan, $537K under the $274M ceiling. On paper Gwinnett 1,661 lineup PAR with the plan, Jacksonville 1,592. One buy:
+Syracuse's Ryan Gusto (signed past 2027) for Wilfredo Lara + Jared Young, about even on salary. The list signs four
+outfielders (Laureano, Happ, Arozarena, Stowers), so the outfield rentals no longer add enough to Gwinnett's lineup to
+pass the plan's rules. If Stowers goes elsewhere (an answer bid: Gwinnett waits for a rival's bid, else opens Feb 1) the
+plan has $7.3M of room and the rentals come back: Norfolk's Jo Adell for Wilfredo Lara + Zach McKinstry, Albuquerque's
+Adley Rutschman and Joe Ryan, Reno's Steven Kwan, Iowa's Lars Nootbaar. If it came to selling: Chris Sale to El Paso for
+Melvin Hernandez + Harrison Bodendorf (prospects). Earlier reads: values v3 (Dec 21) had the same buy and sell with
+Avinson Pinto and Sebastian Gongora in them; the $264M list on v3 had Adell and Nootbaar as rentals ($1.2M of room); the
+Marcel-era values and the first bid plan had Rasmussen, Contreras and Rutschman. The lists change with every roster
+read; in July they will be read on July's rosters and standings.

@@ -97,15 +97,42 @@ describe("planOffseasonMoves", () => {
     expect(planOffseasonMoves(plan, state({ payroll: PAYROLL - 14_500_000, market: lostOne })).bids.map((b) => b.player)).toEqual(["Ramon Laureano"]);
   });
 
-  it("raises after an outbid, never duplicates an open ask, and drops what Kyle turned down", () => {
+  it("raises after an outbid and never duplicates an open ask", () => {
     const outbid = planOffseasonMoves(plan, state({ market: [found("Randy Arozarena", 1, { team: "Durham Bulls", points: 110.62 })], bids: [row("Randy Arozarena", "confirmed", 18_270_000)] }));
     expect(outbid.bids[0]).toMatchObject({ kind: "raise", aav: 18_610_000, points: 111.66 });
     const open = planOffseasonMoves(plan, state({ market: allFound(), bids: [row("Randy Arozarena", "awaiting_approval", 18_270_000, { points: 109.62 })] }));
     expect(open.bids.map((b) => b.player)).not.toContain("Randy Arozarena");
     expect(open.waiting.find((w) => w.player === "Randy Arozarena")).toMatchObject({ holds: 18_270_000 });
-    const no = planOffseasonMoves(plan, state({ market: allFound(), bids: [row("Sean Newcomb", "cancelled", 8_710_000, { byKyle: true })] }));
-    expect(no.bids.map((b) => b.player)).toEqual(["Randy Arozarena", "Ian Happ", "David Bednar"]);
-    expect(no.waiting.find((w) => w.player === "Sean Newcomb")?.why).toMatch(/turned a bid on him down/);
+  });
+
+  it("reads Kyle's Reject as \"not at this price\": the same price is not asked again, a new one is (his card of Dec 24 2026, audit U-07)", () => {
+    const turnedDown = row("Sean Newcomb", "cancelled", 8_710_000, { byKyle: true, years: 3, points: 41.81 });
+    // The same 3y $8.71M: not asked, and he keeps his place (not lost), so Happ still does not fit and no backup opens.
+    const same = planOffseasonMoves(plan, state({ market: allFound(), bids: [turnedDown] }));
+    expect(same.bids.map((b) => b.player)).toEqual(["Randy Arozarena", "David Bednar"]);
+    expect(same.waiting.find((w) => w.player === "Sean Newcomb")).toEqual({ player: "Sean Newcomb", why: "you turned down 3y $8.71M (Sun, Jan 10, 8:00 AM PT): asked again only if the price changes", holds: 8_710_000 });
+    expect(same.waiting.find((w) => w.player === "Ramon Laureano")?.why).toMatch(/backup/);
+    // Another team bid since: a point over it is a new price (3y $8.96M), so he is asked again.
+    const market = allFound().map((m) => (m.player === "Sean Newcomb" ? { ...m, high: { team: "Durham Bulls", points: 42 } } : m));
+    const raised = planOffseasonMoves(plan, state({ market, bids: [turnedDown] }));
+    expect(raised.bids.find((b) => b.player === "Sean Newcomb")).toMatchObject({ years: 3, aav: 8_960_000, points: 43.01 });
+    // Turned down at that price too: not asked again while the high stays; past the walk-away he is let go (lost).
+    const twice = [turnedDown, row("Sean Newcomb", "cancelled", 8_960_000, { byKyle: true, years: 3, points: 43.01 })];
+    expect(planOffseasonMoves(plan, state({ market, bids: twice })).waiting.find((w) => w.player === "Sean Newcomb")?.why).toMatch(/you turned down 3y \$8\.96M .*only if the price changes/);
+    const far = allFound().map((m) => (m.player === "Sean Newcomb" ? { ...m, high: { team: "Durham Bulls", points: 44 } } : m));
+    expect(planOffseasonMoves(plan, state({ market: far, bids: twice })).waiting.find((w) => w.player === "Sean Newcomb")?.why).toMatch(/over your walk-away \$9\.01M: let go/);
+    // A price of other years is another price: a 5-year ask he turned down does not stop the plan's 3-year one.
+    const otherYears = planOffseasonMoves(plan, state({ market: allFound(), bids: [row("Sean Newcomb", "cancelled", 8_710_000, { byKyle: true })] }));
+    expect(otherYears.bids.map((b) => b.player)).toContain("Sean Newcomb");
+    // Withdrawn by the planner (not Kyle): asked again at the same price.
+    const withdrawn = planOffseasonMoves(plan, state({ market: allFound(), bids: [{ ...turnedDown, byKyle: false }] }));
+    expect(withdrawn.bids.map((b) => b.player)).toContain("Sean Newcomb");
+  });
+
+  it("counts a bid of his that is out though Kyle turned a later raise down", () => {
+    const rows = [row("Sean Newcomb", "confirmed", 8_710_000, { years: 3, updatedAt: new Date(NOW.getTime() - 86_400_000) }), row("Sean Newcomb", "cancelled", 8_960_000, { byKyle: true, years: 3 })];
+    const mine = [found("Sean Newcomb", 2, { team: "Gwinnett Stripers", points: 41.81 })];
+    expect(bidsOut(plan, { now: NOW, bids: rows, market: mine, contracts }).get("seannewcomb")).toBe(8_710_000);
   });
 
   it("holds the high bid quietly, and never bids twice on a confirmed bid it cannot see", () => {
@@ -215,7 +242,7 @@ describe("the rival bid watch's part (Kyle, Dec 16 2026: \"lets do all of them\"
     const end = "2027-01-06T11:59:00.000Z";
     const o = planOffseasonMoves(plan, state({ now, payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 112.08 }, { endsAt: end })] }));
     expect(o.bids[0]).toMatchObject({ player: "Randy Arozarena", endsAt: end });
-    expect(offseasonMovesPush({ ...o, bids: [o.bids[0]!, { ...o.bids[0]!, player: "Somebody Else" }] })!.body).toMatch(/auction ends Wed, Jan 6, 3:59 AM PT[\s\S]*Reject on a bid turns him down for the offseason/);
+    expect(offseasonMovesPush({ ...o, bids: [o.bids[0]!, { ...o.bids[0]!, player: "Somebody Else" }] })!.body).toMatch(/auction ends Wed, Jan 6, 3:59 AM PT[\s\S]*Reject on a bid means not at this price: he stays on the list, and you are asked again only if the price changes/);
     // An end already past is not offered as one.
     expect(planOffseasonMoves(plan, state({ now, payroll: after, market: [aro({ team: "Jacksonville Jumbo Shrimp", points: 112.08 }, { endsAt: "2027-01-04T12:00:00.000Z" })] })).bids[0]!.endsAt).toBeUndefined();
     // Yesterday's ask ran out at its auction's end (4 AM), and a last-minute bid moved the end on: asked again now.

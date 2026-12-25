@@ -4,15 +4,31 @@
  * Approve / Reject and waits in `awaiting_approval`; Approve puts it in `submitted` and the executor runs it. A
  * move the ladder does not allow is alerted with Open Yahoo / Done / Skip and waits in `alerted`.
  */
-import { executionPolicy } from "@fa/core";
-import { type Db, type LeagueSettings, raiseException, resolveOpenExceptions, snapshots } from "@fa/db";
+import { executionPolicy, needsSecondTap } from "@fa/core";
+import { type Db, type LeagueSettings, actions, raiseException, resolveOpenExceptions, snapshots } from "@fa/db";
 import { type FreshnessResult, saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 /** The moves at automation level `auto`: the planner submits them itself, with a push instead of an Approve alert. */
 export function autoMoves<A extends { type: string }>(actions: readonly A[], settings: LeagueSettings): A[] {
   return actions.filter((a) => executionPolicy(settings.automation?.[a.type as keyof NonNullable<LeagueSettings["automation"]>]) === "auto");
+}
+
+/**
+ * Whether an Approve alert for these moves asks "Yes, send it" first (audit U-09; Kyle's card Dec 24 2026, "Add a second
+ * tap"): any of them a kind that cannot be taken back (`@fa/core` needsSecondTap), read from the ledger by id. A read that
+ * fails asks twice: one extra tap is the safe side.
+ */
+export async function secondTapFor(db: Db, actionIds: ReadonlyArray<string | undefined>): Promise<boolean> {
+  const ids = [...new Set(actionIds.filter((id): id is string => !!id))];
+  if (!ids.length) return false;
+  try {
+    const rows = await db.select({ type: actions.type }).from(actions).where(inArray(actions.id, ids));
+    return rows.length < ids.length || rows.some((r) => needsSecondTap(r.type));
+  } catch {
+    return true;
+  }
 }
 
 /** Alerted moves grouped by what the ladder lets the executor do with them: Approve/Reject for executable ones, Done/Skip for the rest. */

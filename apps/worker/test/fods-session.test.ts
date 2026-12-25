@@ -50,6 +50,47 @@ function signInWall() {
   return { connect, log };
 }
 
+const MY_TEAM = '<html><body><a href="/logout">Sign out</a><h1>My Team</h1></body></html>';
+
+/**
+ * FODS as it was on Dec 22 and Dec 24, 2026: the login is taken in an empty browser, and answered with the sign-in page
+ * again in one that still holds a run-out session.
+ */
+function fodsWithRunOutSession() {
+  const log = { sent: 0 };
+  const connect = async (): Promise<FodsRemoteBrowser> => ({
+    newContext: async () => {
+      let jar: Array<{ name: string; value: string }> = [];
+      const signedIn = () => jar.some((c) => c.value === "new-session");
+      return {
+        addCookies: async (c) => void jar.push(...c.map((x) => ({ name: x.name, value: x.value }))),
+        cookies: async () => jar,
+        newPage: async () => {
+          let current = "";
+          const open = (url: string) => (current = signedIn() ? url : "https://frontofficedynastysports.com/login");
+          const send = async () => {
+            log.sent++;
+            if (!jar.length) jar = [{ name: "session", value: "new-session" }];
+            open(MY_TEAM_URL);
+          };
+          return {
+            goto: async (url) => (open(url), { status: () => 200 }),
+            url: () => current,
+            content: async () => (signedIn() ? MY_TEAM : SIGN_IN),
+            fill: async () => undefined,
+            click: send,
+            press: send,
+            check: async () => undefined,
+            waitForURL: async () => undefined,
+          };
+        },
+      };
+    },
+    close: async () => undefined,
+  });
+  return { connect, log };
+}
+
 describe("a refused FODS sign-in is remembered (audit R-05)", () => {
   it("opens the reads' exception once, tagged with the login that was tried and never with the login itself", async () => {
     const { db, close } = await setup();
@@ -135,6 +176,29 @@ describe("the signed-in session is kept sealed (audit O-04)", () => {
       expect(wall.log.cookies).toEqual([{ name: "session", value: "kept-secret-value" }]);
       await b.close();
       expect(await db.select().from(browserSessions).where(eq(browserSessions.platform, "fods"))).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it("when the kept session has run out the run signs in again and keeps the new one in its place (Dec 24 2026)", async () => {
+    const { db, close } = await setup();
+    try {
+      const env = { ...ENV, YAHOO_SESSION_KEY: KEY };
+      await (await fodsSessionState(db, { env })).save!([{ name: "session", value: "run-out" }]);
+      const fods = fodsWithRunOutSession();
+      const b = openFods({ connect: fods.connect, env, state: await fodsSessionState(db, { env }) });
+      expect((await b.get(MY_TEAM_URL)).html).toBe(MY_TEAM);
+      await b.close();
+      expect(fods.log.sent).toBe(1);
+      const next = await fodsSessionState(db, { env });
+      expect(next.held).toBeUndefined();
+      expect(next.cookies).toEqual([{ name: "session", value: "new-session" }]);
+      // The run after it starts from the new session and types nothing.
+      const after = openFods({ connect: fods.connect, env, state: next });
+      expect((await after.get(MY_TEAM_URL)).html).toBe(MY_TEAM);
+      await after.close();
+      expect(fods.log.sent).toBe(1);
     } finally {
       await close();
     }

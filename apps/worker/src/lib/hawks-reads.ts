@@ -61,7 +61,10 @@ export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env
   if (!state?.save && !state?.clear) return browser;
   const close = browser.close.bind(browser);
   let settled = false;
-  // The jobs close the browser when their work is done: the session is kept (or dropped) once, then. Never throws.
+  let dropped = false;
+  // The jobs close the browser when their work is done: the session is kept (or dropped) once, then. The browser also
+  // closes itself between connections, so a run-out jar is dropped before the sign-in that replaces it: dropping it
+  // leaves the new one still to be kept. Never throws.
   browser.close = async () => {
     await close();
     if (settled) return;
@@ -70,8 +73,8 @@ export function openFods(opts: { connect?: () => Promise<FodsRemoteBrowser>; env
       if (fresh) {
         settled = true;
         await state.save?.(fresh);
-      } else if (kept && browser.signInSeen) {
-        settled = true;
+      } else if (kept && browser.signInSeen && !dropped) {
+        dropped = true;
         await state.clear?.();
       }
     } catch {

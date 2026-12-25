@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { exceptions, leagues, openExceptions } from "@fa/db";
+import { exceptions, leagues, openExceptions, recordIntent } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { checkFreshness } from "@fa/ingest";
-import { clearStale, holdOnStale, splitByPolicy, stalePush } from "../src/lib/alerts";
+import { clearStale, holdOnStale, secondTapFor, splitByPolicy, stalePush } from "../src/lib/alerts";
 import { inputAge } from "../src/lib/context";
 
 describe("a run on stale inputs (audit BUG-023)", () => {
@@ -72,5 +72,27 @@ describe("splitByPolicy", () => {
     expect(splitByPolicy(moves, {})).toEqual([{ mode: "manual", actions: moves }]);
     expect(splitByPolicy([moves[0]!], { automation: { set_lineup: "auto" } })).toEqual([{ mode: "approve", actions: [moves[0]] }]);
     expect(splitByPolicy([], { automation: { set_lineup: "recommend" } })).toEqual([]);
+  });
+});
+
+describe("secondTapFor (audit U-09; Kyle's card Dec 24 2026, \"Add a second tap\")", () => {
+  it("asks \"Yes, send it\" when any move is one that cannot be taken back; a lineup stays one tap", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+    const rec = async (type: "set_lineup" | "trade_propose" | "gleague_bid" | "fa_offer" | "gleague_drop" | "league_message" | "two_way", n: number) =>
+      (await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: "2026-12-24" }, type, payload: { n }, actor: "planner" })).action.id;
+    const lineup = await rec("set_lineup", 1);
+    expect(await secondTapFor(db, [lineup])).toBe(false);
+    expect(await secondTapFor(db, [])).toBe(false);
+    expect(await secondTapFor(db, [undefined])).toBe(false);
+    for (const [type, n] of [["trade_propose", 2], ["gleague_bid", 3], ["fa_offer", 4], ["gleague_drop", 5], ["league_message", 6]] as const) {
+      expect(await secondTapFor(db, [await rec(type, n)]), type).toBe(true);
+    }
+    // Not among the kinds Kyle's card named: one tap.
+    expect(await secondTapFor(db, [await rec("two_way", 7)])).toBe(false);
+    // One of several is enough, and a move the ledger does not have asks twice (the safe side).
+    expect(await secondTapFor(db, [lineup, await rec("trade_propose", 8)])).toBe(true);
+    expect(await secondTapFor(db, ["00000000-0000-4000-8000-000000000000"])).toBe(true);
+    await close();
   });
 });

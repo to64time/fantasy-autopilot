@@ -118,7 +118,7 @@ describe("the morning run with the watch", () => {
     expect(approve).toMatchObject({ actionId: ask.id, title: "Gwinnett: bid on Randy Arozarena, 5y $18.67M, $93.35M in all (112.02 pts)" });
     expect(approve.body).toMatch(/Jacksonville Jumbo Shrimp holds 111\.00 points \(5y \$18\.50M\); this is a point over/);
     expect(approve.body).toMatch(/It replaces your untapped ask: Jacksonville Jumbo Shrimp bid 111\.00 points since/);
-    expect(approve.body).toMatch(/His auction ends Sun, Jan 3, 10:00 PM PT; this ask lasts until then\. Reject turns him down for the offseason: he is not asked again, and the plan's next backup is asked instead\./);
+    expect(approve.body).toMatch(/His auction ends Sun, Jan 3, 10:00 PM PT; this ask lasts until then\. Reject means not at this price: he stays on the list, and you are asked again only if the price changes\./);
     // The first watch says it is on; the bid on Arozarena is the Approve push's, not repeated.
     const on = pushes.find((p) => p.kind === "baseball-bid-watch")!;
     expect(on.title).toBe("Gwinnett: the rival bid watch is on");

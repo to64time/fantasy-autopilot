@@ -65,8 +65,8 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
 - `planOffseasonMoves` (`@fa/planner/mlb-offseason-moves`) decides, and the plan is saved as `baseball-moves-plan`
   (league `gwinnett`):
   - Bids go **in the plan's order**. A primary keeps its place in the budget (its price, or its open bid's) until it
-    is lost: signed by another team, outbid past its walk-away, or turned down by Kyle. The k-th backup is asked only
-    after k primaries are lost.
+    is lost: signed by another team, or outbid past its walk-away. One Kyle turned down is not lost: he stays on the
+    list, holding his place (below). The k-th backup is asked only after k primaries are lost.
   - A bid opens at the plan's price, or **one point over the high bid** when that is higher (CBA: a raise is at least
     a point), at the plan's years, and only while the price stays at or under `walkAwayAav`. Points = years × the AAV
     in millions × 2.0 / 1.8 / 1.6 / 1.4 / 1.2 for 1-5 years (FODS's own numbers), rounded to hundredths: 5 years at
@@ -81,15 +81,22 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
     "answer" target nobody has bid on opens 36 hours before it.
   - An open row (awaiting his Approve, or approved and being sent) holds its place. Gwinnett holding the high bid
     means wait. A bid FODS confirmed but whose page no longer shows a high bid means wait (no second bid on a guess). An
-    expired row keeps quiet 2 days, a failed one (not an outbid) 1 day. A target Kyle rejected is not read again.
+    expired row keeps quiet 2 days, a failed one (not an outbid) 1 day.
+  - **Kyle's Reject means "not at this price"** (his card of Dec 24 2026, 10:36 AM PST, on audit U-07: "The player
+    stays on the list, and I ask again only if the price changes"). A target he turned down is read every morning and
+    on every watch pass like the rest; the same years and AAV (to the $10,000 the ask shows) are not asked again, and
+    the plan says so ("you turned down 5y $18.27M (...): asked again only if the price changes"); any other price is
+    asked: a new high bid that moves the point over it, or a rewritten plan (`turnedDownAt`). An ask the planner
+    withdrew (`planner:baseball-bid-watch`) is not his no. Before Dec 24 a Reject dropped the player for the offseason
+    and opened the next backup.
   - The restructure is proposed when `decided` is true, no restructure row is open or confirmed, FODS shows one left,
     the from-year salary is there and the amount is no more than half of it, and his contract shows no earlier
     restructure (a negative year), unless `allowAfterEarlier` says the commissioner allowed it.
 - Each move becomes a ledger row (`fa_bid` with `source: "offseason"`, or `restructure`), journaled by the autopilot
   (`offseason_bid`, `restructure`), on his to-do for **30 hours**, or until his auction ends if that comes first,
-  with Approve / Reject. A bid's ask says when his auction ends (Pacific time) and that **Reject turns him down for the
-  offseason**: he is not asked again, and the plan's next backup is asked instead (audit U-07; whether Reject should
-  mean "not at this price" instead is Kyle's question in the audit, unanswered). One push: a single move comes
+  with Approve / Reject. A bid's ask says when his auction ends (Pacific time) and what Reject means: "Reject means not
+  at this price: he stays on the list, and you are asked again only if the price changes" (`REJECT_MEANS`, audit U-07,
+  his card of Dec 24 2026). One push: a single move comes
   with its own Approve; two or more come as one summary ("Gwinnett: 2 offseason moves for your Approve") pointing to
   the to-do.
 - **Tenders**: FODS's team-control form has not been seen (Dec 11: "The commissioner hasn't set the 2026 TC salary
