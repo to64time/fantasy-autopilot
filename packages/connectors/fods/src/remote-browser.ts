@@ -297,8 +297,8 @@ export class BrowserFodsBrowser implements FodsBrowser {
   }
 
   /**
-   * Sign in with the stored login on a fresh connection (the sign-in and the page after it fit the 60 s cap), on FODS's
-   * own sign-in page only; keep the signed-in cookies for the next connections. Once per run: a second sign-in page, a
+   * Sign in with the stored login on a fresh connection (the sign-in and the page after it fit the 60 s cap), without the
+   * cookies FODS just turned away, on FODS's own sign-in page only; keep the signed-in cookies for the next connections. Once per run: a second sign-in page, a
    * refused login, a CAPTCHA or a code request stops the read. Whatever stops it closes the connection, and nothing
    * that leaves here carries the login (audit BUG-159).
    */
@@ -323,6 +323,10 @@ export class BrowserFodsBrowser implements FodsBrowser {
     // A form FODS shows in place on another page is not typed into: the login goes to FODS's sign-in page only
     // (audit S-06: any page with a password field used to get it).
     const at = SIGN_IN_PATH.test(asked.pathname) ? asked : new URL(FODS_SIGN_IN_URL);
+    // From a clean browser: FODS just turned these cookies away, and with a run-out session still in the browser it
+    // answered the right login with its sign-in page again (Dec 22 and Dec 24, 2026: both sign-ins ever made over a kept
+    // session; a month of nightly ones from an empty browser never failed).
+    this.cookies = [];
     await this.reopen();
     const res = await this.page!.goto(at.toString(), { waitUntil: "domcontentloaded", timeout });
     const here = new URL(this.page!.url(), FODS_ORIGIN);

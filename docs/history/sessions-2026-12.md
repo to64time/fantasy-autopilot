@@ -24,6 +24,26 @@ entries as they were written.
 
 ---
 
+## The Dec 22 audit's thread, continued (the deploy of 7182999; the FODS sign-in that fails after a day) — Thu Dec 24, 11:42 AM PST, to Fri Dec 25, 2026, about 12:15 AM PST: the branch `claude/project-thread-85s77t`, restarted from main 7182999
+- Kyle ran the PC deploy ("done", 11:42 AM PST). A read-only check on his PC: `fa-deploy` clean at 7182999, production
+  **20261224.2** since 11:33 AM PST, every run on it completed. It carries PRs 299 and 302 to 306.
+- The night's salary read (11:39 PM PST) read nothing: FODS had refused the stored login at 5:07 PM PST (the draft room's
+  read), and the hold kept every FODS job from typing it again. So the Pick Ledger fix has not met the site yet, and the
+  last good ledger (Dec 21, 11:39 PM) ran out.
+- **Not a one-off, as the Dec 23 session took it to be.** The sign-in session is kept since the Dec 21 deploy (audit
+  O-04) and lasts about a day. Both refusals (Dec 22, 11:39 PM; Dec 24, 5:07 PM) were the first use after the kept session
+  had run out, typed in a browser that still held its cookies (Dec 22's by the code and the clock, 24 hours after the
+  sign-in before it; Dec 24's connections are on record); the sign-in page was still there 15 seconds later. Every
+  nightly sign-in from an empty browser got in (Nov 21 to Dec 21, `FODS_COOKIE` deleted Nov 21), and so did the one on Dec
+  23 at noon, after the refusal had deleted the kept session. Why FODS answers that way was not seen: no page is kept.
+- The fix: `typeLogin` empties the old cookies before it opens the sign-in's browser. With it a second fault showed:
+  `openFods` counted the run as settled once it dropped the run-out session, so the new one was never kept (one more
+  sign-in a day); it now keeps it. Tests: the connector's (kept jar and `FODS_COOKIE`) and the worker's (the new session
+  replaces the old one, the next run types nothing); both fail without the fix. Nothing ran against FODS.
+- The coordinator, not Kyle, said to build it while he was away and stop before the merge; his merge and deploy are open.
+
+---
+
 ## Session 7o, continued (PR #301 live; Reject on a bid means "not at this price") — Thu Dec 24, 2026, about 10:15-11:15 AM PST: the branch `claude/project-thread-fw7vcs`, restarted from main 0836a1c
 - Kyle's card "Merge and deploy from my PC" (10:14 AM PST). The Python tests were run again on the PR's main merge
   (09c13b9: main had added only `mlb/` and docs), then PR #301 was merged (main 80b4735). Since the last deploy
