@@ -228,7 +228,7 @@ const playwrightTimeout = (action: string, selector: string, value?: string) =>
   new Error(`page.${action}: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator('${selector}')\n${value !== undefined ? `  -   ${action}("${value}")\n` : ""}`);
 
 /** A FODS stand-in with a session: signed out until the stored login is typed and sent; the session cookie then signs in later connections. */
-function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: string; signInOrigin?: string; failFill?: string; failClick?: boolean; cookiesError?: string; inline?: boolean; slowSubmitMs?: number } = {}) {
+function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: string; signInOrigin?: string; failFill?: string; failClick?: boolean; cookiesError?: string; inline?: boolean; slowSubmitMs?: number; oldSessionBlocks?: boolean } = {}) {
   const log = { connects: 0, closes: 0, typed: [] as Array<{ selector: string; value: string; url: string }>, checked: [] as string[], submits: 0, added: [] as string[] };
   const connect = async (): Promise<FodsRemoteBrowser> => {
     log.connects++;
@@ -284,7 +284,10 @@ function fakeFods(opts: { password?: string; loginExtra?: string; afterSubmit?: 
               apply();
             };
             const apply = () => {
-              if (fields.get('input[name="username"]') === "kyle" && fields.get('input[name="password"]') === (opts.password ?? "hunter2")) {
+              // `oldSessionBlocks`: what FODS did on Dec 22 and Dec 24, 2026: the right login, typed in a browser that
+              // still held the run-out session, came back to the sign-in page.
+              const blocked = opts.oldSessionBlocks && jar.size > 0;
+              if (!blocked && fields.get('input[name="username"]') === "kyle" && fields.get('input[name="password"]') === (opts.password ?? "hunter2")) {
                 if (opts.afterSubmit) {
                   html = opts.afterSubmit;
                   current = "https://frontofficedynastysports.com/login/verify";
@@ -388,6 +391,26 @@ describe("BrowserFodsBrowser with Kyle's stored login (Nov 21 2026)", () => {
     await b.get(MY_TEAM_URL);
     expect(log.cookies.map((c) => `${c.name}=${c.value}`)).toEqual(["sessionid=kept"]);
     expect(b.signInSeen).toBe(false);
+  });
+
+  it("signs in from a clean browser when the kept session has run out: the old cookies stay out of the sign-in and of the new jar (Dec 24 2026)", async () => {
+    let t = 0;
+    for (const old of [{ cookies: [{ name: "sessionid", value: "run-out" }, { name: "remember", value: "old" }] }, { cookie: "sessionid=run-out; remember=old" }]) {
+      const { connect, log } = fakeFods({ oldSessionBlocks: true });
+      const b = new BrowserFodsBrowser({ connect, ...old, login, clock: () => t, timeoutMs: 100 });
+      expect((await b.get(MY_TEAM_URL)).html).toBe(myTeam);
+      expect(b.signIns).toBe(1);
+      expect(log.submits).toBe(1);
+      // The first page load tried the old session; the sign-in's browser was given nothing.
+      expect(log.connects).toBe(2);
+      expect(log.added).toEqual(["sessionid=run-out", "remember=old"]);
+      expect(b.sessionCookies()).toEqual([{ name: "sessionid", value: "fresh" }]);
+      // The next connection of the run carries the new session alone.
+      t += 31_000;
+      expect((await b.get(MY_TEAM_URL)).html).toBe(myTeam);
+      expect(log.added.slice(2)).toEqual(["sessionid=fresh"]);
+      expect(log.submits).toBe(1);
+    }
   });
 
   it("signs in on FODS's own form when the page bounces to it, once, and keeps the session for the next connections", async () => {
