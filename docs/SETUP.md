@@ -144,7 +144,7 @@ they are exercised from Trigger.dev only.
 ## Local dry runs (no accounts needed)
 - `pnpm plan:week --week 6` — the plan from local files (`data/raw/*` downloads + the Week 5 scrape fixture).
 - `pnpm backtest` — the model evaluation; `pnpm model:fit` — rebuild the fit artifact.
-- `pnpm check` — typecheck + tests, what CI runs.
+- `pnpm check` — typecheck, lint and tests; CI (on every pull request while the repo is public) runs the typecheck and tests.
 
 ## 8. Fantrax (the Hawks' daily lineup from the cloud)
 

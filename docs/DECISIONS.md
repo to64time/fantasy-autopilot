@@ -1359,3 +1359,15 @@ Kept verbatim so nothing of the old wording is lost.
   `/l/hypeseason/settings` (one `pauses` row, nothing deleted). A league's own whole-league pause is the NFL offseason
   switch (`@fa/db` `ownLeaguePause`; `docs/RULES-IN-DETAIL.md` → HypeSeason). Replaces, for the offseason, the Dec 23
   reading of "dont worry about hype season" (lineup automation left running).
+
+**Dec 27** (Sun, 12:17 PM PST; the thread "Turn pull request tests back on")
+- "This repo is public since Dec 27 2026, so GitHub's standard Linux machines are free here. Turn the tests back on for
+  every pull request. Budget stays $0 a month." CI runs the typecheck and the tests again on every pull request that
+  changes more than markdown, never on a push to `main`; a newer push to a pull request cancels its older run, a run by
+  hand is never cancelled, 30 minutes at most. If the repo is ever private again, a pull request's run is skipped at no
+  cost and CI is by hand only, as on Dec 10. Sessions still run `pnpm check` before a merge, because CI runs no lint.
+  With it, the Secrets rule: the repo is public, so never commit a key, password, session cookie, or anyone's email,
+  phone or address, and new private Slack DMs are summarized, not pasted in word for word. `pnpm actions:minutes` says
+  this repo's runs are free while it is public and asks no session to stop. Replaces, while the repo is public, Dec 10's
+  "no CI on pull requests". `.github/workflows/ci.yml`; CLAUDE.md → Hard rules 8 and Commands → CI;
+  `docs/RULES-IN-DETAIL.md` → Commands → CI.
