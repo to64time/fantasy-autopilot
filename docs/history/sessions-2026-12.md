@@ -56,6 +56,12 @@ entries as they were written.
 - 12:38 PM PST, from the tests thread (checked with `gh api`): CI run 52167257711 on PR 312 started by itself at 12:30 PM,
   got a runner 18 s later and passed (job 12:31:10 to 12:37:46 PM). With December spent and the $0 budget set, so
   public-repo runs are not refused: merging PR 309 makes the deploys automatic at once.
+- 12:58 PM PST, his card "Merge and deploy main once" (over "Merge it now" and "Wait"; `pnpm check` on 0e9da1f: 3,702
+  passed, 3 skipped; PR 309's CI run 52168994956 passed in 9 min 26 s): PR 309 merged (main 8bafa20); the merge started
+  no run, as its paths say. Deploy jobs run 109 (52170566535), started by hand: 1 min 40 s, "The database has all 24
+  migrations", "[repo-files] copied 48 files", Trigger.dev **20261227.1** live at 1:00 PM PST, carrying PR 308 (FODS
+  sign-in) and PR 310 (HypeSeason off). The HypeSeason, bids and money threads were told. The handoff follows in a
+  docs-only PR.
 
 
 ## HypeSeason off for the offseason — Sun Dec 27, 2026, 10:45-11:30 AM PST: the branch `claude/project-thread-59jjzf`, from main 1955164
