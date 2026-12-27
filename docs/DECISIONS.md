@@ -1360,6 +1360,19 @@ Kept verbatim so nothing of the old wording is lost.
   switch (`@fa/db` `ownLeaguePause`; `docs/RULES-IN-DETAIL.md` → HypeSeason). Replaces, for the offseason, the Dec 23
   reading of "dont worry about hype season" (lineup automation left running).
 
+**Dec 27** (Sun, 10:47-10:48 AM PST; the project chat, then the thread "Deploy automatically without my PC")
+- "is there a way to make it run without having to do manual deploy all the time". Told that GitHub can deploy on each
+  merge, about 2 of the 2,000 free Actions minutes a run, with December's minutes spent and his $0 budget refusing runs
+  until Jan 1, he answered "ok so whats i have minutes again i can". Read as a yes to setting it up, to work once the
+  minutes reset (the reading is ours; he can correct it). Built as a pull request for his merge: Deploy jobs starts by
+  itself on a push to `main` that changes what the jobs run, one at a time; a session no longer starts it after such a
+  merge; his $0 budget and the migration check stay as they are. `.github/workflows/deploy-jobs.yml`,
+  `docs/RULES-IN-DETAIL.md` → Commands → Actions minutes.
+- 12:17 PM PST (the thread "Turn pull request tests back on"): "This repo is public since Dec 27 2026, so GitHub's
+  standard Linux machines are free here". For the deploys: they use none of the 2,000 minutes while it stays public, and
+  no longer wait for Jan 1 (the first public-repo run, CI run 52167257711 at 12:30 PM PST, went through and passed with
+  December's minutes spent); the 2-minute and 1,600 figures apply only if it is private again.
+
 **Dec 27** (Sun, 12:17 PM PST; the thread "Turn pull request tests back on")
 - "This repo is public since Dec 27 2026, so GitHub's standard Linux machines are free here. Turn the tests back on for
   every pull request. Budget stays $0 a month." CI runs the typecheck and the tests again on every pull request that

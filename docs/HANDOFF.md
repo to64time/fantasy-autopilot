@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 27, 2026, about 11:30 AM PST
+# Handoff — Sun Dec 27, 2026, about 12:45 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -19,8 +19,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - **HypeSeason is off for the offseason** since Dec 27, 10:51 AM PST (Kyle: "my fantasy football season hypeseason is
   over"; his card "Pause it now"): a pause of everything in the league on `/l/hypeseason/settings`. It already stops the
   plan runs' asks, the lock checks and every Yahoo move. The rest (no bookings, no cloud reads, no PC-loop Yahoo reads,
-  a quiet Tuesday grade, no Sunday-report section, no watchdog checks) is in the pull request on
-  `claude/project-thread-59jjzf`. **Unpause** there turns it back on (`docs/RULES-IN-DETAIL.md` → HypeSeason).
+  a quiet Tuesday grade, no Sunday-report section, no watchdog checks) is PR 310, merged Dec 27, 11:15 AM PST, live with
+  the next jobs deploy. **Unpause** there turns it back on (`docs/RULES-IN-DETAIL.md` → HypeSeason).
 - **Hawks:** lineups on auto, tanking on purpose; G League and pickups on Approve; the trade push for Kuzma and the block
   runs to **Jan 15** (`docs/DEADLINE-PLAN.md`); pitches wait on his tap.
 - **The baseball model:** batches 1 and 2 are merged (PRs 300 and 302, his cards "Merge it, keep the bid list" and "Merge,
@@ -37,12 +37,12 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   merge (CI runs no lint). Nothing private goes in the repo (CLAUDE.md → Hard rules 8).
 
 ## Broken or waiting
-- **Every FODS job is on hold since Dec 24, 5:07 PM PST:** FODS refused the stored login, as on Dec 22. Both times the
-  sign-in was typed in a browser that still held the run-out session (a session lasts about a day). The fix (a sign-in
-  from a clean browser, PR 308) was merged Dec 25, 10:04 AM PST (main `1955164`); its jobs deploy from his PC is still
-  to run. Until then
-  Kyle clears it for about a day: **Resolved** on "FODS needs a sign-in" on `/exceptions`, then **Read from FODS now** on
-  `/l/hawks/cap`. Waiting behind it: Hawks salaries, picks and G League, the Gwinnett desk and bids. Fantrax is unaffected.
+- **FODS refuses the stored login after about a day** (Dec 22, Dec 24): the sign-in was typed in a browser that still
+  held the run-out session. The fix (a sign-in from a clean browser, PR 308) is merged (Dec 25, main `1955164`) and goes
+  live with one jobs deploy from his PC. The hold was cleared again on Dec 27, 10:46 AM PST (his card "Yes, clear it
+  now"); until the deploy it can come back about a day later: **Resolved** on "FODS needs a sign-in" on `/exceptions`,
+  then **Read from FODS now** on `/l/hawks/cap`. Waiting behind it: Hawks salaries, picks and G League, the Gwinnett desk
+  and bids. Fantrax is unaffected.
 - **No Gwinnett bid was proposed on Dec 23 and 24:** FODS changed its empty pending-bids page and its name search found none
   of the 11 targets. Fixed in PR 301, live since Dec 24, 10:20 AM PST; the first plan (about 9 AM PST) after FODS lets the
   cloud in should show Sale and Bohm for his Approve and close the `baseball-market-unread` notice.
@@ -52,7 +52,10 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   suggested as if it were free.
 - **The site's own "jobs have stopped" push is off** until `CRON_SECRET` is on Vercel (SETUP §18); the chip on each page
   works without it.
-- **Deploys go from Kyle's PC** until GitHub's Actions minutes reset on Jan 1 (SETUP §2; `C:\Users\Stack\fa-deploy`).
+- **Deploys go from Kyle's PC** until PR 309 is merged (SETUP §2; `C:\Users\Stack\fa-deploy`). The repo is public
+  since Dec 27, so GitHub's standard runs here are free and no longer refused: the first CI run on a pull request (run
+  52167257711, Dec 27, 12:30 PM PST) went through and passed with December's minutes spent. Once PR 309 is merged, each
+  merge that changes the jobs starts Deploy jobs by itself.
 - **Never run against Trigger.dev yet:** the 4 AM planner's restart and the run expiry (audit R-04, R-21).
 - **ATMFL's three Yahoo scheduled tasks are paused** (they set lineups outside the ledger); resume only on his word.
 - **Hawks market values** (MV-c): tested, not used; score it when 10 more trades are in the feed
@@ -60,10 +63,10 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Yahoo's trade pages are refused until real pages are captured (next season).
 
 ## Waiting on Kyle
-- The jobs deploy from his PC for PR 308 (the FODS sign-in fix), and the two taps above until it is live. The
-  HypeSeason pull request (`claude/project-thread-59jjzf`): his merge; merged first, it goes out in the same deploy (no
-  migration, no seed, no new setting). The PC loop picks up its part when `restart-loop.cmd` runs, or the loop's
-  scheduled task can be turned off for the offseason.
+- One jobs deploy from his PC: it carries PR 308 (the FODS sign-in fix) and PR 310 (HypeSeason off; no migration, no
+  seed, no new setting); the two taps above until it is live. The PC loop picks up HypeSeason's part when
+  `restart-loop.cmd` runs, or the loop's scheduled task can be turned off for the offseason.
+- The automatic deploys (PR 309): his merge; no deploy needed for it.
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5).
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
@@ -75,8 +78,10 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 1. After the first FODS read that gets in: `fods-pick-ledger` has a `page`, and about 9:30 AM PST the morning after it
    `baseball-moves-plan` has bids. After the sign-in fix's deploy: `browser_sessions` (`fods`) renews itself past a day.
 2. The Jan 15 deadline: the Hawks' pitches and answers. Dec 31: the last day for extensions.
-3. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and deploy it.
-4. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
+3. Once PR 309 is merged: if `main` has jobs merges the last PC deploy did not carry, Actions → Deploy jobs → Run
+   workflow once, on Kyle's word; then check the first automatic run after a merge that changes the jobs.
+4. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and deploy it.
+5. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
    pinned tests moved) and deploy before Mar 24; `inSeason.on` is already true and acts from Mar 25.
-5. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, the new Yahoo season needs its league
+6. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, the new Yahoo season needs its league
    id, ruleset and schedule in `leagues/leagues.json` (a renewed Yahoo league usually gets a new id).
