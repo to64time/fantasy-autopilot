@@ -221,6 +221,11 @@ describe("the per-owner pitch limits (audit B-22)", () => {
     expect((den.explanation as { why?: string }).why).toBe("Scouting (warm): They asked about Player kuz (Dec 20): lead there.");
     expect((den.explanation as { text: string }).text).toMatch(/\. Scouting \(warm\): They asked/);
     expect((min.explanation as { why?: string }).why).toBeUndefined();
+    // Only Kyle sees it: the DM the owner gets stays the one short question (Kyle, Dec 6: short messages).
+    const dm = (den.payload as { text: string }).text;
+    expect(dm).toMatch(/^Would you do .+\?$/);
+    expect(dm).not.toMatch(/Scouting|asked about/);
+    expect((den.explanation as { message: string }).message).toBe(dm);
     await close();
   });
 
