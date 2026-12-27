@@ -1355,3 +1355,11 @@ Kept verbatim so nothing of the old wording is lost.
   a free-agent offer and a drop asks "Yes, send it" first, on the site, the alert link's page and Slack's button;
   lineups, IR and roster moves, two-way switches, tenders and the restructure stay one tap; Reject, Done and Skip
   never ask twice. `@fa/core` `SECOND_TAP_TYPES`, `docs/ARCHITECTURE.md` → Act from the site.
+
+**Dec 27** (Sun, 10:45-10:50 AM PST; the thread "Turn off HypeSeason for the offseason")
+- "ok my fantsasy football season hypeseason is over", then his card **"Pause it now"** on "Pause HypeSeason now and
+  keep it off until next season?" (beside it: today's lineup asks and lock checks stop; the pull request also stops its
+  bookings, cloud reads and Tuesday grade; Unpause undoes it). Paused at 10:51 AM: everything in the league, on
+  `/l/hypeseason/settings` (one `pauses` row, nothing deleted). A league's own whole-league pause is the NFL offseason
+  switch (`@fa/db` `ownLeaguePause`; `docs/RULES-IN-DETAIL.md` → HypeSeason). Replaces, for the offseason, the Dec 23
+  reading of "dont worry about hype season" (lineup automation left running).

@@ -6,6 +6,23 @@ entries as they were written.
 
 ---
 
+## HypeSeason off for the offseason — Sun Dec 27, 2026, 10:45-11:30 AM PST: the branch `claude/project-thread-59jjzf`, from main 1955164
+- Kyle: "ok my fantsasy football season hypeseason is over" (10:45 AM). The coordinator read it as "stop it until next
+  season" and asked for a pull request he merges. What still ran for HypeSeason that morning (read-only checks): the
+  4 AM planner had 3 T-90s, 6 lock checks and 3 cloud Yahoo reads still to run that day (`YAHOO_CLOUD=read`); two week-16
+  lineup moves were open (one awaiting his Approve); the PC loop passed every few minutes; no NFL scan was on. Still to
+  come: the Tuesday 6 PM waiver run, Tuesday's grade with its pushes, week 17, the Sunday report's section.
+- His card "Pause it now" (10:50 AM): one `pauses` row (everything in the league, `kyle:card`) at 10:51 AM, the same row
+  the site's Pause writes. That alone stops the plan runs' asks, the lock checks and every Yahoo move.
+- The pull request makes a league's own whole-league pause (`ownLeaguePause`, never the global Stop, which is lifted
+  within a day and must not cost its bookings) the NFL offseason switch: the planner books nothing for the league and
+  reads no NFL schedule for it, says once a season from August that it is still paused (only for a pause made before that
+  August); a booked cloud read ends unread; the Yahoo executor's pass reads no page; `grade-week` grades it as observe
+  (the week's moves expire, no push, no trade ideas or role changes); the weekly report leaves its section out; the
+  watchdog stops its roster-import and PC-loop checks. Hawks and Gwinnett code paths are untouched. Tests for each.
+
+---
+
 ## Session 7n, reliever roles (RR1) — Thu Dec 24, 2026, about 10:40 AM-12:15 PM PST: the branch `claude/project-thread-vcb0e3`
 - Kyle's card (10:36 AM PST, "What should I build next?"): "Reliever roles". Read how the build projects relief items
   (`project.REL_RATES`, Marcel's 3/2/1 rates per relief appearance, `REL_REG` 30) and what MLB's day lines hold
