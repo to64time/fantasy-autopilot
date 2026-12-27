@@ -30,7 +30,7 @@
  * (one cleared in the last three days counts). Exceptions of this kind older than three days are closed, so the to-do
  * does not fill with history.
  */
-import { type Db, type ExecutorVersion, exceptions, executorLeases, latestExecutorVersion, openPostgres, raiseException, resolveException, snapshots } from "@fa/db";
+import { type Db, type ExecutorVersion, exceptions, executorLeases, latestExecutorVersion, openPostgres, ownLeaguePause, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { localInstant, localParts } from "@fa/planner";
 import { and, desc, eq, gte, lt } from "drizzle-orm";
@@ -282,7 +282,11 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
     .select({ leagueId: snapshots.leagueId })
     .from(snapshots)
     .where(and(eq(snapshots.kind, HEARTBEAT_KIND), eq(snapshots.source, "worker:plan-and-alert"), gte(snapshots.fetchedAt, new Date(now.getTime() - 8 * 86_400_000))));
-  for (const leagueId of new Set(nflPlans.map((r) => r.leagueId).filter((l): l is string => !!l))) {
+  // A league paused as a whole (the offseason switch, `ownLeaguePause`; Dec 27 2026) needs neither fresh rosters nor its
+  // PC loop: neither is watched while the pause holds.
+  const watched: string[] = [];
+  for (const leagueId of new Set(nflPlans.map((r) => r.leagueId).filter((l): l is string => !!l))) if (!(await ownLeaguePause(db, leagueId))) watched.push(leagueId);
+  for (const leagueId of watched) {
     const [newest] = await db
       .select({ at: snapshots.fetchedAt })
       .from(snapshots)
@@ -302,7 +306,7 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
   }
   // The PC loop itself (audit R-07, X-01), for the same leagues.
   const bookedToday = new Set(planner.flatMap((p) => p.payload.booked ?? []).filter((b) => b.task === "plan-and-alert" || b.task === "lineup-lock-check").map((b) => b.league));
-  for (const leagueId of new Set(nflPlans.map((r) => r.leagueId).filter((l): l is string => !!l))) {
+  for (const leagueId of watched) {
     const [lease] = await db.select({ holder: executorLeases.holder, lastPassAt: executorLeases.lastPassAt }).from(executorLeases).where(eq(executorLeases.leagueId, leagueId));
     // A league no executor ever passed on is not watched here (nothing to go quiet).
     if (!lease?.lastPassAt) continue;

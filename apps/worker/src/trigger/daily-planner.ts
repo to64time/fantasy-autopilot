@@ -10,9 +10,9 @@
  * instead of expecting a file an earlier run left behind.
  */
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
-import { type FileLadder, checkLadderDrift, clearNoticesBefore, noticeSeasonStart, openPostgres } from "@fa/db";
+import { type FileLadder, checkLadderDrift, clearNoticesBefore, noticeSeasonStart, openPostgres, ownLeaguePause } from "@fa/db";
 import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule, timedGames, untimedGamesSoon } from "@fa/ingest";
-import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, ttlUntil, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
+import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, pausedSeasonReminder, ttlUntil, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env, mlbSeasonAt, repoFile } from "../lib/env";
@@ -166,7 +166,27 @@ export const dailyPlanner = schedules.task({
       }
       // The NFL leagues, each on its own (audit BUG-080): a failure is told by the watchdog through the heartbeat below,
       // instead of ending the run with every later league unbooked and nothing said.
-      const nflLeagues = leagueList.filter((l) => l.sport === "nfl"); // the Hawks have their own jobs (hawks-daily, hawks-execute)
+      // The Hawks have their own jobs (hawks-daily, hawks-execute). An NFL league paused as a whole on its settings page
+      // (its own pause, never the global Stop: `ownLeaguePause`) is off for the offseason (Kyle, Dec 27 2026): no plan run,
+      // lock check or cloud read is booked, and its schedule is not read for it. From August on Kyle hears once a season
+      // that it is still paused, so a new season does not start with nothing booked and nothing said.
+      const nflLeagues: typeof leagueList = [];
+      for (const l of leagueList) {
+        if (l.sport !== "nfl") continue;
+        let off: Awaited<ReturnType<typeof ownLeaguePause>>;
+        try {
+          off = await ownLeaguePause(db, l.id);
+        } catch (e) {
+          logger.warn("league pause not read; booking as before", { league: l.id, error: (e as Error).message });
+        }
+        if (!off) {
+          nflLeagues.push(l);
+          continue;
+        }
+        logger.info("league paused: no NFL runs booked", { league: l.id, reason: off.reason, since: off.createdAt.toISOString() });
+        const reminder = pausedSeasonReminder(l.id, off, now, env.timezone());
+        if (reminder) await deliverOnce(db, { leagueId: l.id, key: reminder.key, message: reminder.message }, (m) => push(db, { leagueId: l.id, group: "intel", kind: "season-paused", path: `/l/${l.id}/settings` }, { ntfy: { topic: env.ntfyTopic(), title: m.title, body: m.body, priority: m.priority, tags: m.tags } }, { warn: (w, d) => logger.warn(w, d) })).catch((e: unknown) => logger.warn("still-paused push not sent", { league: l.id, error: (e as Error).message }));
+      }
       let games: ReturnType<typeof timedGames> | undefined;
       if (nflLeagues.length) {
         try {

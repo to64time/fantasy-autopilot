@@ -9,7 +9,7 @@
 import { schedules, logger } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
 import { and, desc, eq, lt, sql } from "drizzle-orm";
-import { type Db, expireOpen, openPostgres, snapshots } from "@fa/db";
+import { type Db, type LeagueMode, expireOpen, openPostgres, ownLeaguePause, snapshots } from "@fa/db";
 import { type ScheduleGame, SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, saveSnapshot, timedGames } from "@fa/ingest";
 import { type PlayerWeekFact, defenseFacts, playerFacts } from "@fa/models";
 import { breakoutsSnapshot, collectRecommendations, collectWeekReview, describeBreakouts, describeGrade, describeIdeas, describeRecommendations, describeWeekReview, gradePlan, gradeRecommendations, playoffOdds, recordRecommendationGrades, summarize, tradeIdeasSnapshot, type Grade, type Plan, type RecommendationsSnapshot } from "@fa/planner";
@@ -31,7 +31,22 @@ async function runGradeWeek() {
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       // The league registry (lib/registry.ts): NFL leagues with their planner config and mode.
-      const nflLeagues = (await loadJobLeagues(db, { warn: (m, d) => logger.warn(m, d) })).filter((l) => l.sport === "nfl").map((l) => ({ ...planLeague(l), mode: l.mode }));
+      // A league paused as a whole on its settings page (the offseason switch, `ownLeaguePause`; Dec 27 2026) is still
+      // graded, so its week's open moves expire and its history is whole, but quietly (observe: nothing is pushed), and no
+      // trade ideas or role changes are built for a week it will not play.
+      const paused = new Set<string>();
+      const nflLeagues: Array<ReturnType<typeof planLeague> & { mode: LeagueMode }> = [];
+      for (const l of (await loadJobLeagues(db, { warn: (m, d) => logger.warn(m, d) })).filter((x) => x.sport === "nfl")) {
+        const off = await ownLeaguePause(db, l.id).catch((e: unknown) => {
+          logger.warn("league pause not read; graded as before", { league: l.id, error: (e as Error).message });
+          return undefined;
+        });
+        if (off) {
+          paused.add(l.id);
+          logger.info("league paused: graded quietly, no trade ideas", { league: l.id, reason: off.reason });
+        }
+        nflLeagues.push({ ...planLeague(l), mode: off ? "observe" : l.mode });
+      }
       const season = env.season();
       const [stats, teams, games] = await Promise.all([
         fetchText(SOURCES.nflversePlayerWeek.url({ season }), { cacheDir: env.rawDir(), cacheName: `nflversePlayerWeek-${season}.csv`, maxAgeMs: 0 }),
@@ -85,6 +100,7 @@ async function runGradeWeek() {
       const staleOut: Array<{ league: string; message: string }> = [];
       if (week) {
         for (const league of nflLeagues) {
+          if (paused.has(league.id)) continue;
           try {
             const input = await buildPlanInput(db, league, week, now);
             // The same gate as the plan and the scans (audit, Dec 1 2026): ideas, values and role changes built on stale

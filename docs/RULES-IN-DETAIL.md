@@ -27,6 +27,14 @@ part for what you change). The session log: `docs/history/` (never required read
     save); once the first lineup an executor saves reads `confirmed`, pickups / waiver claims go behind Approve
     (`automationAfterFirstSave` in `leagues/leagues.json`, applied by `@fa/db` `settingsInForce`); the later-week rank
     is on (`fixtures/models/nfl-v1.json` `laterRank`); ATMFL's report-only scans are retired.
+  - **Off for the offseason since Dec 27 2026** (Kyle: "my fantasy football season hypeseason is over"; his card
+    "Pause it now"): a pause of everything in the league (`/l/hypeseason/settings` → Pause; one row in `pauses`, nothing
+    deleted). A league's own whole-league pause (`@fa/db` `ownLeaguePause`, never the global Stop) is the NFL offseason
+    switch: the daily planner books nothing for it (no plan run, lock check or cloud read), a cloud read already booked
+    ends unread, the PC loop reads no Yahoo page, the Tuesday grade keeps the history without a push or trade ideas,
+    the Sunday report leaves it out and the watchdog stops watching its rosters and its loop. From August on the planner
+    says once a season that it is still paused. **Unpause** on the same page turns it all back on; a new Yahoo season
+    also needs that season's league id, ruleset and schedule in `leagues/leagues.json`.
 - **Atlanta Hawks** — 30-team NBA dynasty, The Dynasty Association: head-to-head **points** on **Fantrax** (league
   `42tulb4qmo1jpsta`, team `ey8ec4urmo1jpsti`), daily lineups of 2 G, 2 F, C, FLEX, two-day matchups, real-NBA-style
   cap/CBA (`docs/CBA-DIGEST.md`, the CBA itself in `leagues/hawks/cba/`).

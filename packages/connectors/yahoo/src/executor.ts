@@ -7,7 +7,7 @@
  * opens a `login-challenge` exception; nothing ever tries to sign in.
  */
 import { type MarketSnapshot, pacificStamp } from "@fa/core";
-import { type Db, LeaseLostError, openExceptions, raiseException, resolveOpenExceptions, snapshots, withLease } from "@fa/db";
+import { type Db, LeaseLostError, openExceptions, ownLeaguePause, raiseException, resolveOpenExceptions, snapshots, withLease } from "@fa/db";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
@@ -191,7 +191,12 @@ export async function runPass(
 ): Promise<PassResult> {
   return leased(ctx, async (renew) => {
     let imported = 0;
-    if (opts.reimportHours !== undefined) {
+    // A league paused as a whole (the offseason switch, `ownLeaguePause`; Dec 27 2026) reads no Yahoo page: no re-import
+    // and no sign-in check, so the PC loop can be left running through the offseason without touching Yahoo. Approved
+    // moves, if any, are still taken up below, where the pause holds them.
+    const off = await ownLeaguePause(ctx.db, ctx.leagueId);
+    if (off) ctx.log(`${stamp()} the league is paused (${off.reason}): no Yahoo page read`);
+    if (!off && opts.reimportHours !== undefined) {
       try {
         if (await reimportIfStale(ctx, opts.week ?? (await planWeek(ctx.db, ctx.leagueId, ctx.season)), opts.reimportHours)) imported++;
       } catch (e) {
@@ -201,11 +206,13 @@ export async function runPass(
     }
     const week = opts.week ?? (await planWeek(ctx.db, ctx.leagueId, ctx.season));
     // A sign-in exception still open (the re-import above did not run, or failed): one page load settles it.
-    try {
-      await recheckSignIn(ctx);
-    } catch (e) {
-      if (e instanceof LoginRequiredError || e instanceof ProviderUnavailableError) throw e;
-      ctx.error(`${stamp()} could not check whether Yahoo is signed in again, continuing: ${(e as Error).message}`);
+    if (!off) {
+      try {
+        await recheckSignIn(ctx);
+      } catch (e) {
+        if (e instanceof LoginRequiredError || e instanceof ProviderUnavailableError) throw e;
+        ctx.error(`${stamp()} could not check whether Yahoo is signed in again, continuing: ${(e as Error).message}`);
+      }
     }
     const beforeMove = async () => {
       if (pastDeadline(ctx)) throw new OutOfTimeError();
