@@ -1351,3 +1351,12 @@ Kept verbatim so nothing of the old wording is lost.
   a free-agent offer and a drop asks "Yes, send it" first, on the site, the alert link's page and Slack's button;
   lineups, IR and roster moves, two-way switches, tenders and the restructure stay one tap; Reject, Done and Skip
   never ask twice. `@fa/core` `SECOND_TAP_TYPES`, `docs/ARCHITECTURE.md` → Act from the site.
+
+**Dec 27** (Sun, 10:47-10:48 AM PST; the project chat, then the thread "Deploy automatically without my PC")
+- "is there a way to make it run without having to do manual deploy all the time". Told that GitHub can deploy on each
+  merge, about 2 of the 2,000 free Actions minutes a run, with December's minutes spent and his $0 budget refusing runs
+  until Jan 1, he answered "ok so whats i have minutes again i can". Read as a yes to setting it up, to work once the
+  minutes reset (the reading is ours; he can correct it). Built as a pull request for his merge: Deploy jobs starts by
+  itself on a push to `main` that changes what the jobs run, one at a time; a session no longer starts it after such a
+  merge; his $0 budget and the migration check stay as they are. `.github/workflows/deploy-jobs.yml`,
+  `docs/RULES-IN-DETAIL.md` → Commands → Actions minutes.

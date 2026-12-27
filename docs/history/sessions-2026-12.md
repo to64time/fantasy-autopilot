@@ -6,6 +6,24 @@ entries as they were written.
 
 ---
 
+## Deploy automatically without the PC — Sun Dec 27, 2026, about 10:48-11:30 AM PST: the branch `claude/project-thread-0flsf8`, from main 1955164
+- Kyle: "is there a way to make it run without having to do manual deploy all the time", then "ok so whats i have minutes
+  again i can", read by the coordinator as a yes for when the minutes reset (`docs/DECISIONS.md`, Dec 27).
+- Measured first: the last five Deploy jobs runs (Dec 8-12) took 80 to 117 seconds, 2 billed minutes each (the "about 2
+  minutes" stands). 102 of the 123 commits on `main` from Dec 1 to Dec 27 changed what the jobs run (the paths below,
+  checked commit by commit), and 51 of 82 in November; none came within a run's two minutes of the one before, so an
+  automatic deploy on each would have cost about 204 and 102 minutes: about 100 to 230 a month, at most about a tenth of
+  the account's 2,000.
+- `deploy-jobs.yml` gains `on: push` to `main` with a `paths` list: the worker, the packages, the bundled `leagues/` and
+  `fixtures/` files (`REPO_FILE_GROUPS`), the root package and tsconfig files; never `*.md` or `test/`. The list was
+  checked against 23 sample paths with picomatch, and the workflow with actionlint 1.7.7. Kept: Run workflow, main only,
+  one at a time (GitHub's one waiting run is replaced by a newer one, so a batch costs at most two), the typecheck and
+  the migration check (a merge with a migration stops there until Set up database, on Kyle's OK). New: a re-run of an
+  older run stops before the install when the jobs on main changed after its commit.
+- Rules: CLAUDE.md and `docs/RULES-IN-DETAIL.md` → Commands → Actions minutes (a session no longer starts Deploy jobs
+  after a merge; by hand only with nothing new merged, after `pnpm actions:minutes`); SETUP §2.3. No code changed, so no
+  `pnpm check` (workflow and markdown only). Nothing was run on Actions; the $0 budget refuses every run until Jan 1.
+
 ## The Dec 22 audit's thread, continued (the deploy of 7182999; the FODS sign-in that fails after a day) — Thu Dec 24, 11:42 AM PST, to Fri Dec 25, 2026, about 12:15 AM PST: the branch `claude/project-thread-85s77t`, restarted from main 7182999
 - Kyle ran the PC deploy ("done", 11:42 AM PST). A read-only check on his PC: `fa-deploy` clean at 7182999, production
   **20261224.2** since 11:33 AM PST, every run on it completed. It carries PRs 299 and 302 to 306.
