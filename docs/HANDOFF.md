@@ -31,6 +31,10 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   his card "Merge now": Marte's extension off, Holliday about $14.4M from 2030) and the deadline plan on the Dec 24 model
   (PR 304) are live. Reject on a bid means "not at this price" (PR 305, audit U-07).
 - **A second tap** ("Yes, send it") before a message as Kyle, a bid, an offer or a drop goes out (PR 306, audit U-09).
+- **CI runs on every pull request again** (Kyle, Dec 27: the repo is public, so GitHub's standard runs are free): the
+  typecheck and tests, not for markdown-only changes, a newer push cancelling the older run (`.github/workflows/ci.yml`).
+  If the repo goes private again, a pull request's run is skipped at no cost. Sessions still run `pnpm check` before a
+  merge (CI runs no lint). Nothing private goes in the repo (CLAUDE.md → Hard rules 8).
 
 ## Broken or waiting
 - **Every FODS job is on hold since Dec 24, 5:07 PM PST:** FODS refused the stored login, as on Dec 22. Both times the

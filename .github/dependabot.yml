@@ -3,9 +3,9 @@
 #
 # Free: Dependabot's runs use GitHub's standard hosted runners, which GitHub's billing docs list as free "For
 # Dependabot", so they use none of the account's 2,000 Actions minutes (`pnpm actions:minutes` counts them as free).
-# No workflow runs on its pull requests (CI is by hand, CLAUDE.md → Commands) and Vercel builds none of its branches
-# (apps/web/vercel.json). Before one is merged, a session checks out its branch, runs `pnpm check` and says so in the
-# pull request; a Trigger.dev update also needs one jobs deploy to be tried.
+# CI runs on its pull requests like any other while the repo is public (free; CLAUDE.md → Commands) and Vercel builds
+# none of its branches (apps/web/vercel.json). Before one is merged, a session checks out its branch, runs `pnpm check`
+# and says so in the pull request; a Trigger.dev update also needs one jobs deploy to be tried.
 version: 2
 updates:
   - package-ecosystem: npm # pnpm: read from pnpm-lock.yaml and pnpm-workspace.yaml at the root, every workspace package

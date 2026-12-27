@@ -949,7 +949,7 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
 - `mlb/` — the MLB and Triple-A projection and decision model, in **Python** (Kyle's spec, Dec 8 2026; the Phase 1-2
   doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV; `mlb/README.md`). Its own project (`pyproject.toml`, uv, a
-  `.venv`), outside pnpm, TS CI (`paths-ignore`) and Vercel (`ignore-build.sh`). `sources.py`: every source with its
+  `.venv`), outside pnpm, TS CI's typecheck and tests, and Vercel (`ignore-build.sh`). `sources.py`: every source with its
   terms quote and the date read; `check_allowed` refuses FanGraphs and Baseball Reference (terms forbid scripts) and
   MLB's bulk kinds (`mlb_statsapi` `backfill`, `savant` `pitch_level`) until `mlb/policy.json` says `allowed` (Kyle's
   word). `http.py` `PoliteClient`: honest client name, per-host pauses, disk cache, retries on 429/5xx only, a fetch
@@ -2010,7 +2010,7 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   fails on such a journal.
 - **`pnpm check`** also runs `pnpm check:mlb` (`tools/check-mlb.ts`): the Python model's tests when `mlb/.venv` has
   pytest and the model's packages, a one-line skip otherwise (`--require` makes a missing environment a failure). No
-  Actions minutes: CI stays by hand.
+  Actions minutes: CI (on each pull request while the repo is public) runs no Python and no lint.
 - **Packages, Dependabot and the linter** (audit H-23, H-24, H-25; Dec 21 2026). Each package declares what it imports
   (a test's workspace imports as devDependencies) and nothing it does not; the root keeps only what `tools/` imports.
   `pnpm lint` (`eslint.config.mjs`, run by `pnpm check` after the typecheck, about 45 s): typescript-eslint with the

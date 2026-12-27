@@ -306,12 +306,21 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   schedules with each next run's assigned time, the runs with every failure's error, env var names only; read-only)
 - MLB model (Python, `mlb/`): `cd mlb && uv venv .venv && uv pip install --python .venv/bin/python -e '.[dev]'`, then
   `.venv/bin/fa-mlb probe | ids | seed | txns | asof | callups | pt | values | offseason | bids | trades | offers | prospects | fypd | spring | money | pitches | matchups` (`matchups pull | file`: MLB's day-by-day pitching lines into `/mnt/project-files/mlb-pitching/`, never git, and the pitching plan's matchup file `fixtures/models/mlb-matchups-<season>.json`, `docs/BASEBALL-PITCHING.md`; `pitches pull | pack | status | build | verify`: every MLB pitch since 2015 and Triple-A since 2022 from Savant, kept only in `/mnt/project-files/mlb-pitches/`, never git: Kyle's cards Dec 10 and Dec 16 2026, `docs/MLB-PITCHES.md`; `pt`: each player's MLB playing time 1-3 seasons ahead, Marcel's beside it, tables in `/mnt/project-files/mlb-playing-time/`; `FA_MLB_PT=off` runs any command on Marcel's time; `values`: the AAA league's player values, tables in `/mnt/project-files/mlb-valuation/`; `offseason`: Gwinnett's 2027 offseason plan, tables in `/mnt/project-files/mlb-offseason/`; `bids`: Gwinnett's free-agent bids priced against the other teams' room and need, timed now or answer, tables in `/mnt/project-files/mlb-bids/`, `--write-plan` rewrites the autopilot's bid list (`docs/BASEBALL-FA-BIDS.md`); `trades`: Gwinnett's trade finder, tables in `/mnt/project-files/mlb-trades/`; `offers`: the trade agent's offer sheet `leagues/baseball/trade-offers.json` from those tables; `prospects`: the draft and prospect board, tables in `/mnt/project-files/mlb-prospects/`; `fypd`: the FYPD class file `fixtures/models/mlb-fypd-<year>.json` for the draft day board (`docs/BASEBALL-DRAFT-DAY.md`); `spring`: Gwinnett's Opening Day roster plan, tables in `/mnt/project-files/mlb-spring/`; `money`: Gwinnett's payroll 2027-2031 and its money moves, tables in `/mnt/project-files/mlb-money/`, `--write-fixture` rewrites `fixtures/models/mlb-money-2027.json` (commit it)) and `.venv/bin/python -m pytest` (no network in tests).
-- **CI** (`.github/workflows/ci.yml`; Kyle, Dec 10 2026, 8:20 PM PST: "how can i make it so i dont run out", after CI
-  used about 1,400 of December's 2,000 free Actions minutes in 10 days, 134 runs at about 11 minutes each): **no CI on
-  pull requests or pushes.** Before a PR with code changes is merged, the session runs `pnpm check` (typecheck, lint and
-  the full test suite) in its own container, which costs no Actions minutes, and says in the PR that it passed; a PR
-  changing only markdown needs no run. Never start the CI workflow from a session: Actions → CI → Run workflow is
-  Kyle's, by hand. A PR no longer needs to open as a draft (that rule, Nov 30 2026, was for CI's minutes).
+- **CI** (`.github/workflows/ci.yml`; Kyle, Dec 27 2026: "This repo is public since Dec 27 2026, so GitHub's standard
+  Linux machines are free here. Turn the tests back on for every pull request. Budget stays $0 a month."): **the
+  typecheck and the tests run by themselves on every pull request with code changes while the repo is public**; a pull
+  request changing only markdown (`**/*.md`) runs nothing, and nothing runs on a push to `main`. GitHub's billing docs
+  list standard GitHub-hosted runners as free in public repositories, drawn from none of the account's 2,000 minutes.
+  A newer push to the same pull request cancels its older run; a run started by hand is never cancelled; 30 minutes at
+  most (a run on Dec 2 2026 was stopped just past 20). No secrets and never `pull_request_target`: a pull request from a
+  fork runs with the read-only token only. **If the repo is ever private again**, the job is skipped on a pull request,
+  at no cost (`if: github.event.repository.private == false`), and the rule of Dec 10 2026 is back (Kyle, 8:20 PM PST:
+  "how can i make it so i dont run out", after CI used about 1,400 of December's 2,000 free Actions minutes in 10 days,
+  134 runs at about 11 minutes each): CI by hand only. **CI runs no lint**, so before a PR with code changes is merged,
+  the session still runs `pnpm check` (typecheck, lint and the full test suite) in its own container and says in the PR
+  that it passed; a PR changing only markdown needs no run. Opening or pushing to a pull request starts CI by itself;
+  beyond that, never start the CI workflow from a session: Actions → CI → Run workflow is Kyle's, by hand. A PR need not
+  open as a draft (that rule, Nov 30 2026, was for CI's minutes).
 - **Actions minutes** (Kyle, Dec 11 2026: "we need to come up with a plan that makes this stop"): the free plan's 2,000
   a month are for his whole GitHub account. Nothing the teams rely on runs on Actions (every scheduled job is
   Trigger.dev, the site is Vercel, the daily GM session a claude.ai scheduled task): Actions only puts the jobs live
@@ -329,8 +338,9 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
 - **Dependabot** (`.github/dependabot.yml`; audit H-24, Kyle's "do all 4", Dec 21 2026): monthly, grouped pull
   requests for the packages' minor and patch updates (Trigger.dev's CLI and SDK in a PR of their own) and for the
   pinned actions; majors, Playwright and `hyparquet` are left to a session. Its runs are free (GitHub's billing docs list
-  standard hosted runners as free "For Dependabot"; `pnpm actions:minutes` counts them as free), no workflow runs on its
-  pull requests and Vercel builds none of its branches. Before one is merged, a session checks out its branch, runs
+  standard hosted runners as free "For Dependabot"; `pnpm actions:minutes` counts them as free), CI runs on its pull
+  requests like any other while the repo is public (free) and Vercel builds none of its branches. Before one is
+  merged, a session checks out its branch, runs
   `pnpm check` and says so in the PR; a Trigger.dev update also needs one jobs deploy to be tried.
 - **Vercel** (Kyle, Nov 30 2026, after November's usage; Hobby: 100 deployments a day for the whole account):
   `claude/**` and `dependabot/**` branches create no deployment at all (`apps/web/vercel.json` `git.deploymentEnabled`), so there is no
