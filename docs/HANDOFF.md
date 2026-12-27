@@ -1,4 +1,4 @@
-# Handoff — Fri Dec 25, 2026, about 12:15 AM PST
+# Handoff — Sun Dec 27, 2026, about 11:30 AM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -16,7 +16,11 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   about 9:47 AM PST Dec 24 (the new "loop is not running" notice told Kyle) and passes again.
 - **The Dec 22 audit** (`AUDIT.md`, 114 findings, its "Fix status" table is the source of truth): every batch is merged
   (PRs 291 to 297); what is left waits on Kyle's answers or on real site data.
-- **HypeSeason** is in its playoffs: lineups on Approve. Kyle, Dec 23: "dont worry about hype season": no new fixes there.
+- **HypeSeason is off for the offseason** since Dec 27, 10:51 AM PST (Kyle: "my fantasy football season hypeseason is
+  over"; his card "Pause it now"): a pause of everything in the league on `/l/hypeseason/settings`. It already stops the
+  plan runs' asks, the lock checks and every Yahoo move. The rest (no bookings, no cloud reads, no PC-loop Yahoo reads,
+  a quiet Tuesday grade, no Sunday-report section, no watchdog checks) is in the pull request on
+  `claude/project-thread-59jjzf`. **Unpause** there turns it back on (`docs/RULES-IN-DETAIL.md` → HypeSeason).
 - **Hawks:** lineups on auto, tanking on purpose; G League and pickups on Approve; the trade push for Kuzma and the block
   runs to **Jan 15** (`docs/DEADLINE-PLAN.md`); pitches wait on his tap.
 - **The baseball model:** batches 1 and 2 are merged (PRs 300 and 302, his cards "Merge it, keep the bid list" and "Merge,
@@ -31,7 +35,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 ## Broken or waiting
 - **Every FODS job is on hold since Dec 24, 5:07 PM PST:** FODS refused the stored login, as on Dec 22. Both times the
   sign-in was typed in a browser that still held the run-out session (a session lasts about a day). The fix (a sign-in
-  from a clean browser) is in a pull request on `claude/project-thread-85s77t`: his merge and a jobs deploy. Until then
+  from a clean browser, PR 308) was merged Dec 25, 10:04 AM PST (main `1955164`); its jobs deploy from his PC is still
+  to run. Until then
   Kyle clears it for about a day: **Resolved** on "FODS needs a sign-in" on `/exceptions`, then **Read from FODS now** on
   `/l/hawks/cap`. Waiting behind it: Hawks salaries, picks and G League, the Gwinnett desk and bids. Fantrax is unaffected.
 - **No Gwinnett bid was proposed on Dec 23 and 24:** FODS changed its empty pending-bids page and its name search found none
@@ -51,8 +56,10 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Yahoo's trade pages are refused until real pages are captured (next season).
 
 ## Waiting on Kyle
-- The FODS sign-in fix (the pull request on `claude/project-thread-85s77t`): his merge, then one jobs deploy; and the
-  two taps above until it is live.
+- The jobs deploy from his PC for PR 308 (the FODS sign-in fix), and the two taps above until it is live. The
+  HypeSeason pull request (`claude/project-thread-59jjzf`): his merge; merged first, it goes out in the same deploy (no
+  migration, no seed, no new setting). The PC loop picks up its part when `restart-loop.cmd` runs, or the loop's
+  scheduled task can be turned off for the offseason.
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5).
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
@@ -67,3 +74,5 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 3. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and deploy it.
 4. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
    pinned tests moved) and deploy before Mar 24; `inSeason.on` is already true and acts from Mar 25.
+5. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, the new Yahoo season needs its league
+   id, ruleset and schedule in `leagues/leagues.json` (a renewed Yahoo league usually gets a new id).

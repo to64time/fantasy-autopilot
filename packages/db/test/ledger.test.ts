@@ -18,6 +18,7 @@ import {
   manualOverrides,
   mayHaveReachedPlatform,
   openActions,
+  ownLeaguePause,
   pause,
   pauses,
   recordIntent,
@@ -359,6 +360,19 @@ describe("pauses", () => {
     await clearPause(db, l);
     const g = await pause(db, { reason: "maintenance", createdBy: "kyle" });
     expect(await isLeaguePaused(db, "hypeseason")).toBe(true);
+    await clearPause(db, g);
+  });
+
+  it("ownLeaguePause is the league's own whole-league pause only: never the global Stop or one move type (the offseason switch)", async () => {
+    expect(await ownLeaguePause(db, "hypeseason")).toBeUndefined();
+    const g = await pause(db, { reason: "maintenance", createdBy: "kyle" });
+    const t = await pause(db, { leagueId: "hypeseason", actionType: "set_lineup", reason: "lineups by hand", createdBy: "kyle:site" });
+    expect(await ownLeaguePause(db, "hypeseason")).toBeUndefined();
+    const l = await pause(db, { leagueId: "hypeseason", reason: "offseason", createdBy: "kyle:site" });
+    expect(await ownLeaguePause(db, "hypeseason")).toMatchObject({ id: l, reason: "offseason" });
+    await clearPause(db, l);
+    expect(await ownLeaguePause(db, "hypeseason")).toBeUndefined();
+    await clearPause(db, t);
     await clearPause(db, g);
   });
 

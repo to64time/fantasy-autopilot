@@ -612,6 +612,24 @@ export async function isLeaguePaused(db: Db, leagueId: string): Promise<boolean>
 }
 
 /**
+ * The league's own whole-league pause, when one is active: a pause of this league with no move type. Never the global
+ * Stop (a pause with no league) and never a pause of one move type. On an NFL league it is the offseason switch (Kyle,
+ * Dec 27 2026: "my fantasy football season hypeseason is over"): the daily planner books nothing for the league, its
+ * cloud reads and its PC loop's Yahoo reads stop, the Tuesday grade keeps the history without a push, the Sunday report
+ * leaves it out and the watchdog stops watching its rosters and its loop. The site's Unpause turns it all back on. The
+ * global Stop is not this: it is lifted within a day, and must not cost that day's bookings.
+ */
+export async function ownLeaguePause(db: Db, leagueId: string): Promise<{ id: string; reason: string; createdAt: Date } | undefined> {
+  const [row] = await db
+    .select({ id: pauses.id, reason: pauses.reason, createdAt: pauses.createdAt })
+    .from(pauses)
+    .where(and(isNull(pauses.clearedAt), eq(pauses.leagueId, leagueId), isNull(pauses.actionType)))
+    .orderBy(pauses.createdAt)
+    .limit(1);
+  return row;
+}
+
+/**
  * Pause a league, one of its move types, or everything (no league). An active pause of the same scope is returned
  * instead of a second one (audit BUG-200: a double tap made two, and one Unpause left the other in force); the check and
  * the insert run under an advisory lock on the scope.

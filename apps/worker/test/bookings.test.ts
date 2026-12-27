@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, pausedSeasonReminder, baseballReportBooking, weeklyReportBooking } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -365,5 +365,22 @@ describe("a delayed run's expiry (audit R-21) and a lock check's name (audit R-1
     const { lockCheckReason } = await import("../src/lib/bookings");
     expect(lockCheckReason("CAR@GB", false)).toBe("Lock check CAR@GB");
     expect(lockCheckReason("CAR@GB", true)).toBe("Final lock check CAR@GB");
+  });
+});
+
+describe("pausedSeasonReminder (the offseason switch, Dec 27 2026)", () => {
+  const off = { reason: "Offseason: the season is over", createdAt: new Date("2026-12-27T18:51:07Z") };
+  it("says nothing before August, then once a season for a pause made before it, keyed on the year", () => {
+    expect(pausedSeasonReminder("hypeseason", off, new Date("2027-01-15T12:00:00Z"), tz)).toBeUndefined();
+    expect(pausedSeasonReminder("hypeseason", off, new Date("2027-08-01T06:59:00Z"), tz)).toBeUndefined(); // Jul 31, 11:59 PM PDT
+    const r = pausedSeasonReminder("hypeseason", off, new Date("2027-08-01T07:00:00Z"), tz)!;
+    expect(r.key).toBe("season-paused|2027");
+    expect(r.message.title).toBe("hypeseason is still paused");
+    expect(r.message.body).toContain("paused since Dec 27, 2026 (Offseason: the season is over)");
+    expect(r.message.body).toContain("Unpause it on its settings page");
+    expect(pausedSeasonReminder("hypeseason", off, new Date("2027-10-04T19:00:00Z"), tz)!.key).toBe("season-paused|2027");
+    // A pause made this season (since Aug 1) is not told: Kyle just made it.
+    expect(pausedSeasonReminder("hypeseason", off, new Date("2026-12-28T12:00:00Z"), tz)).toBeUndefined();
+    expect(pausedSeasonReminder("hypeseason", { ...off, createdAt: new Date("2027-09-20T12:00:00Z") }, new Date("2027-10-04T19:00:00Z"), tz)).toBeUndefined();
   });
 });

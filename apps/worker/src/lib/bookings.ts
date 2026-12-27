@@ -78,6 +78,32 @@ export function fantasySeasonOver(games: readonly Game[], now: Date, lastWeek: n
   return lastWeek !== undefined && week !== undefined && week > lastWeek;
 }
 
+/** The month from which a paused NFL league is told, once a season, that it is still paused (Pacific; 8 = August). */
+export const PAUSED_REMINDER_MONTH = 8;
+
+/**
+ * The once-a-season push that an NFL league is paused as a whole (its own pause on the settings page: the offseason
+ * switch, Dec 27 2026), so a new season never starts with nothing booked and nothing said. From August 1 (Pacific) on,
+ * for a pause made before that August 1, keyed on the year, so it goes once a season through the outbox. Undefined
+ * before August, and for a pause made since this August 1: Kyle made it this season and knows.
+ */
+export function pausedSeasonReminder(leagueId: string, pause: { reason: string; createdAt: Date }, now: Date, tz: string): { key: string; message: { title: string; body: string; priority: 3; tags: string[] } } | undefined {
+  const date = localParts(now, tz).date;
+  if (Number(date.slice(5, 7)) < PAUSED_REMINDER_MONTH) return undefined;
+  const from = localInstant(`${date.slice(0, 4)}-${String(PAUSED_REMINDER_MONTH).padStart(2, "0")}-01`, "00:00", tz);
+  if (pause.createdAt.getTime() >= from.getTime()) return undefined;
+  const since = new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric", year: "numeric" }).format(pause.createdAt);
+  return {
+    key: `season-paused|${date.slice(0, 4)}`,
+    message: {
+      title: `${leagueId} is still paused`,
+      body: `Everything in this league has been paused since ${since} (${pause.reason}), so no plan runs, lock checks or Yahoo reads are booked for it. When the new season's league is ready, Unpause it on its settings page.`,
+      priority: 3,
+      tags: ["pause_button"],
+    },
+  };
+}
+
 export function dailyBookings(args: { games: readonly Game[]; now: Date; league: { id: string; waivers?: { alert?: WaiverAlertSpec } }; tz: string; myNflTeams?: ReadonlySet<string>; lastWeek?: number }): Booking[] {
   const { games, now, league, tz, myNflTeams } = args;
   if (fantasySeasonOver(games, now, args.lastWeek)) return [];
