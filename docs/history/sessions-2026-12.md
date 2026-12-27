@@ -20,9 +20,10 @@ entries as they were written.
   one at a time (GitHub's one waiting run is replaced by a newer one, so a batch costs at most two), the typecheck and
   the migration check (a merge with a migration stops there until Set up database, on Kyle's OK). New: a re-run of an
   older run stops before the install when the jobs on main changed after its commit.
-- Rules: CLAUDE.md and `docs/RULES-IN-DETAIL.md` → Commands → Actions minutes (a session no longer starts Deploy jobs
-  after a merge; by hand only with nothing new merged, after `pnpm actions:minutes`); SETUP §2.3. No code changed, so no
-  `pnpm check` (workflow and markdown only). Nothing was run on Actions; the $0 budget refuses every run until Jan 1.
+- PR 309, for Kyle's merge. Rules: CLAUDE.md and `docs/RULES-IN-DETAIL.md` → Commands → Actions minutes (a session no
+  longer starts Deploy jobs after a merge; by hand only with nothing new merged, after `pnpm actions:minutes`); SETUP
+  §2.3. No code changed, so no `pnpm check` (workflow and markdown only). Nothing was run on Actions; the $0 budget
+  refuses every run until Jan 1.
 
 ## The Dec 22 audit's thread, continued (the deploy of 7182999; the FODS sign-in that fails after a day) — Thu Dec 24, 11:42 AM PST, to Fri Dec 25, 2026, about 12:15 AM PST: the branch `claude/project-thread-85s77t`, restarted from main 7182999
 - Kyle ran the PC deploy ("done", 11:42 AM PST). A read-only check on his PC: `fa-deploy` clean at 7182999, production

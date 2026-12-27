@@ -46,9 +46,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - **The site's own "jobs have stopped" push is off** until `CRON_SECRET` is on Vercel (SETUP §18); the chip on each page
   works without it.
 - **Deploys go from Kyle's PC** until GitHub's Actions minutes reset on Jan 1 (SETUP §2; `C:\Users\Stack\fa-deploy`).
-  Once the automatic deploys are merged (the pull request on `claude/project-thread-0flsf8`), each merge that changes the
-  jobs starts Deploy jobs by itself (about 2 minutes); before Jan 1 such a run fails at once for the spending limit, at
-  no cost, and the PC deploy is still the way.
+  Once the automatic deploys are merged (PR 309), each merge that changes the jobs starts Deploy jobs by itself (about 2
+  minutes); before Jan 1 such a run fails at once for the spending limit, at no cost, and the PC deploy is still the way.
 - **Never run against Trigger.dev yet:** the 4 AM planner's restart and the run expiry (audit R-04, R-21).
 - **ATMFL's three Yahoo scheduled tasks are paused** (they set lineups outside the ledger); resume only on his word.
 - **Hawks market values** (MV-c): tested, not used; score it when 10 more trades are in the feed
@@ -57,7 +56,7 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 
 ## Waiting on Kyle
 - One jobs deploy from his PC for the FODS sign-in fix (PR 308, merged Dec 25); the two taps above until it is live.
-- The automatic deploys (the pull request on `claude/project-thread-0flsf8`): his merge; no deploy needed for it.
+- The automatic deploys (PR 309): his merge; no deploy needed for it.
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5).
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
