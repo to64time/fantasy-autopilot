@@ -31,6 +31,9 @@ entries as they were written.
   a pull request, so no fork sees a secret; the logs are public now, and the Dec 12 deploy, Dec 11 Set up database and
   Dec 8 Trigger.dev runs logs show the secrets as *** and nothing else private (env var names only). The PR's text, the
   workflow's comment and the rules now say so; the 2-minute and 1,600 figures stay for a private repo.
+- 12:38 PM PST, from the tests thread (checked with `gh api`): CI run 52167257711 on PR 312 started by itself at 12:30 PM,
+  got a runner 18 s later and passed (job 12:31:10 to 12:37:46 PM). With December spent and the $0 budget set, so
+  public-repo runs are not refused: merging PR 309 makes the deploys automatic at once.
 
 ## HypeSeason off for the offseason — Sun Dec 27, 2026, 10:45-11:30 AM PST: the branch `claude/project-thread-59jjzf`, from main 1955164
 - Kyle: "ok my fantsasy football season hypeseason is over" (10:45 AM). The coordinator read it as "stop it until next

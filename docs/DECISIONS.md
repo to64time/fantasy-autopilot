@@ -1370,5 +1370,5 @@ Kept verbatim so nothing of the old wording is lost.
   `docs/RULES-IN-DETAIL.md` → Commands → Actions minutes.
 - 12:17 PM PST (the thread "Turn pull request tests back on"): "This repo is public since Dec 27 2026, so GitHub's
   standard Linux machines are free here". For the deploys: they use none of the 2,000 minutes while it stays public, and
-  should no longer wait for Jan 1 (the first public-repo run shows it); the 2-minute and 1,600 figures apply only if it
-  is private again.
+  no longer wait for Jan 1 (the first public-repo run, CI run 52167257711 at 12:30 PM PST, went through and passed with
+  December's minutes spent); the 2-minute and 1,600 figures apply only if it is private again.

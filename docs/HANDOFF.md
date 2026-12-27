@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 27, 2026, about 12:30 PM PST
+# Handoff — Sun Dec 27, 2026, about 12:45 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -48,10 +48,10 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   suggested as if it were free.
 - **The site's own "jobs have stopped" push is off** until `CRON_SECRET` is on Vercel (SETUP §18); the chip on each page
   works without it.
-- **Deploys go from Kyle's PC** for now (SETUP §2; `C:\Users\Stack\fa-deploy`). The repo is public since Dec 27, so
-  GitHub's standard runs here are free and should no longer be refused for December's spent minutes; the first CI run on
-  a pull request (the thread "Turn pull request tests back on") shows it. Once PR 309 is merged, each merge that changes
-  the jobs starts Deploy jobs by itself.
+- **Deploys go from Kyle's PC** until PR 309 is merged (SETUP §2; `C:\Users\Stack\fa-deploy`). The repo is public
+  since Dec 27, so GitHub's standard runs here are free and no longer refused: the first CI run on a pull request (run
+  52167257711, Dec 27, 12:30 PM PST) went through and passed with December's minutes spent. Once PR 309 is merged, each
+  merge that changes the jobs starts Deploy jobs by itself.
 - **Never run against Trigger.dev yet:** the 4 AM planner's restart and the run expiry (audit R-04, R-21).
 - **ATMFL's three Yahoo scheduled tasks are paused** (they set lineups outside the ledger); resume only on his word.
 - **Hawks market values** (MV-c): tested, not used; score it when 10 more trades are in the feed
@@ -74,9 +74,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 1. After the first FODS read that gets in: `fods-pick-ledger` has a `page`, and about 9:30 AM PST the morning after it
    `baseball-moves-plan` has bids. After the sign-in fix's deploy: `browser_sessions` (`fods`) renews itself past a day.
 2. The Jan 15 deadline: the Hawks' pitches and answers. Dec 31: the last day for extensions.
-3. Once PR 309 is merged (and a public-repo run has gone through): if `main` has jobs merges the last PC deploy did not
-   carry, Actions → Deploy jobs → Run workflow once, on Kyle's word; then check the first automatic run after a merge
-   that changes the jobs.
+3. Once PR 309 is merged: if `main` has jobs merges the last PC deploy did not carry, Actions → Deploy jobs → Run
+   workflow once, on Kyle's word; then check the first automatic run after a merge that changes the jobs.
 4. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and deploy it.
 5. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
    pinned tests moved) and deploy before Mar 24; `inSeason.on` is already true and acts from Mar 25.

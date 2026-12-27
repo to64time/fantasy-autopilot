@@ -344,7 +344,8 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
     SETUP §2, which uses no Actions minutes).
   - Kyle sets a $0 Actions budget himself (his card, Dec 11 2026: "Yes, I'll set the $0 budget"; never a session). Once
     the account's month is spent, GitHub refuses every run of a private repo (Dec 16 2026, while this one was private;
-    a public repo's standard runs are not drawn from those minutes): it fails at once ("recent account payments have failed or
+    a public repo's standard runs are not drawn from those minutes: CI run 52167257711 went through on Dec 27 with
+    December spent): it fails at once ("recent account payments have failed or
     your spending limit needs to be increased"), starts no job and costs nothing; the jobs keep the version they had and
     the automations are not affected. Kyle sees a red X on the commit and GitHub's failed-run email. Say so in one line
     and offer the PC deploy, or Run workflow after the 1st.
