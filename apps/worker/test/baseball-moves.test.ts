@@ -128,16 +128,31 @@ describe("the morning moves run", () => {
     const start = async (k: string) => void keys.push(k);
     // Dec 12, no read of the day: nothing at 10:30 AM PST; at 11:00 the run starts on the read of Dec 11 (26 hours old).
     expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T18:30:00Z"), start)).toBeUndefined();
-    expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T19:00:00Z"), start)).toBe("baseball-moves-2026-12-12");
+    expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T19:00:00Z"), start)).toBe("baseball-moves-2026-12-12-nodesk");
     // With no read inside the run's 30-hour limit the run still starts from 11, so it can say once why nothing is planned
     // (audit R-02).
-    expect(await startBaseballMovesIfDue(db, new Date("2026-12-13T19:00:00Z"), start)).toBe("baseball-moves-2026-12-13");
+    expect(await startBaseballMovesIfDue(db, new Date("2026-12-13T19:00:00Z"), start)).toBe("baseball-moves-2026-12-13-nodesk");
     const warned: string[] = [];
     const r = await runBaseballMoves(db, { watchConfig: null, now: new Date("2026-12-12T19:00:00Z"), openFods: () => market(), notify: async () => undefined, warn: (m) => void warned.push(m) });
     expect(r.recorded).toHaveLength(1);
     expect(warned).toContain("baseball moves: today's desk read is missing: this run used the read of 2026-12-11");
     const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, "gwinnett"), eq(snapshots.kind, MOVES_PLAN_KIND)));
     expect(plans.every((p) => (p.payload as { deskNote?: string }).deskNote === "today's desk read is missing: this run used the read of 2026-12-11")).toBe(true);
+  });
+
+  it("a start without today's desk read that stops leaves the day's key for the read that comes in later (Dec 27 2026)", async () => {
+    const { db } = await setup();
+    const keys: string[] = [];
+    const start = async (k: string) => void keys.push(k);
+    // Dec 13, 11 AM PST: no read inside the run's 30 hours (FODS's sign-in hold): the run starts, says no bid is planned, saves no plan.
+    expect(await startBaseballMovesIfDue(db, new Date("2026-12-13T19:00:00Z"), start)).toBe("baseball-moves-2026-12-13-nodesk");
+    const r = await runBaseballMoves(db, { watchConfig: null, now: new Date("2026-12-13T19:00:00Z"), openFods: () => market(), notify: async () => undefined });
+    expect(r.noRoster).toBe(true);
+    expect(await db.select().from(snapshots).where(and(eq(snapshots.leagueId, "gwinnett"), eq(snapshots.kind, MOVES_PLAN_KIND)))).toEqual([]);
+    // The hold cleared, the desk reads at 11:43 AM: the next pass starts the day's run under the day's own key.
+    await db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: "2026-12-13", fetchedAt: new Date("2026-12-13T19:43:00Z"), sha256: "late", payload: { readAt: "2026-12-13T19:43:00Z", myTeam: parseBaseballRoster(roster), windows: { "team-control": baseballPageState(teamControl) } } as never });
+    expect(await startBaseballMovesIfDue(db, new Date("2026-12-13T20:00:00Z"), start)).toBe("baseball-moves-2026-12-13");
+    expect(keys).toEqual(["baseball-moves-2026-12-13-nodesk", "baseball-moves-2026-12-13"]);
   });
 
   it("a newer desk read without Gwinnett's roster does not hide the earlier one that has it (audit R-02)", async () => {
@@ -148,7 +163,7 @@ describe("the morning moves run", () => {
     await db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: "2026-12-12", fetchedAt: new Date("2026-12-12T16:10:00Z"), sha256: "nr", payload: { readAt: "2026-12-12T16:10:00Z", missed: [{ page: "my roster", error: "timeout" }], windows: { "team-control": baseballPageState(teamControl) } } as never });
     // Not today's read for the moves: nothing before 11 AM PST (the desk tries the roster again until then).
     expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T17:30:00Z"), start)).toBeUndefined();
-    expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T19:00:00Z"), start)).toBe("baseball-moves-2026-12-12");
+    expect(await startBaseballMovesIfDue(db, new Date("2026-12-12T19:00:00Z"), start)).toBe("baseball-moves-2026-12-12-nodesk");
     const warned: string[] = [];
     const r = await runBaseballMoves(db, { watchConfig: null, now: new Date("2026-12-12T19:00:00Z"), openFods: () => market(), notify: async () => undefined, warn: (m) => void warned.push(m) });
     expect(r.noRoster).toBeUndefined();

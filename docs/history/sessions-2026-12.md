@@ -6,6 +6,15 @@ entries as they were written.
 
 ---
 
+## Session 7o, continued (no bid run on Dec 27: the day's key) — Sun Dec 27, 2026, about 12:15-12:45 PM PST: the branch `claude/project-thread-fw7vcs`, from main 648269d
+- Dec 25's check: no plan. FODS's stored login was refused Dec 24, 5:07 PM PST, so the desk failed at 8:42 AM and the moves
+  run never started. Kyle cleared the hold Dec 27 at 10:46 AM PST; the desk read at 11:43 AM. Still no plan: from 11 AM
+  `startBaseballMovesIfDue` starts without today's read (audit R-12), and at 11:10 AM it found none inside 30 hours, said
+  "no bids planned today" and saved no plan (R-02), but it had used the day's global key `baseball-moves-2026-12-27`, so
+  the start after the 11:43 read was the same key and Trigger.dev ran nothing.
+- Fix: a start without today's read uses `baseball-moves-<date>-nodesk` (retries `-nodesk-r1`), leaving the day's key to
+  the read that comes in later. Test: the no-read start stops with no plan, the late read, the day's key starts.
+
 ## HypeSeason off for the offseason — Sun Dec 27, 2026, 10:45-11:30 AM PST: the branch `claude/project-thread-59jjzf`, from main 1955164
 - Kyle: "ok my fantsasy football season hypeseason is over" (10:45 AM). The coordinator read it as "stop it until next
   season" and asked for a pull request he merges. What still ran for HypeSeason that morning (read-only checks): the
