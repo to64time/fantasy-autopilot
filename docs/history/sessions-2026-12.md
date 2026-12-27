@@ -6,6 +6,58 @@ entries as they were written.
 
 ---
 
+## Pull request tests back on — Sun Dec 27, 2026, 12:17 PM PST to about 1:15 PM PST: the branch `claude/project-thread-ufvpkl`, from main 648269d
+- Kyle: "This repo is public since Dec 27 2026, so GitHub's standard Linux machines are free here. Turn the tests back
+  on for every pull request. Budget stays $0 a month." (`gh api repos/to64time/fantasy-autopilot`: `private: false`;
+  GitHub's billing docs list standard GitHub-hosted runners as free in public repositories.)
+- `ci.yml`: `pull_request` beside `workflow_dispatch`, `paths-ignore: "**/*.md"` (checked with picomatch: markdown
+  anywhere is ignored, `.yml`, `.json` and `.txt` still run; no test reads a markdown file); the job's `if` skips a pull
+  request's run if the repo is private again; one concurrency group per pull request with cancel-in-progress, a run by
+  hand in a group of its own; timeout 30 minutes (was 20). Steps, pinned actions and read-only permissions unchanged; no
+  secrets, no `pull_request_target`. actionlint 1.7.7: clean.
+- Rules: CLAUDE.md → Hard rules 8 (the repo is public: no key, password, session cookie, email, phone or address in it;
+  new private Slack DMs summarized) and Commands → CI; `docs/RULES-IN-DETAIL.md` → Commands → CI and Dependabot;
+  `.github/dependabot.yml`'s comment; the CI lines in SETUP and ARCHITECTURE. `pnpm actions:minutes` now ends with
+  "This repo is public: its runs on GitHub's standard runners are free while it stays public ... Nothing to stop or ask
+  Kyle about." when GitHub says the repo is public (ran it: December 1,500 minutes, the new line printed).
+- PR 309 (open, the automatic deploys) owns CLAUDE.md's Actions minutes bullet, `docs/RULES-IN-DETAIL.md`'s Actions
+  minutes paragraph from "(each job rounded up", and the handoff's header, deploy lines and Next items. None of them was
+  edited here (`git merge-tree` with its branch: the only overlap is that both add an entry at the end of
+  `docs/DECISIONS.md`; the second to merge keeps both). Its thread was asked to reword "runs CI by hand" in its paragraph.
+- `pnpm check` passed here: typecheck, lint, 357 test files (3,702 passed, the 3 usual skips), 4 min 43 s; the Python
+  tests skipped (no `mlb/.venv`, nothing under `mlb/` changed). The pull request's own first CI run is the check that a public repo's runs go through with
+  December's minutes spent; its result and time are in the pull request.
+
+## Deploy automatically without the PC — Sun Dec 27, 2026, about 10:48 AM-12:45 PM PST: the branch `claude/project-thread-0flsf8`, from main 1955164
+- Kyle: "is there a way to make it run without having to do manual deploy all the time", then "ok so whats i have minutes
+  again i can", read by the coordinator as a yes for when the minutes reset (`docs/DECISIONS.md`, Dec 27).
+- Measured first: the last five Deploy jobs runs (Dec 8-12) took 80 to 117 seconds, 2 billed minutes each (the "about 2
+  minutes" stands). 102 of the 123 commits on `main` from Dec 1 to Dec 27 changed what the jobs run (the paths below,
+  checked commit by commit), and 51 of 82 in November; none came within a run's two minutes of the one before, so an
+  automatic deploy on each would have cost about 204 and 102 minutes: about 100 to 230 a month, at most about a tenth of
+  the account's 2,000.
+- `deploy-jobs.yml` gains `on: push` to `main` with a `paths` list: the worker, the packages, the bundled `leagues/` and
+  `fixtures/` files (`REPO_FILE_GROUPS`), the root package and tsconfig files; never `*.md` or `test/`. The list was
+  checked against 23 sample paths with picomatch, and the workflow with actionlint 1.7.7. Kept: Run workflow, main only,
+  one at a time (GitHub's one waiting run is replaced by a newer one, so a batch costs at most two), the typecheck and
+  the migration check (a merge with a migration stops there until Set up database, on Kyle's OK). New: a re-run of an
+  older run stops before the install when the jobs on main changed after its commit.
+- PR 309, for Kyle's merge. Rules: CLAUDE.md and `docs/RULES-IN-DETAIL.md` → Commands → Actions minutes (a session no
+  longer starts Deploy jobs after a merge; by hand only with nothing new merged, after `pnpm actions:minutes`); SETUP
+  §2.3. No code changed, so no `pnpm check` (workflow and markdown only). Nothing was run on Actions; the $0 budget
+  refuses every run until Jan 1.
+- 12:18 PM PST: the repo is public since Dec 27 (Kyle; `gh api` reads `visibility: public`). GitHub's billing docs list
+  standard runners as free in public repositories and not drawn from the included minutes, so the deploys cost nothing
+  and the Jan 1 wait should be gone; no run has happened since to prove it (the CI thread's first pull-request run will).
+  Safety in a public repo, read only: the workflow runs on a push to `main` or Run workflow (write access only), never on
+  a pull request, so no fork sees a secret; the logs are public now, and the Dec 12 deploy, Dec 11 Set up database and
+  Dec 8 Trigger.dev runs logs show the secrets as *** and nothing else private (env var names only). The PR's text, the
+  workflow's comment and the rules now say so; the 2-minute and 1,600 figures stay for a private repo.
+- 12:38 PM PST, from the tests thread (checked with `gh api`): CI run 52167257711 on PR 312 started by itself at 12:30 PM,
+  got a runner 18 s later and passed (job 12:31:10 to 12:37:46 PM). With December spent and the $0 budget set, so
+  public-repo runs are not refused: merging PR 309 makes the deploys automatic at once.
+
+
 ## HypeSeason off for the offseason — Sun Dec 27, 2026, 10:45-11:30 AM PST: the branch `claude/project-thread-59jjzf`, from main 1955164
 - Kyle: "ok my fantsasy football season hypeseason is over" (10:45 AM). The coordinator read it as "stop it until next
   season" and asked for a pull request he merges. What still ran for HypeSeason that morning (read-only checks): the

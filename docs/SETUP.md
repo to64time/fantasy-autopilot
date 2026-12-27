@@ -52,7 +52,8 @@ After that, plans, alerts, approvals and every page work with the PC off, on the
    - `SLACK_BOT_TOKEN`, `SLACK_CHANNEL` — optional, from step 5
    - `SEASON=2026`, `TZ_LOCAL=America/Los_Angeles`
 3. Deploy: GitHub → Actions → **Deploy jobs** → Run workflow (repo secrets `TRIGGER_ACCESS_TOKEN` and
-   `TRIGGER_PROJECT_REF`), or on a PC `cd apps/worker && TRIGGER_PROJECT_REF=proj_... pnpm run deploy` (log in with
+   `TRIGGER_PROJECT_REF`; after the first time it also starts by itself on each merge to `main` that changes the jobs,
+   Dec 27 2026, `docs/RULES-IN-DETAIL.md` → Commands → Actions minutes), or on a PC `cd apps/worker && TRIGGER_PROJECT_REF=proj_... pnpm run deploy` (log in with
    `pnpm exec trigger login` first). Plain `pnpm deploy` is pnpm's own command and fails. Without the variable the
    deploy stops with "Project not found: proj_fantasy_autopilot"; no file on Kyle's PC holds the ID, and the logged-in
    CLI lists it (`pnpm exec trigger projects list` in `apps/worker`, one project): set it for that shell only (Dec 22
@@ -144,7 +145,7 @@ they are exercised from Trigger.dev only.
 ## Local dry runs (no accounts needed)
 - `pnpm plan:week --week 6` — the plan from local files (`data/raw/*` downloads + the Week 5 scrape fixture).
 - `pnpm backtest` — the model evaluation; `pnpm model:fit` — rebuild the fit artifact.
-- `pnpm check` — typecheck + tests, what CI runs.
+- `pnpm check` — typecheck, lint and tests; CI (on every pull request while the repo is public) runs the typecheck and tests.
 
 ## 8. Fantrax (the Hawks' daily lineup from the cloud)
 

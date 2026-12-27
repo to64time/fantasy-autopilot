@@ -1,20 +1,49 @@
 name: Deploy jobs
 
-# Run by hand (Actions → Deploy jobs → Run workflow), so no PC is needed: deploys apps/worker to Trigger.dev, the same as
-# `pnpm run deploy` there (docs/SETUP.md §2). Needs the repository secrets TRIGGER_ACCESS_TOKEN (Trigger.dev → your
-# profile → Personal Access Tokens) and TRIGGER_PROJECT_REF (proj_...). The jobs' own settings (DATABASE_URL and the
-# rest) stay in Trigger.dev's environment variables. Re-run after a change to the jobs, the models or leagues.json.
-# Runs from main only (picked on another branch, the job is skipped), one deploy at a time, and deploys only code that
-# typechecks (audit BUG-185: CI no longer runs on main), after a check that the database has every migration.
-# About 2 Actions minutes a run: start it only when a merge changed what the jobs run, and once after a batch of merges
-# (CLAUDE.md → Commands → Actions minutes; Dec 11 2026).
+# Deploys apps/worker to Trigger.dev, the same as `pnpm run deploy` there (docs/SETUP.md §2), with no PC needed.
+# Starts by itself when a merge to main changes what the jobs run (Kyle, Dec 27 2026: "is there a way to make it run
+# without having to do manual deploy all the time"). By hand (Actions → Deploy jobs → Run workflow) only to put main
+# live again with nothing new merged: after Set up database, after a refused or failed run, after Trigger.dev's own
+# settings change. Needs the repository secrets TRIGGER_ACCESS_TOKEN (Trigger.dev → your profile → Personal Access
+# Tokens) and TRIGGER_PROJECT_REF (proj_...). The jobs' own settings (DATABASE_URL and the rest) stay in Trigger.dev's
+# environment variables. Runs from main only, one deploy at a time, and deploys only code that typechecks (audit
+# BUG-185: CI no longer runs on main), after a check that the database has every migration.
+# The repository is public since Dec 27 2026: GitHub's standard Linux runners are free here and use none of the
+# account's 2,000 monthly minutes. If it is ever private again, a run is about 2 billed minutes (December's took 80 to
+# 117 seconds; 102 merges changed the jobs from Dec 1 to Dec 27 and 51 in November: about 100 to 230 a month), and once
+# the month's minutes are spent Kyle's $0 budget refuses the run: it fails at once with "spending limit", never starts
+# a job and costs nothing; the jobs keep the version they had (CLAUDE.md → Commands → Actions minutes). Run logs are
+# public with the repo: the secrets show as *** (Dec 12's deploy log showed no other private value).
 on:
+  push:
+    branches: [main]
+    # What the jobs run: the worker, the packages it bundles, the repo files copied into the bundle (REPO_FILE_GROUPS in
+    # apps/worker/src/lib/repo-files.ts) and what the install and the typecheck read. A merge of only markdown, tests,
+    # docs/, apps/web, apps/pc-executor, mlb/, tools/ or .github/ starts nothing. Keep this list in step with
+    # REPO_FILE_GROUPS and with the re-run check below.
+    paths:
+      - "apps/worker/**"
+      - "packages/**"
+      - "leagues/**/*.json"
+      - "fixtures/models/*.json"
+      - "fixtures/players/crosswalk-*.csv"
+      - "fixtures/ingest/fp-ecr-weekly-*-seed.csv"
+      - "fixtures/ingest/nba/drafts-wikipedia.csv"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "tsconfig.json"
+      - "tsconfig.base.json"
+      - "!**/*.md"
+      - "!**/test/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 # One deploy at a time, a second one queued, never cancelled: two deploys could finish out of order (audit BUG-185).
+# GitHub keeps one run waiting: a newer merge's run takes the place of the one waiting (shown as cancelled, never
+# started, free), so a batch of merges costs at most two deploys, the last one with every merge in it.
 concurrency:
   group: trigger-deploy
   cancel-in-progress: false
@@ -38,6 +67,17 @@ jobs:
           test -n "$TRIGGER_PROJECT_REF" || { echo "::error::Add the repository secret TRIGGER_PROJECT_REF first (proj_..., Trigger.dev → Project settings)."; exit 1; }
       # Actions pinned to a commit (audit BUG-229); the comment names the tag it was resolved from.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (v4.4.0)
+      # "Re-run jobs" deploys that run's own commit: once a newer merge has changed the jobs, it would put older jobs live
+      # over newer ones (Dec 27 2026, the automatic deploys). Stopped here, before the install, and pointed at Run
+      # workflow, which deploys main as it is now. A first attempt needs no check: runs go one at a time, in order.
+      - name: Check a re-run is not older than main's jobs
+        if: github.run_attempt != '1'
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- apps/worker packages leagues fixtures package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json tsconfig.base.json; then
+            echo "::error::The jobs on main changed after this run's commit, so re-running it would put older jobs live. Use Actions → Deploy jobs → Run workflow instead: it deploys main as it is now."
+            exit 1
+          fi
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4 (v4.3.0)
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (v4.4.0)
         with:

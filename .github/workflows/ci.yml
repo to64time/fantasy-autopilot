@@ -1,25 +1,39 @@
 name: CI
 
-# Typecheck and tests, started by hand only: Actions → CI → Run workflow, on any branch, main included.
-# Never on a pull request or a push (Kyle, Dec 11 2026: "how can i make it so i dont run out"): by Dec 11 CI had used
-# about 1,400 of the month's 2,000 free Actions minutes (134 runs at about 11 minutes each; the tests alone take 14),
-# and Deploy jobs needs what is left. Each session runs `pnpm check` in its own container before its PR is merged,
-# which costs no Actions minutes. Earlier: Nov 22 2026 (no run on the push to main), Nov 30 2026 (no run on a draft).
+# Typecheck and tests on every pull request that changes more than markdown, while the repo is public (Kyle, Dec 27
+# 2026: "This repo is public since Dec 27 2026, so GitHub's standard Linux machines are free here. Turn the tests back
+# on for every pull request. Budget stays $0 a month."). GitHub's billing docs list standard GitHub-hosted runners as
+# free in public repositories, drawn from none of the account's 2,000 minutes. If the repo is ever private again, the
+# job is skipped on a pull request, at no cost, and CI is back to by hand only (Dec 11 2026: 134 pull request runs had
+# used about 1,400 of December's minutes). Never on a push to main: the pull request's run already tested it.
+# By hand on any branch, main included: Actions → CI → Run workflow (runs even while private, and is then billed).
+# CI runs no lint, so a session still runs `pnpm check` itself before its pull request merges (CLAUDE.md → Commands).
+# No secrets, and never pull_request_target: a pull request from a fork runs with this read-only token and nothing else.
 on:
+  pull_request:
+    # A pull request changing only markdown runs nothing: no typecheck or test reads it. main has no branch protection,
+    # so a skipped run leaves no check waiting; if "check" is ever made a required status check, swap this filter for a
+    # job that reports success on such a pull request.
+    paths-ignore:
+      - "**/*.md"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Each run has a group of its own (its run id), so nothing cancels it.
+# A newer push to a pull request cancels that pull request's run still in progress. A run by hand has a group of its own
+# (its run id) and is never cancelled.
 concurrency:
-  group: ci-${{ github.run_id }}
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
+    # A pull request's run only while the repo is public: if it is ever private again, the job is skipped (free).
+    if: github.event_name != 'pull_request' || github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 30, up from 20: the run on Dec 2 2026 was stopped just past 20 minutes.
+    timeout-minutes: 30
     steps:
       # Actions pinned to a commit (audit BUG-229); the comment names the tag it was resolved from.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (v4.4.0)
