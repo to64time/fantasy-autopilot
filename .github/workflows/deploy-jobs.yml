@@ -8,10 +8,12 @@ name: Deploy jobs
 # Tokens) and TRIGGER_PROJECT_REF (proj_...). The jobs' own settings (DATABASE_URL and the rest) stay in Trigger.dev's
 # environment variables. Runs from main only, one deploy at a time, and deploys only code that typechecks (audit
 # BUG-185: CI no longer runs on main), after a check that the database has every migration.
-# About 2 Actions minutes a run (each job is billed in whole minutes; December's runs took 80 to 117 seconds). 102
-# merges changed the jobs from Dec 1 to Dec 27 and 51 in November: about 100 to 230 of the account's 2,000 free minutes
-# a month (CLAUDE.md → Commands → Actions minutes). Once the month's minutes are spent, Kyle's $0 budget refuses the run:
-# it fails at once with "spending limit", never starts a job and costs nothing; the jobs keep the version they had.
+# The repository is public since Dec 27 2026: GitHub's standard Linux runners are free here and use none of the
+# account's 2,000 monthly minutes. If it is ever private again, a run is about 2 billed minutes (December's took 80 to
+# 117 seconds; 102 merges changed the jobs from Dec 1 to Dec 27 and 51 in November: about 100 to 230 a month), and once
+# the month's minutes are spent Kyle's $0 budget refuses the run: it fails at once with "spending limit", never starts
+# a job and costs nothing; the jobs keep the version they had (CLAUDE.md → Commands → Actions minutes). Run logs are
+# public with the repo: the secrets show as *** (Dec 12's deploy log showed no other private value).
 on:
   push:
     branches: [main]

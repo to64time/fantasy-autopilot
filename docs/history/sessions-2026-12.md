@@ -24,6 +24,13 @@ entries as they were written.
   longer starts Deploy jobs after a merge; by hand only with nothing new merged, after `pnpm actions:minutes`); SETUP
   §2.3. No code changed, so no `pnpm check` (workflow and markdown only). Nothing was run on Actions; the $0 budget
   refuses every run until Jan 1.
+- 12:18 PM PST: the repo is public since Dec 27 (Kyle; `gh api` reads `visibility: public`). GitHub's billing docs list
+  standard runners as free in public repositories and not drawn from the included minutes, so the deploys cost nothing
+  and the Jan 1 wait should be gone; no run has happened since to prove it (the CI thread's first pull-request run will).
+  Safety in a public repo, read only: the workflow runs on a push to `main` or Run workflow (write access only), never on
+  a pull request, so no fork sees a secret; the logs are public now, and the Dec 12 deploy, Dec 11 Set up database and
+  Dec 8 Trigger.dev runs logs show the secrets as *** and nothing else private (env var names only). The PR's text, the
+  workflow's comment and the rules now say so; the 2-minute and 1,600 figures stay for a private repo.
 
 ## HypeSeason off for the offseason — Sun Dec 27, 2026, 10:45-11:30 AM PST: the branch `claude/project-thread-59jjzf`, from main 1955164
 - Kyle: "ok my fantsasy football season hypeseason is over" (10:45 AM). The coordinator read it as "stop it until next

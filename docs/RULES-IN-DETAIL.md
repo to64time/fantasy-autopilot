@@ -326,8 +326,11 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   tsconfigs; never `*.md` or `test/`), so a merge of only markdown, `docs/`, `apps/web`, `apps/pc-executor`, `mlb/`,
   `tools/`, tests or `.github/` starts nothing. Runs go one at a time: GitHub keeps one waiting, and a newer merge's run
   takes its place (shown as cancelled, never started, free), so a batch merged together costs at most two deploys.
-  A run is about 2 billed minutes (December's took 80 to 117 seconds); 102 merges changed the jobs from Dec 1 to Dec 27
-  and 51 in November, so about 100 to 230 a month. Each run deploys its own commit; "Re-run jobs" on an
+  **The repo is public since Dec 27 2026** (Kyle, the thread "Turn pull request tests back on"): GitHub's billing docs
+  list standard GitHub-hosted runners as free "in public repositories", not drawn from the included minutes, so the
+  deploys use none of the 2,000 while it stays public. If it is ever private again, a run is about 2 billed minutes
+  (December's took 80 to 117 seconds); 102 merges changed the jobs from Dec 1 to Dec 27 and 51 in November, so about
+  100 to 230 a month. Each run deploys its own commit; "Re-run jobs" on an
   older run stops before the install when the jobs on main changed after it (it would put older jobs live).
   - **A session does not start Deploy jobs after a merge** that changes the jobs: the merge has started it. It checks the
     run (the Actions list, `gh api`, free) and says in the thread if it failed. **By hand** (Actions → Deploy jobs → Run
@@ -336,11 +339,12 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   - **A merge with a migration:** its automatic run stops at the migration check ("The database is behind by …"), by
     design (never jobs on an older schema). Then Set up database, on Kyle's OK each time (Where sessions run → Supabase SQL), and
     Run workflow.
-  - Before starting Deploy jobs or Set up database by hand, run `pnpm actions:minutes`: past 1,600 for this repo in the
-    month, ask Kyle first (deploy now, wait for the 1st, or deploy from his PC: `pnpm run deploy` in `apps/worker`,
+  - While the repo is private (not since Dec 27 2026), before starting Deploy jobs or Set up database by hand, run
+    `pnpm actions:minutes`: past 1,600 for this repo in the month, ask Kyle first (deploy now, wait for the 1st, or deploy from his PC: `pnpm run deploy` in `apps/worker`,
     SETUP §2, which uses no Actions minutes).
   - Kyle sets a $0 Actions budget himself (his card, Dec 11 2026: "Yes, I'll set the $0 budget"; never a session). Once
-    the account's month is spent, GitHub refuses every run: it fails at once ("recent account payments have failed or
+    the account's month is spent, GitHub refuses every run of a private repo (Dec 16 2026, while this one was private;
+    a public repo's standard runs are not drawn from those minutes): it fails at once ("recent account payments have failed or
     your spending limit needs to be increased"), starts no job and costs nothing; the jobs keep the version they had and
     the automations are not affected. Kyle sees a red X on the commit and GitHub's failed-run email. Say so in one line
     and offer the PC deploy, or Run workflow after the 1st.
