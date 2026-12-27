@@ -37,6 +37,36 @@ entries as they were written.
   tests skipped (no `mlb/.venv`, nothing under `mlb/` changed). The pull request's own first CI run is the check that a public repo's runs go through with
   December's minutes spent; its result and time are in the pull request.
 
+## Deploy automatically without the PC — Sun Dec 27, 2026, about 10:48 AM-12:45 PM PST: the branch `claude/project-thread-0flsf8`, from main 1955164
+- Kyle: "is there a way to make it run without having to do manual deploy all the time", then "ok so whats i have minutes
+  again i can", read by the coordinator as a yes for when the minutes reset (`docs/DECISIONS.md`, Dec 27).
+- Measured first: the last five Deploy jobs runs (Dec 8-12) took 80 to 117 seconds, 2 billed minutes each (the "about 2
+  minutes" stands). 102 of the 123 commits on `main` from Dec 1 to Dec 27 changed what the jobs run (the paths below,
+  checked commit by commit), and 51 of 82 in November; none came within a run's two minutes of the one before, so an
+  automatic deploy on each would have cost about 204 and 102 minutes: about 100 to 230 a month, at most about a tenth of
+  the account's 2,000.
+- `deploy-jobs.yml` gains `on: push` to `main` with a `paths` list: the worker, the packages, the bundled `leagues/` and
+  `fixtures/` files (`REPO_FILE_GROUPS`), the root package and tsconfig files; never `*.md` or `test/`. The list was
+  checked against 23 sample paths with picomatch, and the workflow with actionlint 1.7.7. Kept: Run workflow, main only,
+  one at a time (GitHub's one waiting run is replaced by a newer one, so a batch costs at most two), the typecheck and
+  the migration check (a merge with a migration stops there until Set up database, on Kyle's OK). New: a re-run of an
+  older run stops before the install when the jobs on main changed after its commit.
+- PR 309, for Kyle's merge. Rules: CLAUDE.md and `docs/RULES-IN-DETAIL.md` → Commands → Actions minutes (a session no
+  longer starts Deploy jobs after a merge; by hand only with nothing new merged, after `pnpm actions:minutes`); SETUP
+  §2.3. No code changed, so no `pnpm check` (workflow and markdown only). Nothing was run on Actions; the $0 budget
+  refuses every run until Jan 1.
+- 12:18 PM PST: the repo is public since Dec 27 (Kyle; `gh api` reads `visibility: public`). GitHub's billing docs list
+  standard runners as free in public repositories and not drawn from the included minutes, so the deploys cost nothing
+  and the Jan 1 wait should be gone; no run has happened since to prove it (the CI thread's first pull-request run will).
+  Safety in a public repo, read only: the workflow runs on a push to `main` or Run workflow (write access only), never on
+  a pull request, so no fork sees a secret; the logs are public now, and the Dec 12 deploy, Dec 11 Set up database and
+  Dec 8 Trigger.dev runs logs show the secrets as *** and nothing else private (env var names only). The PR's text, the
+  workflow's comment and the rules now say so; the 2-minute and 1,600 figures stay for a private repo.
+- 12:38 PM PST, from the tests thread (checked with `gh api`): CI run 52167257711 on PR 312 started by itself at 12:30 PM,
+  got a runner 18 s later and passed (job 12:31:10 to 12:37:46 PM). With December spent and the $0 budget set, so
+  public-repo runs are not refused: merging PR 309 makes the deploys automatic at once.
+
+
 ## HypeSeason off for the offseason — Sun Dec 27, 2026, 10:45-11:30 AM PST: the branch `claude/project-thread-59jjzf`, from main 1955164
 - Kyle: "ok my fantsasy football season hypeseason is over" (10:45 AM). The coordinator read it as "stop it until next
   season" and asked for a pull request he merges. What still ran for HypeSeason that morning (read-only checks): the
@@ -51,6 +81,7 @@ entries as they were written.
   August); a booked cloud read ends unread; the Yahoo executor's pass reads no page; `grade-week` grades it as observe
   (the week's moves expire, no push, no trade ideas or role changes); the weekly report leaves its section out; the
   watchdog stops its roster-import and PC-loop checks. Hawks and Gwinnett code paths are untouched. Tests for each.
+
 
 ## The Dec 22 audit's thread, continued (the deploy of 7182999; the FODS sign-in that fails after a day) — Thu Dec 24, 11:42 AM PST, to Fri Dec 25, 2026, about 12:15 AM PST: the branch `claude/project-thread-85s77t`, restarted from main 7182999
 - Kyle ran the PC deploy ("done", 11:42 AM PST). A read-only check on his PC: `fa-deploy` clean at 7182999, production
