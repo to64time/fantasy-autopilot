@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deliveryFor, exceptions, executorLeases, leagues, openExceptions, recordExecutorVersion, resolveException, snapshots } from "@fa/db";
+import { clearPause, deliveryFor, exceptions, executorLeases, leagues, openExceptions, pause, recordExecutorVersion, resolveException, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { type BookedRun, type Gap, JOB_MISSED, outcomeOf, pcLoopBehindGap, pcLoopQuietGap, recordHeartbeat, runWatchdog, watchdogGaps } from "../src/lib/watchdog";
 
@@ -183,6 +183,15 @@ describe("the watchdog (audit BUG-080)", () => {
     // A fresh import clears it.
     await imported("i2", pt("11:30"));
     expect((await watchdogGaps(db, pt("12:00"), tz)).filter((g) => g.title.startsWith("No Yahoo"))).toEqual([]);
+    // The league paused as a whole (the offseason switch, Dec 27 2026): its rosters are not watched, the global Stop is not that.
+    const stale = pt("12:00", "2026-11-21");
+    expect((await watchdogGaps(db, stale, tz)).filter((g) => g.title.startsWith("No Yahoo"))).toHaveLength(1);
+    const stop = await pause(db, { reason: "Stop", createdBy: "kyle:site" });
+    expect((await watchdogGaps(db, stale, tz)).filter((g) => g.title.startsWith("No Yahoo"))).toHaveLength(1);
+    await clearPause(db, stop);
+    const off = await pause(db, { leagueId: "hypeseason", reason: "offseason", createdBy: "kyle:site" });
+    expect((await watchdogGaps(db, stale, tz)).filter((g) => g.title.startsWith("No Yahoo"))).toEqual([]);
+    await clearPause(db, off);
     // Out of season (no NFL plan in 8 days): quiet however old the import.
     expect((await watchdogGaps(db, pt("12:00", "2026-12-01"), tz)).filter((g) => g.title.startsWith("No Yahoo"))).toEqual([]);
   });
@@ -328,6 +337,11 @@ describe("the PC loop's own gaps (audit R-07, X-01)", () => {
     await runWatchdog(db, { now: pt("08:01"), tz, notify: async (g) => told.push(g) });
     await runWatchdog(db, { now: pt("11:00"), tz, notify: async (g) => told.push(g) });
     expect(told.filter((g) => g.title === "Your PC's Yahoo loop is not running")).toHaveLength(1);
+    // The league paused as a whole (the offseason switch): its loop is not watched.
+    const off = await pause(db, { leagueId: "hypeseason", reason: "offseason", createdBy: "kyle:site" });
+    expect(await quiet(pt("11:00"))).toEqual([]);
+    await clearPause(db, off);
+    expect(await quiet(pt("11:00"))).toHaveLength(1);
     // A pass clears it.
     await lease(db, "pc:DESKTOP:400", pt("11:05"));
     expect(await quiet(pt("11:10"))).toEqual([]);

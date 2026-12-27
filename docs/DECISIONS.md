@@ -1352,6 +1352,14 @@ Kept verbatim so nothing of the old wording is lost.
   lineups, IR and roster moves, two-way switches, tenders and the restructure stay one tap; Reject, Done and Skip
   never ask twice. `@fa/core` `SECOND_TAP_TYPES`, `docs/ARCHITECTURE.md` → Act from the site.
 
+**Dec 27** (Sun, 10:45-10:50 AM PST; the thread "Turn off HypeSeason for the offseason")
+- "ok my fantsasy football season hypeseason is over", then his card **"Pause it now"** on "Pause HypeSeason now and
+  keep it off until next season?" (beside it: today's lineup asks and lock checks stop; the pull request also stops its
+  bookings, cloud reads and Tuesday grade; Unpause undoes it). Paused at 10:51 AM: everything in the league, on
+  `/l/hypeseason/settings` (one `pauses` row, nothing deleted). A league's own whole-league pause is the NFL offseason
+  switch (`@fa/db` `ownLeaguePause`; `docs/RULES-IN-DETAIL.md` → HypeSeason). Replaces, for the offseason, the Dec 23
+  reading of "dont worry about hype season" (lineup automation left running).
+
 **Dec 27** (Sun, 10:47-10:48 AM PST; the project chat, then the thread "Deploy automatically without my PC")
 - "is there a way to make it run without having to do manual deploy all the time". Told that GitHub can deploy on each
   merge, about 2 of the 2,000 free Actions minutes a run, with December's minutes spent and his $0 budget refusing runs

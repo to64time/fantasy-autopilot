@@ -68,6 +68,24 @@ describe("executor pass (PC and cloud)", () => {
     await close();
   });
 
+  it("a league paused as a whole reads no Yahoo page: no re-import, no sign-in check; its approved move waits (the offseason switch)", async () => {
+    const { db, close } = await setup();
+    await pause(db, { leagueId: "hypeseason", reason: "offseason", createdBy: "kyle:site" });
+    await raiseException(db, { leagueId: "hypeseason", kind: "login-challenge", message: "Yahoo asked for a login" });
+    const gets: string[] = [];
+    const inner = browserThatSaves();
+    const browser: PassContext["browser"] = { get: async (u) => (gets.push(u), inner.get(u)), post: (u, b) => inner.post(u, b) };
+    const lines: string[] = [];
+    const r = await runPass(ctx(db, browser, "pc:host:1", lines), { week: 5, reimportHours: 6 });
+    expect(r).toMatchObject({ outcome: "done", imported: 0 });
+    expect(gets).toEqual([]);
+    expect(inner.posts).toEqual([]);
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    expect((await db.select().from(snapshots)).filter((s) => s.kind === "roster-import")).toEqual([]);
+    expect(lines.join("\n")).toMatch(/the league is paused \(offseason\): no Yahoo page read/);
+    await close();
+  });
+
   it("does nothing while the other executor holds the lease: no page load, no post, the move stays approved", async () => {
     const { db, close } = await setup();
     await acquireLease(db, "hypeseason", "pc:host:1");

@@ -6,7 +6,7 @@
  * roster).
  */
 import { readFileSync } from "node:fs";
-import { type Db, type LeagueRegistry, type LeagueSettings, actions, autopilotDecisions, globalStop, leagues, snapshots } from "@fa/db";
+import { type Db, type LeagueRegistry, type LeagueSettings, actions, autopilotDecisions, globalStop, leagues, ownLeaguePause, snapshots } from "@fa/db";
 import { type HawksCalendar, parseHawksCalendar } from "@fa/planner/nba-calendar";
 import type { FinishOdds, FinishPick } from "@fa/planner/nba-finish-odds";
 import { TANK_KIND, type TankSnapshot } from "@fa/planner/nba-tank";
@@ -96,7 +96,10 @@ export async function gatherWeeklyReport(db: Db, now: Date, warn: (m: string, d?
   let nfl: WeeklyReportInput["nfl"];
   const nflRow = leagueRows.find((l) => l.sport === "nfl");
   const reg = nflRow?.registry as LeagueRegistry | null | undefined;
-  if (nflRow && reg?.myTeam != null) {
+  // A league paused as a whole (the offseason switch, `ownLeaguePause`; Dec 27 2026) is left out: its last plan is a
+  // finished season's. Its moves still waiting, if any, stay in the waiting list.
+  const nflOff = nflRow ? await part("nfl pause", () => ownLeaguePause(db, nflRow.id)) : undefined;
+  if (nflRow && reg?.myTeam != null && !nflOff) {
     const plan = await part("nfl plan", () => fields<{ period: { week?: number } | null; winProbability: number | null; playoffs: ReportNflPlan["playoffs"] | null }>(db, nflRow.id, "plan", ["period", "winProbability", "playoffs"]));
     const week = plan?.payload.period?.week;
     const pair = week !== undefined ? (reg.schedule[String(week)] ?? []).find(([a, b]) => a === reg.myTeam || b === reg.myTeam) : undefined;

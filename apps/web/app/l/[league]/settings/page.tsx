@@ -195,7 +195,7 @@ export default async function Settings({ params, searchParams }: { params: Promi
           <label className="field">Why (optional)<input name="reason" maxLength={200} placeholder="paused on the site" /></label>
           <div className="row" style={{ alignSelf: "end" }}><button type="submit" className="btn">Pause</button></div>
         </form>
-        <p className="notes">A paused move is neither alerted nor made. Pausing lineups also stops the plan runs for this league{l.sport === "nfl" ? ", and with them the pickup alerts" : ""}.</p>
+        <p className="notes">A paused move is neither alerted nor made. Pausing lineups also stops the plan runs for this league{l.sport === "nfl" ? ", and with them the pickup alerts" : ""}.{l.sport === "nfl" ? " Everything in this league is the offseason switch: nothing is booked for it, no Yahoo page is read, the Tuesday grade sends nothing and the Sunday report leaves it out until you Unpause." : ""}</p>
       </section>
 
       {l.sport === "nfl" ? <ScansSection leagueId={l.id} scans={scans} /> : null}

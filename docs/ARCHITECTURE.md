@@ -1147,7 +1147,11 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   expiry. `raiseException` gains `dedupeSince` (the watchdog: a gap Kyle cleared stays cleared 3 days) and `dedupeOn`
   (one `push-channel-failed` per channel whatever the error says); such an exception closes once its channel is no
   longer configured (`configured` on a push outcome). `pause` is idempotent; `clearPause` and `resolveException` act on
-  an active / open row only and return whether they did; `markNoticesSent` only marks unsent rows. Read requests dedupe
+  an active / open row only and return whether they did; `ownLeaguePause` (Dec 27 2026) is a league's own whole-league
+  pause, never the global Stop or one move type: the NFL offseason switch, read by the daily planner (nothing booked;
+  from August, `lib/bookings.ts` `pausedSeasonReminder` once a season), `yahoo-cloud` (a booked read ends unread), the
+  Yahoo executor's `runPass` (no re-import, no sign-in check), `grade-week` (graded as observe: no push, no trade ideas),
+  the weekly report (no HypeSeason section) and the watchdog (no roster-import or PC-loop gap); `markNoticesSent` only marks unsent rows. Read requests dedupe
   while pending or running, closing stale ones inline. `readRegistry` tolerates one bad row.
 - **`@fa/core` / `@fa/notify`:** `canonicalJson` throws on anything that is not plain JSON; `PlatformId` names
   `fantrax`. Slack and ntfy pushes time out after 10 s; `composeAlert` takes `tags`; an alert whose approval link would
