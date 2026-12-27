@@ -167,8 +167,10 @@ export async function movesPlanRecent(db: Db, now: Date): Promise<{ market: Mark
  * is not; `start` triggers the task with a key for the day in the global scope (a plain string from inside a task is
  * scoped to that run in Trigger.dev v4: the desk's hourly runs, PR #246). From 11 AM PT it starts without it (audit
  * R-12: one failed desk read no longer stops the day's bids): on the newest read with the roster inside the run's
- * 30-hour limit, or, with none, so the run says once that no bid is planned today (audit R-02). A pass that stopped
- * part way is started again under a key of its own (`-r1`, `-r2`), since the day's key already ran.
+ * 30-hour limit, or, with none, so the run says once that no bid is planned today (audit R-02). Such a start has a key
+ * of its own (`-nodesk`): when it finds no read with the roster and stops, today's desk read coming in later (a FODS
+ * sign-in cleared at 10:46 AM, read at 11:43 on Dec 27 2026) still starts the day's run under the day's key. A pass
+ * that stopped part way is started again under a key of its own (`-r1`, `-r2`), since the day's key already ran.
  */
 export async function startBaseballMovesIfDue(db: Db, now: Date, start: (key: string) => Promise<unknown>, plan: () => OffseasonMovesPlan = offseasonMovesConfig): Promise<string | undefined> {
   const day = pacificDay(now);
@@ -179,8 +181,10 @@ export async function startBaseballMovesIfDue(db: Db, now: Date, start: (key: st
   const passes = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.leagueId, GWINNETT), eq(snapshots.kind, MOVES_PLAN_KIND), eq(snapshots.periodKey, day)));
   if (passes.some((p) => (p.payload as { complete?: boolean } | null)?.complete !== false)) return undefined;
   if (passes.length > MOVES_RETRIES) return undefined;
-  if (!(await deskReadToday(db, now, p.season)) && pacificHour(now) < WITHOUT_DESK_FROM_HOUR) return undefined;
-  const key = passes.length ? `baseball-moves-${day}-r${passes.length}` : `baseball-moves-${day}`;
+  const withDesk = await deskReadToday(db, now, p.season);
+  if (!withDesk && pacificHour(now) < WITHOUT_DESK_FROM_HOUR) return undefined;
+  const base = withDesk ? `baseball-moves-${day}` : `baseball-moves-${day}-nodesk`;
+  const key = passes.length ? `${base}-r${passes.length}` : base;
   await start(key);
   return key;
 }
