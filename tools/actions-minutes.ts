@@ -4,7 +4,8 @@
  * Deploy jobs or Set up database (CLAUDE.md → Commands → Actions minutes).
  *   pnpm actions:minutes [--month 2026-12] [--repo to64time/fantasy-autopilot]
  * The free plan's 2,000 minutes a month are for the whole GitHub account: other repositories count against them too,
- * and only GitHub → Settings → Billing shows the account's total.
+ * and only GitHub → Settings → Billing shows the account's total. While this repository is public (since Dec 27 2026),
+ * its runs on GitHub's standard runners are free and count against none of them: the count is then for information.
  */
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
@@ -49,4 +50,11 @@ for (const row of result.byWorkflow) {
   console.log(`  ${row.workflow.padEnd(20)} ${String(row.minutes).padStart(5)} min  ${row.runs} runs${free}`);
 }
 if (result.running) console.log(`  (${result.running} job(s) still running, counted to now)`);
-console.log("The free plan's 2,000 a month are for the whole account; GitHub → Settings → Billing shows its total.");
+// GitHub's billing docs: standard GitHub-hosted runners are free in public repositories.
+const isPublic = gh<{ private: boolean }>(`repos/${repo}`).private === false;
+console.log(
+  isPublic
+    ? "This repo is public: its runs on GitHub's standard runners are free while it stays public and use none of the\n" +
+        "account's 2,000 (the total above still lists runs from while it was private). Nothing to stop or ask Kyle about."
+    : "The free plan's 2,000 a month are for the whole account; GitHub → Settings → Billing shows its total.",
+);
