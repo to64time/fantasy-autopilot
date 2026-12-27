@@ -14,6 +14,8 @@ entries as they were written.
   the start after the 11:43 read was the same key and Trigger.dev ran nothing.
 - Fix: a start without today's read uses `baseball-moves-<date>-nodesk` (retries `-nodesk-r1`), leaving the day's key to
   the read that comes in later. Test: the no-read start stops with no plan, the late read, the day's key starts.
+- PR 311, for Kyle's merge. Since PR 309 the merge deploys itself; Dec 27's key was spent by the old code, so the first
+  bid run on it is Dec 28.
 
 ## Pull request tests back on — Sun Dec 27, 2026, 12:17 PM PST to about 1:15 PM PST: the branch `claude/project-thread-ufvpkl`, from main 648269d
 - Kyle: "This repo is public since Dec 27 2026, so GitHub's standard Linux machines are free here. Turn the tests back

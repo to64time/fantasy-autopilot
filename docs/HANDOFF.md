@@ -47,8 +47,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   of the 11 targets. Fixed in PR 301, live since Dec 24, 10:20 AM PST; the first plan (about 9 AM PST) after FODS lets the
   cloud in should show Sale and Bohm for his Approve and close the `baseball-market-unread` notice. Dec 27 had none either:
   the 11:10 AM start found no desk read (the hold) and spent the day's key, so the 11:43 AM read started nothing. The fix
-  (a start without today's read has a key of its own) is on `claude/project-thread-fw7vcs`, for his merge and the same
-  deploy as PR 308.
+  (a start without today's read has a key of its own) is PR 311, for his merge; the merge deploys itself (PR 309). The
+  day's key was already spent, so its first run is the next morning.
 - **The Hawks' Pick Ledger has had no good read since Mon Dec 21, 11:39 PM PST** (FODS reworded a protected pick's terms).
   The fix (PR 299) is live and has not met the site yet: the sign-in hold came first. The old read ran out on Dec 24 at
   11:39 PM; until the next good one, swap and protected-pick ideas stop and a pick already tied up in another deal can be
