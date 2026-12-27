@@ -316,7 +316,7 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
   a month are for his whole GitHub account. Nothing the teams rely on runs on Actions (every scheduled job is
   Trigger.dev, the site is Vercel, the daily GM session a claude.ai scheduled task): Actions only puts the jobs live
   (Deploy jobs, about 2 minutes), applies migrations (Set up database, under 1), lists Trigger.dev runs (under 1) and
-  runs CI by hand (about 14). `pnpm actions:minutes [--month YYYY-MM]` counts this repo's month as GitHub bills it
+  runs CI (about 14 a run; when: the CI bullet above). `pnpm actions:minutes [--month YYYY-MM]` counts this repo's month as GitHub bills it
   (each job rounded up to a whole minute; it reads with `gh`, which costs nothing).
   **Deploy jobs starts by itself** (Kyle, Dec 27 2026: "is there a way to make it run without having to do manual deploy
   all the time"; before that, Dec 11 to Dec 27, a session started it by hand once after each batch): a push to `main`
