@@ -272,7 +272,7 @@ function franchiseWords(s: string): string[] {
  * words also the last two run together ("Portland Trail Blazers" → "blazers", "trailblazers"). Nicknames under four
  * letters are not used.
  */
-function teamKeys(t: TalkTeam): { full: string; nicks: string[] } {
+function teamKeys(t: Pick<TalkTeam, "name">): { full: string; nicks: string[] } {
   const w = franchiseWords(t.name);
   const nicks = [w[w.length - 1] ?? "", ...(w.length >= 3 ? [w.slice(-2).join("")] : [])].filter((n) => n.length >= 4);
   return { full: w.join(""), nicks };
@@ -293,7 +293,7 @@ function spells(words: readonly string[], key: string): boolean {
 }
 
 /** The franchises a text names on whole words: the whole name, or (with `nicknames`) a nickname. */
-function teamsNamed(words: readonly string[], teams: readonly TalkTeam[], nicknames: boolean): TalkTeam[] {
+function teamsNamed<T extends Pick<TalkTeam, "name">>(words: readonly string[], teams: readonly T[], nicknames: boolean): T[] {
   return teams.filter((t) => {
     const k = teamKeys(t);
     return spells(words, k.full) || (nicknames && k.nicks.some((n) => spells(words, n)));
@@ -551,7 +551,7 @@ export interface FeedDeal {
 }
 
 /** The one franchise a name spells: the whole name first ("LA Clippers" is the Los Angeles Clippers), else one nickname. */
-function teamNamed(s: string, teams: readonly TalkTeam[]): TalkTeam | undefined {
+export function teamNamed<T extends Pick<TalkTeam, "name" | "shortName">>(s: string, teams: readonly T[]): T | undefined {
   const w = franchiseWords(s);
   if (!w.length) return undefined;
   const full = teamsNamed(w, teams, false);

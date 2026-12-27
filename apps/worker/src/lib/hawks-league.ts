@@ -13,6 +13,7 @@
 import { type DeadlinePitches, PITCHES_PER_NIGHT, journalPitches } from "./trade-agent";
 import { buildDeadlineBoard, deadlinePitches, deadlinePlanConfig, offerState, saveDeadlineBoard } from "./hawks-deadline";
 import { leagueMarketTrades, tradePasses } from "./trade-market";
+import { buildScouting, saveScouting } from "./hawks-scouting";
 import { readFileSync } from "node:fs";
 import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRostersTeam, rereadCapTables } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
@@ -638,11 +639,13 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
         // The deadline plan (Kyle, Dec 6 2026: the week-by-week sell plan to Jan 15): its board, and its due targets
         // ahead of the brainstorm's ideas. A failure here never costs the brainstorm's pitches.
         let deadline: DeadlinePitches | undefined;
+        let boardNow: Awaited<ReturnType<typeof buildDeadlineBoard>> | undefined;
         // The open conversations, as the deadline board reads them: the brainstorm's pitches skip those teams too (audit D-26).
         const rowsNow = talkNow ? talkRows(talkNow, await offerCloses(db), deps.now) : [];
         const { busyTeams } = offerState(rowsNow, deps.now);
         try {
           const board = buildDeadlineBoard(brainstormCtx!, { plan: deadlinePlanConfig(), pitched: await deadlinePitches(db), rows: rowsNow, max: PITCHES_PER_NIGHT, passes });
+          boardNow = board;
           await saveDeadlineBoard(db, board, deps.now);
           const by = new Map(board.players.flatMap((p) => p.targets.map((t) => [t, p.name] as const)));
           // Each due target's tank cost (the tank tracker): its players by name on tonight's rosters, played out.
@@ -652,7 +655,17 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
         } catch (e) {
           brainstormNote += `; deadline plan failed: ${(e as Error).message}`;
         }
-        brainstormNote += `; ${await journalPitches(db, snap, deps.now, { ...(talkNow ? { talk: talkNow } : {}), owners: slackConfig().owners, busyTeams }, undefined, deadline)}`;
+        // The scouting reports on the other GMs (Kyle, Dec 27 2026: "Hawks GM scouting reports"; docs/GM-SCOUTING.md):
+        // the GMs pages, and the trade agent's aim. A failure here never costs the pitches.
+        let scouting: Awaited<ReturnType<typeof buildScouting>> | undefined;
+        try {
+          scouting = await buildScouting(db, brainstormCtx!, { snap, ...(boardNow ? { deadline: boardNow } : {}), ...(talkNow ? { talk: talkNow } : {}), rows: rowsNow, passes });
+          await saveScouting(db, scouting, date, deps.now);
+          brainstormNote += `; scouting: ${scouting.reports.length} teams, ${scouting.trades} league trades`;
+        } catch (e) {
+          brainstormNote += `; scouting failed: ${(e as Error).message}`;
+        }
+        brainstormNote += `; ${await journalPitches(db, snap, deps.now, { ...(talkNow ? { talk: talkNow } : {}), owners: slackConfig().owners, busyTeams, ...(scouting ? { scouting } : {}) }, undefined, deadline)}`;
       } catch (e) {
         brainstormNote += `; trade agent failed: ${(e as Error).message}`;
       }

@@ -1384,3 +1384,10 @@ Kept verbatim so nothing of the old wording is lost.
   this repo's runs are free while it is public and asks no session to stop. Replaces, while the repo is public, Dec 10's
   "no CI on pull requests". `.github/workflows/ci.yml`; CLAUDE.md → Hard rules 8 and Commands → CI;
   `docs/RULES-IN-DETAIL.md` → Commands → CI.
+
+**Dec 27** (Sun, about 1:15 PM PST; the project chat, then the thread "Scout the other Hawks league GMs")
+- After "what more can we build", his pick "Hawks GM scouting reports" on "What should I build next?" ("One page per
+  owner: what they buy, what they turn down and what they need, used to aim your trade pitches"). Built as facts over
+  stored reads, no new model: the reports nudge the trade agent's order a little and add one line to each pitch's push;
+  prices and the Approve on every pitch are unchanged. The reports hold owners' words from Slack, so they live only in
+  the database (`hawks-scouting`) and behind the site's sign-in, never in the repository. `docs/GM-SCOUTING.md`.

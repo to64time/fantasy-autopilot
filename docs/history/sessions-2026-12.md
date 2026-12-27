@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## The GMs' scouting reports — Sun Dec 27, 2026, about 1:15-2:00 PM PST: the branch `claude/project-thread-klbocz`, from main 88dff11
+- Kyle, "what more can we build", then his pick "Hawks GM scouting reports" on the coordinator's card: "One page per
+  owner: what they buy, what they turn down and what they need, used to aim your trade pitches." The coordinator's
+  notes: asks were too high twice, the market-value study failed so prices stay, the repo is public (owner notes only in
+  the database and behind the sign-in), ask before any command on the live database (only read-only lookups were run,
+  through the `fa_lookup` wrapper).
+- Built on what exists: the feed's trades (`parseMarketTrade`; the archive holds 22 since Aug 4 2026, the talk's 30-day
+  window fewer), the buyer screen (12 sellers, 238 deals that night), the league talk (Kyle's sent offers, their offers,
+  inquiries, owners), the open offers list, the price rules' passes, the deadline board, the ledger's waiting pitches.
+- `@fa/planner` `nba/scouting.ts` (pure, 13 tests with made-up teams), `apps/worker` `lib/hawks-scouting.ts` and the
+  sweep's step, the trade agent's nudge and line (a big value gap still wins; deadline targets keep their order), prune
+  30 days, `apps/web` `/l/hawks/league/gms` and `/[team]` under the League tab (the tab groups keep four pages; a test
+  of the tabs counts only top-level pages), a render test, and two GMs addresses in the proxy test (no session: /login).
+- Reachability uses the trade agent's own `pitchRoute` (DMs plus slack.json's owners), so the page never says a pitch
+  can't reach a team the agent can reach.
+- Not done: no dry run on the real snapshots (too large to pull into a chat); the first night's summary line is the
+  check. The archive's trades feed the scouting only, never the price rules (they would add a two-first trade to them).
+- Docs: `docs/GM-SCOUTING.md` (method only, nothing about a real owner), ARCHITECTURE, TRADE-BRAINSTORM, HAWKS-FRONT-
+  OFFICE (League Intelligence), GM-SESSION (a read for one team), HANDOFF, DECISIONS.
+
 ## Session 7o, continued (no bid run on Dec 27: the day's key) — Sun Dec 27, 2026, about 12:15-12:45 PM PST: the branch `claude/project-thread-fw7vcs`, from main 648269d
 - Dec 25's check: no plan. FODS's stored login was refused Dec 24, 5:07 PM PST, so the desk failed at 8:42 AM and the moves
   run never started. Kyle cleared the hold Dec 27 at 10:46 AM PST; the desk read at 11:43 AM. Still no plan: from 11 AM
