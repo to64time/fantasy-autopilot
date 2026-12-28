@@ -16,6 +16,8 @@ the whole report on a page. It **reads only** what the jobs stored and decides n
   page failed that morning (the desk's `missed`; Lehigh Valley's answered 404 on Dec 13) keeps its roster from the read
   before, and the race says so, so the ranks stay out of 30 and the division whole (a team the desk itself carried,
   `carriedFrom`, is named the same way).
+- Each division team is known by its FODS team id too (`leagues/baseball/report.json` `teamIds`), so a team FODS
+  renames keeps its division and its week's change: Scranton's RailRiders became the Highlanders by Dec 27 2026.
 - By hand: Trigger.dev → Tasks → `baseball-report` → Test (empty payload) builds it now.
 
 ## What it says
