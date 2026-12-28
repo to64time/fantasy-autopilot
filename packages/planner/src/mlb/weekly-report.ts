@@ -22,6 +22,8 @@ export interface GwinnettReportConfig {
   /** The league's short name ("AAA"). */
   league: string;
   divisions: Record<string, string[]>;
+  /** Each division team's FODS team id, by its name in `divisions`, so a team FODS renames stays in its division. */
+  teamIds?: Record<string, string>;
   playoffs: { perLeague: number; divisionWinners: number };
   /** Kyle's direction, as he picked it. */
   goal?: string;
@@ -415,7 +417,26 @@ function leagueSection(input: GwinnettReportInput): GwinnettReportSection {
   return { id: "league", title: `${config.league} this week`, headline: head, lines };
 }
 
-export function buildGwinnettReport(input: GwinnettReportInput): GwinnettReport {
+/**
+ * The divisions under the names FODS uses in the newest read: a team whose FODS id (`teamIds`) shows under another name
+ * (FODS renamed Scranton's RailRiders the Highlanders by Dec 27 2026) keeps its place in its division.
+ */
+export function resolveDivisions(divisions: Record<string, string[]>, teamIds: Record<string, string> | undefined, teams: BaseballRosterPage[] | undefined): Record<string, string[]> {
+  if (!teamIds || !teams?.length) return divisions;
+  const byId = new Map(teams.filter((t) => t.teamId).map((t) => [t.teamId!, t.team]));
+  return Object.fromEntries(Object.entries(divisions).map(([d, ts]) => [d, ts.map((t) => (teamIds[t] && byId.get(teamIds[t]!)) || t)]));
+}
+
+/** An earlier read's teams under the newest read's names (matched by FODS team id), so the week's change follows a renamed team. */
+function underNewNames(read: RostersRead | undefined, now: RostersRead | undefined): RostersRead | undefined {
+  if (!read || !now) return read;
+  const byId = new Map(now.teams.filter((t) => t.teamId).map((t) => [t.teamId!, t.team]));
+  return { ...read, teams: read.teams.map((t) => (t.teamId && byId.has(t.teamId) && byId.get(t.teamId) !== t.team ? { ...t, team: byId.get(t.teamId)! } : t)) };
+}
+
+export function buildGwinnettReport(raw: GwinnettReportInput): GwinnettReport {
+  const rostersBefore = underNewNames(raw.rostersBefore, raw.rosters);
+  const input: GwinnettReportInput = { ...raw, ...(rostersBefore ? { rostersBefore } : {}), config: { ...raw.config, divisions: resolveDivisions(raw.config.divisions, raw.config.teamIds, raw.rosters?.teams) } };
   const today = pacificDay(input.now);
   const season = input.values?.season ?? reportSeason(input.now);
   const { config } = input;

@@ -158,6 +158,17 @@ describe("buildGwinnettReport", () => {
 });
 
 describe("the first real run's fixes (Sun Dec 13 2026)", () => {
+  it("keeps a team FODS renamed in its division, by its FODS id, with the week's change", () => {
+    const renamed = (read: typeof rostersNow, name: string) => ({ ...read, teams: read.teams.map((t) => (t.team === "Jacksonville Jumbo Shrimp" ? { ...t, team: name, teamId: "jx" } : t)) });
+    const r = buildGwinnettReport(input({ config: { ...config, teamIds: { "Jacksonville Jumbo Shrimp": "jx" } }, rosters: renamed(rostersNow, "Jacksonville Icemen"), rostersBefore: renamed(rostersBefore, "Jacksonville Jumbo Shrimp") }));
+    const race = lines(r, "race");
+    expect(head(r, "race")).toBe("NL East: 2nd, 110 behind Jacksonville Icemen (350 vs 460); no change this week.");
+    expect(race).toContain("1. Jacksonville Icemen: 460, 3rd of 8, +40 this week.");
+    expect(race).toContain("Jacksonville Icemen: added Jax Closer (40).");
+    // (The small test league leaves other teams unread; none of those lines may name either Jacksonville.)
+    expect(race.filter((l) => (l.startsWith("No roster on record") || l.startsWith("Not in this read")) && l.includes("Jacksonville"))).toEqual([]);
+  });
+
   it("keeps a team whose roster page failed this morning, from the read before, and says so", () => {
     const noLehigh = { ...rostersNow, teams: rostersNow.teams.filter((t) => t.team !== "Lehigh Valley IronPigs") };
     const r = buildGwinnettReport(input({ rosters: noLehigh }));

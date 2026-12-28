@@ -6,6 +6,17 @@ entries as they were written.
 
 ---
 
+## Session 6k, continued again (the Sunday report on the new code) — Sun Dec 27, 2026, about 6:45 PM PST: the branch `claude/project-thread-51k1cx`
+- Dec 20's report ran on the old code (no deploy since Dec 12: GitHub refused Deploy jobs at the $0 Actions budget):
+  29 teams again. The PC deploy of Dec 21 (Trigger.dev 20261222.1, main c32b14b) put #253, #246 and the $274M ceiling
+  live. Dec 27's report: 30 teams (Lehigh Valley read again), the ceiling $274M ($71.1M of room), NL East 2nd, 486
+  behind Jacksonville on the Dec 24 values, no rollover losses.
+- One fault: "No roster on record for Scranton-Wilkes Barre RailRiders". FODS renamed the team the Highlanders (same id
+  659d024a), so the AL East lost a team by name. Fixed: `report.json` `teamIds` (all 30, from the Dec 27 read) and
+  `resolveDivisions` / `underNewNames` in the report, so a renamed team keeps its division and its week's change.
+
+---
+
 ## The GMs' scouting reports — Sun Dec 27, 2026, about 1:15-2:00 PM PST: the branch `claude/project-thread-klbocz`, from main 88dff11
 - Kyle, "what more can we build", then his pick "Hawks GM scouting reports" on the coordinator's card: "One page per
   owner: what they buy, what they turn down and what they need, used to aim your trade pitches." The coordinator's
