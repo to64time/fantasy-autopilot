@@ -8,7 +8,7 @@ import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { parseScrape, rosterFromScrape, type ImportedPlayer } from "@fa/connector-manual";
 import { leagues, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
@@ -47,8 +47,16 @@ const cfg: LeagueConfig = { id: leagueFile.id, myTeam: leagueFile.myTeam, rulese
 let rawDir: string;
 let handle: Awaited<ReturnType<typeof openMemoryDb>>;
 const teams = new Map<number, ImportedPlayer[]>();
+// No network in this file (audit Dec 27 2026, BUG-077): a cache miss, say under a clock shifted 30 minutes past the
+// files' copy time, used to GET the live files and pass on the cached fallback. Now every GET is refused and counted,
+// and a test that tried one fails.
+const fetched: string[] = [];
 
 beforeAll(async () => {
+  vi.stubGlobal("fetch", async (url: unknown) => {
+    fetched.push(String(url));
+    throw new Error(`context.test.ts makes no network request (GET ${String(url)})`);
+  });
   rawDir = mkdtempSync(join(tmpdir(), "fa-worker-"));
   for (const [name, src] of Object.entries(cacheFiles)) copyFileSync(`${root}${src}`, join(rawDir, name));
   process.env.DATA_RAW_DIR = rawDir;
@@ -66,7 +74,11 @@ beforeAll(async () => {
     payload: { rosters: Object.fromEntries([...teams].map(([t, ps]) => [String(t), ps])), standings: { "6": { record: { wins: 2, losses: 2, ties: 0 }, pointsFor: 414.6, waiverPriority: 9 }, "4": { record: { wins: 3, losses: 1, ties: 0 }, pointsFor: 450.2 } } },
   });
 });
+afterEach(() => {
+  expect(fetched.splice(0), "a cache file was missed, so the test tried the network").toEqual([]);
+});
 afterAll(async () => {
+  vi.unstubAllGlobals();
   await handle.close();
   rmSync(rawDir, { recursive: true, force: true });
 });

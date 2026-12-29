@@ -33,14 +33,14 @@
 import { type Db, type ExecutorVersion, exceptions, executorLeases, latestExecutorVersion, openPostgres, ownLeaguePause, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { localInstant, localParts } from "@fa/planner";
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 
 export const HEARTBEAT_KIND = "job-heartbeat";
 export const JOB_MISSED = "job-missed";
 /** The jobs whose runs the watchdog checks; others may record heartbeats too. */
-export const WATCHED_RUNS = ["plan-and-alert", "hawks-daily", "gwinnett-lineup", "lineup-lock-check"] as const;
+export const WATCHED_RUNS = ["plan-and-alert", "hawks-daily", "gwinnett-lineup", "lineup-lock-check", "weekly-report", "baseball-report"] as const;
 /** What a watched run is called in a gap. A task not listed goes by its id. */
-export const RUN_LABELS: Readonly<Record<string, string>> = { "hawks-daily": "Hawks plan", "plan-and-alert": "NFL plan", "gwinnett-lineup": "Gwinnett lineup", "lineup-lock-check": "Lock check" };
+export const RUN_LABELS: Readonly<Record<string, string>> = { "hawks-daily": "Hawks plan", "plan-and-alert": "NFL plan", "gwinnett-lineup": "Gwinnett lineup", "lineup-lock-check": "Lock check", "weekly-report": "Sunday GM report", "baseball-report": "Sunday Gwinnett report" };
 
 /**
  * A feed the watchdog follows by its own heartbeats (audit R-04): a task with no booking, started by another job on a
@@ -76,7 +76,12 @@ export const RUN_GRACE_MS = 30 * 60_000;
  * … except a run whose warning must land before its event (audit R-19): the lock checks run 30 and 10 minutes before a
  * kickoff, so a missed one is told at the next quarter hour, not after the lock.
  */
-export const RUN_GRACE_BY_TASK: Readonly<Record<string, number>> = { "lineup-lock-check": 5 * 60_000 };
+export const RUN_GRACE_BY_TASK: Readonly<Record<string, number>> = {
+  "lineup-lock-check": 5 * 60_000,
+  // The Sunday reports (audit BUG-029) take two tries: told once both had their hour, the whole late window.
+  "weekly-report": 60 * 60_000,
+  "baseball-report": 60 * 60_000,
+};
 /** … and its heartbeat counts when it is this close to the booked time. */
 export const RUN_EARLY_MS = 5 * 60_000;
 export const RUN_LATE_MS = 60 * 60_000;
@@ -88,6 +93,14 @@ export const SWEEP_MAX_AGE_MS = 30 * 3_600_000;
 export const ROSTER_IMPORT_MAX_AGE_MS = 24 * 3_600_000;
 /** An NBA league is in season when a Hawks plan run finished within this long. */
 export const IN_SEASON_MS = 48 * 3_600_000;
+/** The nightly FODS reads watched in season (audit BUG-026), and how old one may be (the pickups' own limit). */
+export const NIGHTLY_FODS_READS: ReadonlyArray<{ kind: string; label: string; stops: string }> = [
+  { kind: "fods-fa-pool", label: "free-agent pool", stops: "pickup offers stop" },
+  { kind: "fods-gleague-fa", label: "G-League page", stops: "the G-League plan bids on an old page" },
+];
+export const NIGHTLY_FODS_MAX_AGE_MS = 36 * 3_600_000;
+/** The open exceptions that have told Kyle the nightly FODS reads stopped: the sign-in hold, the reads' own failure. */
+export const FODS_STOP_TOLD = ["fods-login-required", "fods-nightly-read-failed"];
 /** Watchdog exceptions older than this are closed. */
 export const CLOSE_AFTER_MS = 3 * 86_400_000;
 
@@ -275,6 +288,33 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
       .limit(1);
     if (!maps.length) {
       gaps.push({ leagueId, title: "The nightly league map did not run", message: `No league map (hawks-league) in the 30 hours before ${today}: the map, the trade ideas, the brainstorm and the free agents are a night old or more.` });
+    }
+  }
+  // The nightly FODS reads the pickups and the G-League plan stand on (audit Dec 27 2026, BUG-026), for an NBA league
+  // in season: one older than 36 hours is a gap, named by the newest read (one per stale stretch). Not while FODS's
+  // sign-in hold or the nightly read's own failure is open: that stop was told when it opened.
+  if (nbaLeagues.size) {
+    const [told] = await db
+      .select({ id: exceptions.id })
+      .from(exceptions)
+      .where(and(inArray(exceptions.kind, FODS_STOP_TOLD), eq(exceptions.status, "open")))
+      .limit(1);
+    for (const leagueId of told ? [] : nbaLeagues) {
+      for (const read of NIGHTLY_FODS_READS) {
+        const [newest] = await db
+          .select({ at: snapshots.fetchedAt })
+          .from(snapshots)
+          .where(and(eq(snapshots.leagueId, leagueId), eq(snapshots.kind, read.kind)))
+          .orderBy(desc(snapshots.fetchedAt))
+          .limit(1);
+        // A league that never read it is not watched here (nothing to go stale).
+        if (!newest || now.getTime() - newest.at.getTime() <= NIGHTLY_FODS_MAX_AGE_MS) continue;
+        gaps.push({
+          leagueId,
+          title: `FODS's ${read.label} is not being read`,
+          message: `${leagueId}: no read of FODS's ${read.label} (${read.kind}) since ${clock(newest.at, tz)} PT on ${localParts(newest.at, tz).date}: ${read.stops}. The nightly read (hawks-cap, 10:40 PM) tries again.`,
+        });
+      }
     }
   }
   // The NFL roster imports (Yahoo's pages read by the PC executor): told once per stale stretch and league.

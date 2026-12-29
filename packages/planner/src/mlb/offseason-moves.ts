@@ -303,6 +303,14 @@ export function tendersNotOnPayroll(plan: Pick<OffseasonMovesPlan, "season" | "t
  * a high bid FODS shows as Gwinnett's, a confirmed bid FODS does not show as beaten. The targets of the plan by the
  * morning's market read; players outside the plan by the ledger alone (the pickups' bids). Whatever their order.
  */
+/**
+ * What a target Gwinnett won costs a year until FODS's roster page carries his salary: his confirmed bid's AAV, else
+ * (a bid made by hand on FODS) the plan's price.
+ */
+function wonAav(rows: readonly LedgerBid[], planAav: number): number {
+  return rows.find((r) => r.status === "confirmed")?.aav ?? planAav;
+}
+
 export function bidsOut(plan: Pick<OffseasonMovesPlan, "bids" | "team" | "season">, state: Pick<OffseasonState, "now" | "bids" | "market" | "contracts">): Map<string, number> {
   const out = new Map<string, number>();
   const now = state.now.getTime();
@@ -317,9 +325,15 @@ export function bidsOut(plan: Pick<OffseasonMovesPlan, "bids" | "team" | "season
     const rows = newestFirst(key);
     const last = rows[0];
     const m = state.market.find((x) => nameKey(x.player) === key);
-    // Signed: with Gwinnett his contract is on FODS's payroll (his page says so, or Gwinnett's roster page carries his
-    // salary for the season: audit D-05); with anyone else the bid is over.
-    if (m?.fantasyTeam || signed(key)) continue;
+    // On Gwinnett's roster page with his salary: his contract is on FODS's payroll (audit D-05). Signed with anyone
+    // else: the bid is over.
+    if (signed(key)) continue;
+    if (m?.fantasyTeam) {
+      // His page shows Gwinnett, but the desk read's roster (and so its Total Payroll) is from before he signed (audit
+      // Dec 27 2026, BUG-001): his price counts here until a desk read lists him with a salary.
+      if (nameKey(m.fantasyTeam) === nameKey(plan.team.name)) out.set(key, wonAav(rows, b.aav));
+      continue;
+    }
     if (last && OPEN.has(last.status)) {
       out.set(key, last.aav);
       continue;
@@ -409,8 +423,10 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
     // On Gwinnett's roster page with a salary for the season: won, his contract is on FODS's payroll (audit D-05).
     const signedHere = isNum(contractOf(b.player)?.[String(plan.season)]);
     if (m?.fantasyTeam || signedHere) {
-      // Signed: with Gwinnett, his contract is on FODS's payroll already; with anyone else, he is gone.
-      if (signedHere || nameKey(m!.fantasyTeam!) === nameKey(plan.team.name)) wait(`signed with ${plan.team.name}`, 0);
+      // Signed: with Gwinnett, his contract is on FODS's payroll already once the roster page carries his salary, and
+      // held here until then (audit BUG-001; `bidsOut` counts it); with anyone else, he is gone.
+      if (signedHere) wait(`signed with ${plan.team.name}`, 0);
+      else if (nameKey(m!.fantasyTeam!) === nameKey(plan.team.name)) wait(`signed with ${plan.team.name}; held at ${money(own || wonAav(rows, b.aav))} a year until FODS's roster page carries his salary`, wonAav(rows, b.aav));
       else {
         if (replaceable) out.supersede.push({ id: replaceable.id!, player: b.player, why: `${m!.fantasyTeam} signed him: the ask is moot` });
         gone(`signed with ${m!.fantasyTeam}: lost`);

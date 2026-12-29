@@ -1001,9 +1001,18 @@ export interface FantraxPeriodCheck {
   endAt: string;
   startDay: string;
   endDay: string;
-  /** The planned day lies within the stamps' Eastern days (ends included). */
+  /** The Eastern day the period is for, under `FANTRAX_PERIOD_STAMP_LAG_MS`. */
+  periodDay: string;
+  /** The planned day is the period's own: its midday lies in the stamps moved on by the lag, the end left out. */
   contains: boolean;
 }
+
+/**
+ * How far Fantrax's period stamps run behind the day they are for, as Kyle's Oct 21 2026 capture showed: the period for
+ * Eastern day D reads D-1 00:00 to D 00:00 Eastern. One named convention (audit Dec 27 2026, BUG-057): the check used
+ * the stamps' own days with both ends in, so a plan for D-1 also read as contained.
+ */
+export const FANTRAX_PERIOD_STAMP_LAG_MS = 86_400_000;
 
 /**
  * Fantrax's displayed lineup period (`displayedStartDate` / `displayedEndDate`) against the planned day (audit H-01: the
@@ -1018,7 +1027,12 @@ export function fantraxPeriodCheck(roster: Pick<FantraxRoster, "periodStartMs" |
   const end = new Date(roster.periodEndMs);
   const startDay = easternDay(start);
   const endDay = easternDay(end);
-  return { planned, startAt: start.toISOString(), endAt: end.toISOString(), startDay, endDay, contains: startDay <= planned && planned <= endDay };
+  const lag = FANTRAX_PERIOD_STAMP_LAG_MS;
+  // Midday on each side, so a daylight-saving hour moves neither day.
+  const periodDay = easternDay(new Date((roster.periodStartMs + roster.periodEndMs) / 2 + lag));
+  const midday = Date.parse(`${planned}T12:00:00-05:00`);
+  const contains = roster.periodStartMs + lag <= midday && midday < roster.periodEndMs + lag;
+  return { planned, startAt: start.toISOString(), endAt: end.toISOString(), startDay, endDay, periodDay, contains };
 }
 
 /** Pure: the day's plan from a roster and the sources. */

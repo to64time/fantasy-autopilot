@@ -21,6 +21,7 @@ import { pacificDay } from "@fa/planner";
 import { type BidMarketRead, type BidWatchConfig, type BidWatchSettings, bidWatchPush, overlayMarket, passDue } from "@fa/planner/mlb-bid-watch";
 import { type OffseasonMovesPlan, nameKey, offseasonOver, planOffseasonMoves } from "@fa/planner/mlb-offseason-moves";
 import { bidWatchConfig, bookEndGame, cancelSuperseded, latestWatch, pacificMonthStart, readBidMarket, saveWatch, tryWatch, watchContext, watchPasses } from "./baseball-bid-watch";
+import { noteFodsSignIn } from "./fods-session";
 import { type BaseballMovesDeps, DESK_MAX_AGE_MS, ledgerMoves, movesPlanRecent, movesPlanToday, movesRunToday, offseasonMovesConfig, recordOffseasonMoves, usableDeskRead } from "./baseball-moves";
 
 export interface BidWatchPassDeps {
@@ -133,7 +134,13 @@ export async function runBidWatchPass(db: Db, deps: BidWatchPassDeps): Promise<B
   try {
     read = await readBidMarket(fods, plan.fodsLeagueId, () => now);
   } catch (e) {
-    if (e instanceof LoginRequiredError) return none("FODS asked for a sign-in the stored login did not get past: the morning's run reports it");
+    if (e instanceof LoginRequiredError) {
+      // The sign-in hold, as the executors' sends open it (audit Dec 27 2026, BUG-027): the morning's run had read FODS
+      // already, so nothing else would say so; one push when the hold opens.
+      const hold = await noteFodsSignIn(db, e, { waiting: "Gwinnett's bid watch pass", read: true }).catch(() => undefined);
+      if (hold?.created) await deps.notify({ title: hold.title, body: hold.body, mode: "info" }).catch(() => undefined);
+      return none("FODS asked for a sign-in, so the pass read nothing: the \"FODS needs a sign-in\" item on the to-do says what clears it, and the next pass reads again");
+    }
     throw e;
   } finally {
     await fods.close();

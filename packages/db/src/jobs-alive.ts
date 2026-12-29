@@ -8,7 +8,7 @@
  */
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { Db } from "./client";
-import { exceptions, snapshots } from "./schema";
+import { exceptions, notifications, snapshots } from "./schema";
 
 export const DISPATCH_TASK = "scans-dispatch";
 /** The site's notice that the jobs are not running: never holds a league (`NEVER_BLOCKS`). */
@@ -40,12 +40,20 @@ export async function newestDispatchBeat(db: Db): Promise<Date | null> {
   return row?.at ?? null;
 }
 
-/** The jobs are running again: the site's open "the jobs stopped" notices close. Called by the dispatcher each pass. */
+/**
+ * The jobs are running again: the site's open "the jobs stopped" notices close. Called by the dispatcher each pass. A
+ * "jobs stopped" push the site could not ring stays in the inbox and is never rung later (audit Dec 27 2026, BUG-066):
+ * the worker's sweep of failed rings would send it on Slack exactly when the jobs are back, so it would be false.
+ */
 export async function closeJobsStopped(db: Db, now: Date): Promise<number> {
   const closed = await db
     .update(exceptions)
     .set({ status: "resolved", resolvedAt: now, resolution: "The jobs are running again." })
     .where(and(eq(exceptions.kind, JOBS_STOPPED_KIND), eq(exceptions.status, "open"), isNull(exceptions.leagueId)))
     .returning();
+  await db
+    .update(notifications)
+    .set({ delivery: "inbox" })
+    .where(and(eq(notifications.kind, JOBS_STOPPED_KIND), eq(notifications.delivery, "ring"), isNull(notifications.sentAt)));
   return closed.length;
 }

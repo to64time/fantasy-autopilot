@@ -613,7 +613,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
       deps.warn?.("g-league: the plan push failed; the rows wait on the to-do", { error: (e as Error).message });
     }
   }
-  pushed += await endedAuctionPushes(db, plan, board, deps);
+  pushed += await endedAuctionPushes(db, plan, deps);
   pushed += await noticePushes(db, deps, notices);
   return { plan, recorded, pushed };
 }
@@ -661,19 +661,42 @@ export async function noticePushes(db: Db, deps: Pick<GleagueRunDeps, "now" | "n
   return 1;
 }
 
-/** A Hawks auction that ended (won, lost, or let go after an outbid): one push each, once. */
-async function endedAuctionPushes(db: Db, plan: GleaguePlan, board: ReturnType<typeof gleagueBoard>, deps: GleagueRunDeps): Promise<number> {
+/** A round that settled longer ago than this is not pushed (audit Dec 27 2026, BUG-002): its result was news then. */
+export const SETTLED_PUSH_MAX_AGE_MS = 3 * 86_400_000;
+
+/**
+ * A Hawks auction that ended (won, lost, or let go after an outbid): one push each, once. The id is the round's own
+ * (audit BUG-002, BUG-008): a result by its signing post, a let-go by the round's first bid, both from the plan's entry
+ * for that round, so a later round for the same name or an old post leaving the 21-day feed never makes a new id. An id
+ * pushed under the first-bid key of before Dec 28 2026 counts, and is remembered under the new one.
+ */
+async function endedAuctionPushes(db: Db, plan: GleaguePlan, deps: GleagueRunDeps): Promise<number> {
   const done = new Set((await latest<{ ids: string[] }>(db, GLEAGUE_PUSHED_KIND))?.payload.ids ?? []);
   const lines: Array<{ id: string; text: string }> = [];
+  const carried: string[] = [];
+  const now = deps.now.getTime();
   for (const s of plan.standing) {
-    const a = board.auctions.findLast((x) => x.player === s.player && !x.superseded);
-    const id = `${nameKey(s.player)}:${a?.bids[0]?.at ?? ""}:${s.status}`;
+    const letGo = s.status === "outbid" && !!s.note?.startsWith("let go");
+    if (s.status !== "won" && s.status !== "lost" && !letGo) continue;
+    const key = nameKey(s.player);
+    const settled = letGo ? s.closesAt : s.winner?.at;
+    if (!settled || now - Date.parse(settled) > SETTLED_PUSH_MAX_AGE_MS) continue;
+    const id = `${key}:${letGo ? (s.firstBidAt ?? s.closesAt) : settled}:${s.status}`;
     if (pushedBefore(done, id)) continue;
+    const before = s.firstBidAt ? `${key}:${s.firstBidAt}:${s.status}` : undefined;
+    if (before && pushedBefore(done, before)) {
+      carried.push(id);
+      continue;
+    }
     if (s.status === "won") lines.push({ id, text: `Won ${s.player} for $${s.high.toLocaleString("en-US")}: he joins the G League unit.` });
-    else if (s.status === "lost") lines.push({ id, text: `Lost ${s.player}: ${a?.winner?.team ?? "another team"} won him at $${s.high.toLocaleString("en-US")} (your bid $${(s.mine ?? 0).toLocaleString("en-US")}).` });
-    else if (s.status === "outbid" && s.note?.startsWith("let go")) lines.push({ id, text: `Outbid on ${s.player} ($${s.high.toLocaleString("en-US")}); ${s.note}.` });
+    else if (s.status === "lost") lines.push({ id, text: `Lost ${s.player}: ${s.winner?.team ?? "another team"} won him at $${s.high.toLocaleString("en-US")} (your bid $${(s.mine ?? 0).toLocaleString("en-US")}).` });
+    else lines.push({ id, text: `Outbid on ${s.player} ($${s.high.toLocaleString("en-US")}); ${s.note}.` });
   }
-  if (!lines.length) return 0;
+  const remember = async (ids: string[]) => saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: GLEAGUE_PUSHED_KIND, periodKey: plan.date, fetchedAt: deps.now, payload: { ids: [...done, ...ids].slice(-300) } });
+  if (!lines.length) {
+    if (carried.length) await remember(carried);
+    return 0;
+  }
   // A win past FODS's cap that the plan could not answer with a drop by itself: Kyle names one.
   const stuck = plan.spots.used > plan.spots.max && !plan.drops?.length ? plan.notes.find((n) => /cannot be chosen by itself|name a drop/.test(n)) : undefined;
   if (stuck && lines.some((l) => l.id.endsWith(":won"))) lines.push({ id: "", text: stuck });
@@ -681,9 +704,10 @@ async function endedAuctionPushes(db: Db, plan: GleaguePlan, board: ReturnType<t
     await deps.notify({ title: `Hawks G League: ${lines.filter((l) => l.id).length} auction${lines.filter((l) => l.id).length > 1 ? "s" : ""} settled`, body: lines.map((l) => `• ${l.text}`).join("\n") });
   } catch (e) {
     deps.warn?.("g-league: the auctions push failed; tried again next run", { error: (e as Error).message });
+    if (carried.length) await remember(carried);
     return 0;
   }
-  await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: GLEAGUE_PUSHED_KIND, periodKey: plan.date, fetchedAt: deps.now, payload: { ids: [...done, ...lines.map((l) => l.id).filter(Boolean)].slice(-300) } });
+  await remember([...carried, ...lines.map((l) => l.id).filter(Boolean)]);
   return 1;
 }
 

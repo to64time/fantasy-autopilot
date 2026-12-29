@@ -322,6 +322,24 @@ describe("after an auction is over (audit D-05)", () => {
     expect(blind.waiting.find((w) => w.player === "Randy Arozarena")).toMatchObject({ why: "not a free agent in AAA on FODS yet", holds: 18_270_000 });
   });
 
+  it("a target his page shows won by Gwinnett, not yet on the desk read's roster, holds his price (audit BUG-001)", () => {
+    // Arozarena's auction closed after the desk read: his page shows Gwinnett, the roster (and its Total Payroll) does
+    // not carry him yet. His confirmed $18.27M counts until a desk read lists him with a salary.
+    const market = allFound().map((m) => (m.player === "Randy Arozarena" ? { player: m.player, found: false, fantasyTeam: "Gwinnett Stripers" } : m));
+    const bids = [row("Randy Arozarena", "confirmed", 18_270_000)];
+    expect([...bidsOut(plan, { now: NOW, contracts, bids, market })]).toEqual([["randyarozarena", 18_270_000]]);
+    const o = planOffseasonMoves(plan, state({ payroll: after, market, bids }));
+    expect(o.waiting.find((w) => w.player === "Randy Arozarena")).toEqual({ player: "Randy Arozarena", why: "signed with Gwinnett Stripers; held at $18.27M a year until FODS's roster page carries his salary", holds: 18_270_000 });
+    // The same morning with his salary on the roster page (and in the payroll): counted once, by FODS.
+    const listed = planOffseasonMoves(plan, state({ payroll: after + 18_270_000, contracts: { ...contracts, randyarozarena: { "2027": 18_270_000 } }, market, bids }));
+    expect(listed.bids.map((b) => [b.player, b.aav])).toEqual(o.bids.map((b) => [b.player, b.aav]));
+    // A bid made by hand on FODS (no ledger row): the plan's price.
+    const byHand = plan.bids.find((b) => b.player === "Randy Arozarena")!.aav;
+    expect(bidsOut(plan, { now: NOW, contracts, bids: [], market }).get("randyarozarena")).toBe(byHand);
+    // Won by another team: nothing held.
+    expect(bidsOut(plan, { now: NOW, contracts, bids, market: [{ player: "Randy Arozarena", found: false, fantasyTeam: "Durham Bulls" }] }).size).toBe(0);
+  });
+
   it("a confirmed bid on a player now on Gwinnett's roster page is not counted again", () => {
     const won = { ...contracts, randyarozarena: { "2027": 18_270_000 } };
     expect(bidsOut(plan, { now: NOW, contracts: won, bids: [row("Randy Arozarena", "confirmed", 18_270_000)], market: [{ player: "Randy Arozarena", found: false }] }).size).toBe(0);
