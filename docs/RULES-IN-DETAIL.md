@@ -345,6 +345,10 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
     run (the Actions list, `gh api`, free) and says in the thread if it failed. **By hand** (Actions → Deploy jobs → Run
     workflow, which deploys main as it is now; never Re-run) only to put main live with nothing new merged: after Set
     up database, after a refused or failed run once the cause is fixed, after a change to Trigger.dev's own settings.
+  - **A merge of more than 300 files** (audit Dec 27 2026, BUG-075): GitHub reads only the first 300 changed files
+    against `paths`, so a big merge whose job files come later starts no run, and nothing else tells. After such a merge
+    that changes the jobs, the session checks that a Deploy jobs run for its commit started; if none did, it starts one
+    by hand (Run workflow), the one case where a merge needs that.
   - **A merge with a migration:** its automatic run stops at the migration check ("The database is behind by …"), by
     design (never jobs on an older schema). Then Set up database, on Kyle's OK each time (Where sessions run → Supabase SQL), and
     Run workflow.
