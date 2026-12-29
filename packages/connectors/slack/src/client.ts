@@ -66,6 +66,11 @@ export interface SlackMessage {
   permalink?: string;
   /** The thread's root ts when this is a reply (read off the permalink). */
   threadTs?: string;
+  /**
+   * Set by the worker, never by Slack's answer: when a read found this message's text changed since it was stored (an
+   * edit keeps its ts; the Dec 27 2026 audit, BUG-015). The stored copy with it is the newer text.
+   */
+  editedAt?: string;
 }
 
 export class SlackAuthError extends Error {

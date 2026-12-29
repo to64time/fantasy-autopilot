@@ -95,6 +95,19 @@ describe("the baseball Slack read", () => {
     expect(r3.fresh).toBe(0);
     expect(r3.pushed).toEqual([]);
     expect(pushes).toHaveLength(3);
+
+    // The commissioner edits his DM (same ts, new words): stored again, pushed once more as edited (audit BUG-015).
+    const edited = { ...fresh[0]!, text: "Welcome! Fees are $175, pay by Dec 22. Gwinnett is yours once paid." };
+    const slack3 = new RecordedSlack({ messages: [...old, edited, fresh[1]!, fresh[2]!], conversations, users, identity, pins });
+    const r4 = await readBaseballSlack(db, { now: new Date("2026-12-09T23:30:00Z"), client: slack3, notify, config });
+    expect(r4.fresh).toBe(0);
+    expect(r4.pushed).toEqual([fresh[0]!.id]);
+    expect(pushes[3]!.title).toBe("Edited: Baseball: DM (Memphis Redbirds (Justin))");
+    expect(pushes[3]!.body).toContain("$175");
+    expect(r4.digest!.posts.filter((p) => p.id === fresh[0]!.id).map((p) => p.text)).toEqual([edited.text]);
+    const r5 = await readBaseballSlack(db, { now: new Date("2026-12-10T00:00:00Z"), client: slack3, notify, config });
+    expect(r5.pushed).toEqual([]);
+    expect(pushes).toHaveLength(4);
     await close();
   });
 

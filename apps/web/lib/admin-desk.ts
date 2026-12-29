@@ -12,7 +12,7 @@ import calendarFile from "../../../leagues/hawks/calendar.json" with { type: "js
 import policyFile from "../../../leagues/autopilot.json" with { type: "json" };
 import { SITE_ACTOR } from "@fa/core";
 import { type Db, type DeskDecisionRecord, type FirstStep, actions, leagues, recordIntent, snapshots } from "@fa/db";
-import { type AdminDesk, type DeskApplication, type DeskBoard, type DeskFee, type RulingCandidate, askMemphisText, commissionerDm, deskBoard, parseAdminDesk } from "@fa/planner/nba-admin-desk";
+import { type AdminDesk, type DeskApplication, type DeskBoard, type DeskFee, type RulingCandidate, askMemphisText, commissionerRoute, deskBoard, parseAdminDesk } from "@fa/planner/nba-admin-desk";
 import { parseHawksCalendar } from "@fa/planner/nba-calendar";
 import type { TalkPost } from "@fa/planner/nba-league-talk";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
@@ -88,16 +88,18 @@ export async function adminView(db: Db, leagueId: string, today: string): Promis
  * (Done / Skip); on `approve` it waits for his Approve and needs his DM with the commissioner (from the league talk).
  * The same DM the same day is one row.
  */
-export async function askMemphis(db: Db, input: { leagueId: string; ids: readonly string[]; date: string; season: number; posts?: ReadonlyArray<Pick<TalkPost, "channel" | "withTeamName" | "at">> }): Promise<{ ok: boolean; text: string; actionId?: string }> {
+export async function askMemphis(db: Db, input: { leagueId: string; ids: readonly string[]; date: string; season: number; posts?: ReadonlyArray<Pick<TalkPost, "channel" | "withTeamName" | "withUserId" | "at">>; teams?: Parameters<typeof commissionerRoute>[2] }): Promise<{ ok: boolean; text: string; actionId?: string }> {
   const desk = deployedDesk();
   const message = askMemphisText(desk, input.ids);
   if (!message) return { ok: false, text: "Tick at least one open question first." };
   const ask = [...new Set(input.ids)].filter((id) => desk.questions.some((q) => q.id === id && (q.status === "open" || q.status === "asked"))).sort();
   const tier = askTier();
   const sends = tier === "approve";
-  const to = sends ? commissionerDm(input.posts ?? [], desk) : undefined;
+  // Never a deactivated member's DM; the push names the person (audit BUG-054).
+  const route = sends ? commissionerRoute(input.posts ?? [], desk, input.teams ?? []) : undefined;
+  const to = route?.to;
   if (sends && !to) return { ok: false, text: "No DM with the commissioner in the league talk yet, so there is nowhere to send it. Send it yourself in Slack." };
-  const payload = { channel: "slack-dm", ...(to ? { to } : {}), teamId: "commissioner", team: desk.commissioner.team, text: message, ideaKey: `ask:${ask.join(",")}`, give: [] as string[], get: [] as string[], ask };
+  const payload = { channel: "slack-dm", ...(to ? { to } : {}), ...(route?.toUser ? { toUser: route.toUser } : {}), ...(route?.toName ? { toName: route.toName } : {}), teamId: "commissioner", team: desk.commissioner.team, text: message, ideaKey: `ask:${ask.join(",")}`, give: [] as string[], get: [] as string[], ask };
   const live = await liveDraft(db, input.leagueId, "league_message", payload, input.date);
   // The row and its step to the to-do are one transaction; a row found still `proposed` takes the step now (B-31).
   const step: FirstStep = sends

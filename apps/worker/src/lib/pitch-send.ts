@@ -103,16 +103,21 @@ export const pitchLabel = (p: Pick<PitchPayload, "team" | "reply" | "ask" | "gm"
  *    Kyle's newest DM with him when there is one; two co-owners listed: the newest DM with one of them, else nobody.
  * 2. Else Kyle's newest DM with a member the league talk matched to the team, only while that member is still among
  *    the team's owners by the same rule (`ownerIds`: deleted members and bots are left out), when the talk lists them.
- * 3. Else the one Slack member whose name the league talk matched to the team. None, or two: not sent (never a guess).
+ *    A deactivated member's DM never (`goneIds`, audit BUG-054), even when the team lists no current member.
+ * 3. Else a Slack member whose name the league talk matched to the team: the one, or with two or more (co-owners, as
+ *    Boston, the Lakers and Portland have) the first listed (Kyle, Dec 28 2026: "it doesnt matter who runs them you can
+ *    just say hi and team name"). With two or more, `shared` says so, wherever it goes, and the pitch opens with "Hi"
+ *    and the team's name (`greetTeam`) rather than a person's.
  */
-export function pitchRoute(teamId: string, talk: Pick<LeagueTalk, "posts"> & Partial<Pick<LeagueTalk, "teams">> | undefined, owners: Record<string, string> = {}): { to: string; toUser?: string; toName?: string } | undefined {
+export function pitchRoute(teamId: string, talk: Pick<LeagueTalk, "posts"> & Partial<Pick<LeagueTalk, "teams">> | undefined, owners: Record<string, string> = {}): { to: string; toUser?: string; toName?: string; shared?: true } | undefined {
   const team = (talk?.teams ?? []).find((t) => t.teamId === teamId);
   const nameOf = (user: string | undefined) => (user ? team?.ownerNames?.[user] : undefined);
-  const route = (to: string, user?: string) => {
+  const gone = new Set(team?.goneIds ?? []);
+  const route = (to: string, user?: string, shared = false) => {
     const name = nameOf(user);
-    return { to, ...(user ? { toUser: user } : {}), ...(name ? { toName: name } : {}) };
+    return { to, ...(user ? { toUser: user } : {}), ...(name ? { toName: name } : {}), ...(shared ? { shared: true as const } : {}) };
   };
-  const dms = (talk?.posts ?? []).filter((p) => p.channel.kind === "dm" && /^D[A-Z0-9]{6,12}$/.test(p.channel.id)).sort((a, b) => b.at.localeCompare(a.at));
+  const dms = (talk?.posts ?? []).filter((p) => p.channel.kind === "dm" && /^D[A-Z0-9]{6,12}$/.test(p.channel.id) && !(p.withUserId && gone.has(p.withUserId))).sort((a, b) => b.at.localeCompare(a.at));
   const listed = Object.entries(owners).filter(([k, t]) => t === teamId && /^[UW][A-Z0-9]{6,12}$/.test(k)).map(([k]) => k);
   if (listed.length) {
     const dm = dms.find((p) => p.withUserId && listed.includes(p.withUserId));
@@ -122,10 +127,25 @@ export function pitchRoute(teamId: string, talk: Pick<LeagueTalk, "posts"> & Par
   // A DM's member must still be one of the team's owners when the talk lists them (a former owner whose Slack name
   // still carries the team, or a deactivated account, is not).
   const current = team?.ownerIds;
+  const shared = (current?.length ?? 0) > 1;
   const dm = dms.find((p) => p.withTeamId === teamId && (!current || !p.withUserId || current.includes(p.withUserId)));
-  if (dm) return route(dm.channel.id, dm.withUserId);
-  const named = team?.ownerIds ?? [];
-  return named.length === 1 ? route(named[0]!, named[0]) : undefined;
+  if (dm) return route(dm.channel.id, dm.withUserId, shared);
+  const named = current ?? [];
+  if (named.length === 1) return route(named[0]!, named[0]);
+  // Co-owners and no DM with either: the first listed (either one will do, Kyle's word).
+  return named.length ? route(named[0]!, named[0], true) : undefined;
+}
+
+/** A pitch to a team with more than one owner opens with "Hi" and the team's name (Kyle, Dec 28 2026). */
+export function greetTeam(text: string, team: string): string {
+  const rest = /^[A-Z][a-z]/.test(text) ? `${text[0]!.toLowerCase()}${text.slice(1)}` : text;
+  return `Hi ${team}, ${rest}`;
+}
+
+/** The newest post a talk holds (what a drafter reading it saw through, audit BUG-016), else when it was built. */
+export function talkSeenThrough(talk: Partial<Pick<LeagueTalk, "posts" | "generatedAt">> | undefined): string | undefined {
+  const newest = (talk?.posts ?? []).reduce<number>((n, p) => Math.max(n, Date.parse(p.at) || 0), 0);
+  return newest > 0 ? new Date(newest).toISOString() : talk?.generatedAt;
 }
 
 /** Where a pitch to a team goes (`pitchRoute`'s address alone). */
@@ -141,8 +161,12 @@ const shortText = (t: string, n: number) => {
   return `${(at > n / 2 ? cut.slice(0, at) : cut).replace(/[\s,.;:]+$/, "")}…`;
 };
 
-/** Record a pitch the autopilot let through; returns the row and whether it is new. */
-export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string; actor?: string; tank?: TankCost; leagueId?: string; expiresAt?: Date; why?: string; condition?: string }) {
+/**
+ * Record a pitch the autopilot let through; returns the row and whether it is new. `seenThrough` is the newest post the
+ * drafter read (ISO): the send's "answered since" check counts posts after it (audit BUG-016). It rides on the
+ * explanation, never the payload, so it does not change the row's idempotency key.
+ */
+export async function recordPitch(db: Db, p: { payload: PitchPayload; day: string; outcome: "ask" | "veto" | "act"; dueAt?: Date; now: Date; explanation: string; actor?: string; tank?: TankCost; leagueId?: string; expiresAt?: Date; why?: string; condition?: string; seenThrough?: string }) {
   const season = Number(p.day.slice(0, 4));
   // An Approve is good for the day it was asked; a veto row's window ends at its due time plus the send window; a
   // pitch that goes stale sooner (a draft pick about to be made) says when.
@@ -154,7 +178,7 @@ export async function recordPitch(db: Db, p: { payload: PitchPayload; day: strin
     actor: "notifier",
     note: `${p.payload.reply ? "reply to a counter" : p.payload.gm ? "the GM session's reply" : "trade pitch"}: Approve sends it as Kyle${p.outcome === "ask" ? "" : ` (the tier said ${p.outcome}; a message still waits for his tap)`}`,
   };
-  const rec = await recordIntent(db, { leagueId: p.leagueId ?? HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.condition && !p.explanation.includes(p.condition) ? `${p.explanation} ${conditionLine(p.condition)}` : p.explanation, message: p.payload.text, ...(p.tank ? { tank: p.tank } : {}), ...(p.why ? { why: p.why } : {}), ...(p.condition ? { condition: p.condition } : {}) }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}`, firstStep });
+  const rec = await recordIntent(db, { leagueId: p.leagueId ?? HAWKS, period: { season, date: p.day }, type: TYPE, payload: p.payload, actor: p.actor ?? "trade-agent", explanation: { summary: p.payload.reply === "decline" || p.payload.gm === "offer_decline" ? `${pitchLabel(p.payload)}: decline` : p.payload.gm === "dm_reply" ? `${pitchLabel(p.payload)}: "${shortText(p.payload.text, 60)}"` : `${pitchLabel(p.payload)}: ${p.payload.give.join(" + ") || "nothing"} for ${p.payload.get.join(" + ") || "nothing"}`, text: p.condition && !p.explanation.includes(p.condition) ? `${p.explanation} ${conditionLine(p.condition)}` : p.explanation, message: p.payload.text, ...(p.tank ? { tank: p.tank } : {}), ...(p.why ? { why: p.why } : {}), ...(p.condition ? { condition: p.condition } : {}), ...(p.seenThrough ? { seenThrough: p.seenThrough } : {}) }, approvalExpiresAt: expires, note: `autopilot: ${p.outcome}`, firstStep });
   return rec;
 }
 
@@ -253,7 +277,7 @@ export async function pushWaitingPitches(
       // A legal that holds only if their mid-level is unused says so before the tap (audit D-16).
       const condition = (a.explanation as { condition?: string } | null)?.condition;
       const tail = [condition ? conditionLine(condition) : undefined, tank?.line, why, deps.cannotSend].filter(Boolean).map((l) => `\n\n${l}`).join("");
-      await deps.notify({ title: `${pitchLabel({ team: payload.team ?? "?", ...(payload.reply ? { reply: payload.reply } : {}), ...(payload.ask ? { ask: payload.ask } : {}), ...(payload.gm ? { gm: payload.gm } : {}) })}: approve to send`, body: `Approve sends this from ${deps.where ?? "your Slack"}, as you, to ${payload.ask ? "the commissioner" : (payload.toName ?? `${payload.team}'s owner`)}:\n\n${payload.text}${tail}`, actionId: a.id, ...(a.approvalExpiresAt ? { expiresAt: a.approvalExpiresAt } : {}) });
+      await deps.notify({ title: `${pitchLabel({ team: payload.team ?? "?", ...(payload.reply ? { reply: payload.reply } : {}), ...(payload.ask ? { ask: payload.ask } : {}), ...(payload.gm ? { gm: payload.gm } : {}) })}: approve to send`, body: `Approve sends this from ${deps.where ?? "your Slack"}, as you, to ${payload.ask ? (payload.toName ? `the commissioner (${payload.toName})` : "the commissioner") : (payload.toName ?? `${payload.team}'s owner`)}:\n\n${payload.text}${tail}`, actionId: a.id, ...(a.approvalExpiresAt ? { expiresAt: a.approvalExpiresAt } : {}) });
       await recordNote(db, { actionId: a.id, status: "awaiting_approval", actor: "notifier", note: PUSHED });
       pushed.push(a.id);
     } catch (e) {
@@ -283,7 +307,7 @@ export async function sendSubmittedPitches(
      * A last check of the row's own facts (a draft pick still to be made; the Hawks: a named player gone, the DM answered
      * since the draft, lib/pitch-checks.ts): a reason closes it expired, unsent.
      */
-    check?: (payload: Partial<PitchPayload>, row: { id: string; createdAt: Date }) => Promise<string | undefined>;
+    check?: (payload: Partial<PitchPayload>, row: { id: string; createdAt: Date; seenThrough?: string }) => Promise<string | undefined>;
     /** How old a "sending" claim with no outcome must be to count as a pass that died (default `SEND_CLAIM_STALE_MS`). */
     claimStaleMs?: number;
   } = {},
@@ -334,7 +358,8 @@ export async function sendSubmittedPitches(
       continue;
     }
     // After the "sending" check: a row that may have gone out is closed failed for Kyle to check, whatever its facts.
-    const stale = opts.check ? await opts.check(payload, { id: a.id, createdAt: a.createdAt }) : undefined;
+    const seenThrough = (a.explanation as { seenThrough?: unknown } | null)?.seenThrough;
+    const stale = opts.check ? await opts.check(payload, { id: a.id, createdAt: a.createdAt, ...(typeof seenThrough === "string" ? { seenThrough } : {}) }) : undefined;
     if (stale) {
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor: ACTOR, note: `not sent: ${stale}` });
       done(r.ok ? "failed" : "skipped", `not sent: ${stale}`);

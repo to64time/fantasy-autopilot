@@ -18,6 +18,7 @@ import {
   gmWeek,
   namesATrade,
   parseGmSession,
+  onlyDeclinesOrDefers,
   readsAsAgreement,
   resolveAssets,
 } from "../src";
@@ -269,6 +270,24 @@ describe("a plain reply that agrees to an offer (audit X-17)", () => {
     for (const text of ["Not right now, thanks. I'll circle back after the weekend.", "I can't accept that one.", "No deal on that, sorry.", "Let me think about it tonight."]) {
       expect(checkGmReply({ conv: DM }, plain(text), talkPosts, NOW, ctx).reasons, text).toEqual([]);
     }
+  });
+  it("refuses a yes in other words while the offer is open: only a decline or a deferral passes (audit BUG-005)", () => {
+    for (const text of ["I'd do that.", "I'm down.", "Bet.", "Done.", "Lock it in.", "Go for it.", "Let's go!", "Put it through.", "Love it, send it", "What else would you add?"]) {
+      const c = checkGmReply({ conv: DM }, plain(text), talkPosts, NOW, ctx);
+      expect(c.ok, text).toBe(false);
+      expect(c.reasons.join(" "), text).toMatch(/agree to their offer|while their offer \(it asks for Darryn Peterson\) is open, a plain reply only turns it down or puts it off/);
+    }
+    for (const text of ["No thanks, I'll pass on that one.", "Not interested in moving him.", "Can't do that one, sorry.", "I'll get back to you after the weekend.", "Holding off for now."]) {
+      expect(onlyDeclinesOrDefers(text), text).toBe(true);
+      expect(checkGmReply({ conv: DM }, plain(text), talkPosts, NOW, ctx).ok, text).toBe(true);
+    }
+    expect(onlyDeclinesOrDefers("Sounds good, I'll get back to you on the paperwork.")).toBe(false);
+  });
+  it("refuses a reply to a post the owner wrote again after (audit BUG-016)", () => {
+    const again = post({ id: `${DM}:1796615000.000100`, at: "2026-12-09T09:20:00Z", text: "never mind, done dealing this week" });
+    const c = checkGmReply({ conv: DM }, plain("No thanks, I'll pass."), [again, ...talkPosts], NOW, ctx);
+    expect(c.ok).toBe(false);
+    expect(c.reasons.join(" ")).toMatch(/they posted again after it \(2026-12-09T09:20:00Z\): "never mind, done dealing this week"/);
   });
   it("passes an agreeing reply when no offer is open there: none read, none in the words, or older than the reply window", () => {
     const chat = post({ id: `${DM}:1796630000.000100`, at: "2026-12-09T11:00:00Z", text: "Want to grab the 7 PM game thread later?" });

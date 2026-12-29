@@ -58,6 +58,7 @@ import { env, repoFile } from "./env";
 import { push } from "./push";
 import { type PitchPayload, type PitchSendResult, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "./pitch-send";
 import { deadlinePitches } from "./baseball-deadline";
+import { baseballPitchCheck } from "./baseball-pitch-checks";
 import { DRAFT_PITCH_HOURS, draftPitchStillGood, draftPitches } from "./baseball-draft";
 import { pacificDay } from "@fa/core";
 
@@ -411,13 +412,15 @@ export async function sendBaseballPitches(
       noSender = `Slack refused SLACK_BASEBALL_SEND_TOKEN (${(e as Error).message}): nothing sent (docs/SETUP.md §17)`;
     }
   }
+  const stale = baseballPitchCheck(db);
   return sendSubmittedPitches(db, sender as SlackSender | undefined, deps.now, {
     leagueId: GWINNETT,
     noSender,
     ...(teamId ? { workspace: teamId } : {}),
     ...(deps.quietHoursPT ? { quietHoursPT: deps.quietHoursPT } : {}),
-    // A pitch for a draft pick goes only while the pick is still to be made (the newest draft board).
-    check: async (p) => (p.draftPick ? draftPitchStillGood(db, deps.now, p.draftPick) : undefined),
+    // A pitch for a draft pick goes only while the pick is still to be made (the newest draft board); every pitch, only
+    // while the players it names are still where it put them and nobody has posted in that DM since (audit BUG-004).
+    check: async (p, row) => (p.draftPick ? await draftPitchStillGood(db, deps.now, p.draftPick) : undefined) ?? (await stale(p, row)),
   });
 }
 

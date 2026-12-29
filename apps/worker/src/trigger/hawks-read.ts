@@ -53,7 +53,8 @@ async function readDeps(db: Db): Promise<ReadDeps> {
     refresh: {
       sweep: async (now) => {
         const season = env.nbaSeason();
-        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }), watchList: refreshWatchList, tankNotify: tankPushTo(db) });
+        // No pitches from a refresh (audit BUG-021): the night's sweep drafts the day's three.
+        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }), watchList: refreshWatchList, tankNotify: tankPushTo(db), pitches: false });
         const trades = await finishSweep(db, { now: new Date(), sweptAt: new Date(r.snapshot.generatedAt), by: "refresh", rosters: r.snapshot.values, myTeamId: r.snapshot.myTeamId, notify: tradePush(db) });
         return `league refreshed: ${r.text}; ${trades}`;
       },
