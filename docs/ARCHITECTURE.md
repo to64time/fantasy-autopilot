@@ -1356,7 +1356,9 @@ year × its rank ratio), used by the worker's brainstorm `pickValues` (`lib/hawk
 summer plan and their pick terms; the league map and the dynasty plan keep `pickWindowValues`). `nba/brainstorm.ts`:
 `firstsPaidFor` (the most firsts a comp at or under a value brought), `sellFirstsCap` returns an `AskCap` (`max`,
 `bench`, `why`), `sellCandidates` takes it (`benchOk`: no first or term, one 2nd at most, no rising young player), a
-buy skips pick sets with more of our firsts than `firstsPaidFor` allows and notes it.
+buy skips pick sets with more of our firsts than `firstsPaidFor` allows and notes it. An absorb (Dec 29 2026) skips
+extras that `dumpOk` refuses (more round-1 assets, protected and swaps included, or 2nds than `marketMoves` found paid to
+move a player) and notes `dumpNote`.
 
 ### Market values, a study (Dec 22 2026; `docs/NBA-MARKET-VALUES.md`)
 Nothing live reads it yet. `@fa/planner` `nba/market-value.ts`: the market value M (`marketSeasons`,

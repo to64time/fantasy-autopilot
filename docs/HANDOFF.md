@@ -70,8 +70,9 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   "The app has no phone signed up" stays open (one Slack push) until a phone signs up again (SETUP §14 and §18).
 - **Never run against Trigger.dev yet:** the 4 AM planner's restart and the run expiry (audit R-04, R-21).
 - **ATMFL's three Yahoo scheduled tasks are paused** (they set lineups outside the ledger); resume only on his word.
-- **Hawks market values** (MV-c): tested, not used; score it when 10 more trades are in the feed
-  (`docs/NBA-MARKET-VALUES.md`).
+- **Hawks market values** (MV-c): tested, not used; 5 of the 10 new trades were in the feed by Dec 29, score it at 10
+  (`docs/NBA-MARKET-VALUES.md`). The ask caps (live since Dec 27) missed absorbs: taking a bad contract still asked
+  1sts; capped like the summer plan's on the Dec 29 branch `claude/project-thread-wy9qxc`, for Kyle's merge.
 - Yahoo's trade pages are refused until real pages are captured (next season).
 
 ## Waiting on Kyle

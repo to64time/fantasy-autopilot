@@ -6,7 +6,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type BrainstormAsset, type BrainstormInput, type BrainstormTeam, type TradeReaction, brainstormLine, brainstormTrades, decayWeights, gradeNbaDynastyTrade, isCurrency, parseTradeRules } from "../src";
-import { type BuyerRow, type Candidate, beforeValueCache, byPicksFirst, dpePickups, firstLegal, gradeTrade, inquiryCounters, MAX_TAKE_BACK } from "../src/nba/brainstorm";
+import { type BuyerRow, type Candidate, beforeValueCache, byPicksFirst, dpePickups, dumpNote, dumpOk, firstLegal, gradeTrade, inquiryCounters, MAX_TAKE_BACK } from "../src/nba/brainstorm";
+import { marketTrades } from "../src";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const rules = parseTradeRules(JSON.parse(readFileSync(root + "leagues/hawks/front-office.json", "utf8")).trades, 5)!;
@@ -241,6 +242,39 @@ describe("the Hawks' trade brainstorm", () => {
       expect(v.giveNames.every((n) => ["Kyle Kuzma", "Cameron Thomas"].includes(n))).toBe(true);
     }
     expect(idea.redTeam[0]).toMatch(/Taking Bad Deal adds \$30\.0M this season \(his contract's length is not read yet/);
+  });
+
+  it("an absorb asks no more picks than this league has paid to move a player (Dec 29 2026, the caps of Kyle's card)", () => {
+    const firsts = (names: readonly string[]) => names.filter((n) => / 1st /.test(` ${n} `)).length;
+    const seconds = (names: readonly string[]) => names.filter((n) => / 2nd /.test(` ${n} `)).length;
+    // Bad Deal is worth a little more here, and Apron has two 2nds: with no trade read, the ask is Apron's 1st.
+    const team: BrainstormTeam = { ...apron(), players: [...depth("p", 7, 850, 8_000_000), player("bad", [800, 700, 500, 300, 0], { name: "Bad Deal", salary: 30_000_000, age: 32 })], picks: [pick(2027, 1, "APR", [0, 629, 826, 901, 893], "middle"), pick(2027, 2, "APR", [0, 161, 219, 225, 236], "middle"), pick(2028, 2, "APR", [0, 0, 161, 219, 225], "middle")] };
+    const absorbOf = (over: Partial<BrainstormInput>) => brainstormTrades(base({ teams: [contender(), seller(), team], ...over })).ideas.find((i) => i.kind === "absorb" && i.focus.name === "Bad Deal");
+    expect(absorbOf({})!.versions.some((v) => firsts(v.getNames) > 0)).toBe(true);
+    // A dump here went for two 2nds (Contender sent c0 and two 2nds for a lesser player, no pick back): seconds only.
+    const market = marketTrades([{ at: "1", text: ":left_right_arrow: *Trade* — Contender send c0, 2030 2nd (CON), 2031 2nd (CON) to Seller for s0. /nba/trades" }]);
+    const capped = absorbOf({ market })!;
+    expect(capped).toBeDefined();
+    for (const v of capped.versions) {
+      expect(firsts(v.getNames)).toBe(0);
+      expect(seconds(v.getNames)).toBeLessThanOrEqual(2);
+    }
+    expect(capped.notes.join(" ")).toMatch(/seconds only, 2 2nds at most: in this league's 1 trades no team has paid a first to move a player/);
+    // At one 2nd, taking $30M for so little is no gain: no absorb at all, never one that asks more.
+    const one = marketTrades([{ at: "1", text: ":left_right_arrow: *Trade* — Contender send c0, 2030 2nd (CON) to Seller for s0. /nba/trades" }]);
+    const less = absorbOf({ market: one });
+    for (const v of less?.versions ?? []) expect(firsts(v.getNames) + Math.max(0, seconds(v.getNames) - 1)).toBe(0);
+    // A league where a team paid a first and a 2nd to move a player: one of each at most; a 1st swap counts as a first.
+    const paid = { trades: 1, firsts: 1, seconds: 1, comps: [] };
+    const first = pick(2027, 1, "APR", [0, 629, 826, 901, 893]);
+    const second = pick(2027, 2, "APR", [0, 161, 219, 225, 236]);
+    const swap: BrainstormAsset = { ...first, id: "swap", terms: { kind: "swap", pick: first.pick!, with: { year: 2027, round: 1, from: "ATL" } } as never };
+    expect(dumpOk(paid, [first, second])).toBe(true);
+    expect(dumpOk(paid, [first, swap])).toBe(false);
+    expect(dumpOk({ ...paid, firsts: 0 }, [swap])).toBe(false);
+    expect(dumpOk(undefined, [first, swap])).toBe(true);
+    expect(dumpNote(paid)).toBe("at most 1 first and 1 2nd: the most a team in this league has paid to move a player");
+    expect(dumpNote({ trades: 3, firsts: 0, seconds: 0, comps: [] })).toBe("no pick asked: in this league's 3 trades no team has paid a pick to move a player");
   });
 
   it("withholds up to half the year-1 salary when a version only fails on salary, and flags it to ask the commissioner", () => {
