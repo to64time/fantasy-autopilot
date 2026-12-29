@@ -27,11 +27,11 @@ export interface PlannerBeat {
 }
 
 export type PlannerRetry =
-  | { retry: false; recovered?: { tries: number; booked: number } }
+  | { retry: false; recovered?: { tries: number; booked: number; /** Runs already past and not booked in their place (audit BUG-060). */ missed?: string[] } }
   | { retry: true; attempt: number; why: "did not run" | "finished with errors"; idempotencyKey: string };
 
 /** Pure over today's planner and retry heartbeats (Pacific day). */
-export function plannerRetry(beats: readonly PlannerBeat[], now: Date, tz: string, bookedByNewest = 0): PlannerRetry {
+export function plannerRetry(beats: readonly PlannerBeat[], now: Date, tz: string, bookedByNewest = 0, missedByNewest: readonly string[] = []): PlannerRetry {
   const today = localParts(now, tz).date;
   if (now < localInstant(today, PLANNER_RETRY_FROM, tz)) return { retry: false };
   const runs = beats.filter((b) => b.task === PLANNER_TASK).sort((a, b) => b.at.getTime() - a.at.getTime());
@@ -41,7 +41,7 @@ export function plannerRetry(beats: readonly PlannerBeat[], now: Date, tz: strin
   if (whole) {
     // Whole again after a retry: said once (the "recovered" heartbeat marks it told).
     const told = beats.some((b) => b.task === PLANNER_RETRY_TASK && b.outcome === RECOVERED);
-    return tries.length && !told && newest.at >= tries[tries.length - 1]!.at ? { retry: false, recovered: { tries: tries.length, booked: bookedByNewest } } : { retry: false };
+    return tries.length && !told && newest.at >= tries[tries.length - 1]!.at ? { retry: false, recovered: { tries: tries.length, booked: bookedByNewest, ...(missedByNewest.length ? { missed: [...missedByNewest] } : {}) } } : { retry: false };
   }
   if (tries.length >= PLANNER_RETRY_MAX) return { retry: false };
   // Half an hour since the last try, and since a run that finished with errors (the platform's own second attempt first).
@@ -51,18 +51,21 @@ export function plannerRetry(beats: readonly PlannerBeat[], now: Date, tz: strin
   return { retry: true, attempt, why: newest ? "finished with errors" : "did not run", idempotencyKey: `${PLANNER_RETRY_TASK}|${today}|${attempt}` };
 }
 
-/** Today's planner and retry heartbeats, and how many runs the newest planner run booked. */
-export async function plannerBeats(db: Db, now: Date, tz: string): Promise<{ beats: PlannerBeat[]; bookedByNewest: number }> {
+/** What a missed run is called in the "recovered" push ("the Hawks' 15:00 plan"). */
+export const missedLabel = (m: { league: string; task: string; reason: string }): string => (m.task === "hawks-daily" ? `the Hawks' ${m.reason}` : `${m.league}'s ${m.reason}`);
+
+/** Today's planner and retry heartbeats, how many runs the newest planner run booked, and the past runs it did not. */
+export async function plannerBeats(db: Db, now: Date, tz: string): Promise<{ beats: PlannerBeat[]; bookedByNewest: number; missedByNewest: string[] }> {
   const rows = await db
     .select({ source: snapshots.source, at: snapshots.fetchedAt, payload: snapshots.payload })
     .from(snapshots)
     .where(and(eq(snapshots.kind, HEARTBEAT_KIND), inArray(snapshots.source, [`worker:${PLANNER_TASK}`, `worker:${PLANNER_RETRY_TASK}`]), eq(snapshots.periodKey, localParts(now, tz).date)));
   const beats = rows.map((r) => {
     const p = r.payload as HeartbeatPayload;
-    return { task: p.task, at: r.at, ...(p.outcome ? { outcome: p.outcome } : {}), ...(p.errors ? { errors: p.errors } : {}), booked: p.booked?.length ?? 0 };
+    return { task: p.task, at: r.at, ...(p.outcome ? { outcome: p.outcome } : {}), ...(p.errors ? { errors: p.errors } : {}), booked: p.booked?.length ?? 0, missed: (p.missed ?? []).map(missedLabel) };
   });
   const newest = beats.filter((b) => b.task === PLANNER_TASK).sort((a, b) => b.at.getTime() - a.at.getTime())[0];
-  return { beats, bookedByNewest: newest?.booked ?? 0 };
+  return { beats, bookedByNewest: newest?.booked ?? 0, missedByNewest: newest?.missed ?? [] };
 }
 
 /**
@@ -71,10 +74,10 @@ export async function plannerBeats(db: Db, now: Date, tz: string): Promise<{ bea
  */
 export async function healPlanner(
   db: Db,
-  deps: { now: Date; tz: string; start: (idempotencyKey: string) => Promise<void>; recovered: (r: { tries: number; booked: number }) => Promise<unknown>; warn?: (message: string, data: Record<string, unknown>) => void },
+  deps: { now: Date; tz: string; start: (idempotencyKey: string) => Promise<void>; recovered: (r: { tries: number; booked: number; missed?: string[] }) => Promise<unknown>; warn?: (message: string, data: Record<string, unknown>) => void },
 ): Promise<PlannerRetry> {
-  const { beats, bookedByNewest } = await plannerBeats(db, deps.now, deps.tz);
-  const verdict = plannerRetry(beats, deps.now, deps.tz, bookedByNewest);
+  const { beats, bookedByNewest, missedByNewest } = await plannerBeats(db, deps.now, deps.tz);
+  const verdict = plannerRetry(beats, deps.now, deps.tz, bookedByNewest, missedByNewest);
   if (verdict.retry) {
     await deps.start(verdict.idempotencyKey);
     await recordHeartbeat(db, { task: PLANNER_RETRY_TASK, now: deps.now, tz: deps.tz, outcome: `try ${verdict.attempt} of ${PLANNER_RETRY_MAX}: the planner ${verdict.why}`, reason: verdict.why }, { warn: deps.warn });

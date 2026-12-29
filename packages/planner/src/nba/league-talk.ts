@@ -43,6 +43,8 @@ export interface TalkMessage {
   text: string;
   permalink?: string;
   threadTs?: string;
+  /** When a read found this message's text changed since it was stored (an edit keeps its ts; audit BUG-015). */
+  editedAt?: string;
 }
 
 export interface TalkConversation {
@@ -100,6 +102,8 @@ export interface TalkPost {
   text: string;
   permalink?: string;
   threadTs?: string;
+  /** When a read found the post's text changed (an edit): the talk holds the newest text (audit BUG-015). */
+  editedAt?: string;
   /** Players named who are on the poster's team (a trade-block post: he is shopping them). */
   shopping: NamedPlayer[];
   /** Players named who are on other teams. */
@@ -140,6 +144,11 @@ export interface TeamTalk {
   ownerIds?: string[];
   /** Each of `ownerIds`' Slack display name (real name, then handle, when none), for "to Sam" in a pitch's push (audit X-11). */
   ownerNames?: Record<string, string>;
+  /**
+   * Deactivated members whose names point to this team by the same rule (audit BUG-054): a DM with one of them is never
+   * where a pitch goes, even when the team has no current member named for it.
+   */
+  goneIds?: string[];
   posts: number;
   lastAt?: string;
   /** Players shopped in the window, newest post first, with the post's date. */
@@ -747,6 +756,7 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
       text: readable(m.text),
       ...(m.permalink ? { permalink: m.permalink } : {}),
       ...(m.threadTs ? { threadTs: m.threadTs } : {}),
+      ...(m.editedAt ? { editedAt: m.editedAt } : {}),
       shopping: trading && (postKind === "trade-block" || postKind === "dm" || postKind === "general") ? own : [],
       wants: postKind === "trade-block" || postKind === "dm" ? others : [],
       mentions: players,
@@ -762,9 +772,13 @@ export function parseLeagueTalk(o: TalkOptions): LeagueTalk {
   const teams: TeamTalk[] = o.teams.map((t) => ({ teamId: t.teamId, name: t.name, owners: [], posts: 0, shopping: [], needs: [], offers: [], openToAll: false, deals: [], dms: 0 }));
   const byTeam = new Map(teams.map((t) => [t.teamId, t]));
   for (const u of o.users ?? []) {
-    if (u.isBot || u.deleted || !/^[UW][A-Z0-9]{6,12}$/.test(u.id)) continue;
+    if (u.isBot || !/^[UW][A-Z0-9]{6,12}$/.test(u.id)) continue;
     const team = ownerTeam(u.id, undefined).team;
     const t = team && team.teamId !== o.myTeamId ? byTeam.get(team.teamId) : undefined;
+    if (u.deleted) {
+      if (t && !(t.goneIds ??= []).includes(u.id)) t.goneIds.push(u.id);
+      continue;
+    }
     if (t && !(t.ownerIds ??= []).includes(u.id)) {
       t.ownerIds.push(u.id);
       const shown = u.displayName || u.realName || u.handle;

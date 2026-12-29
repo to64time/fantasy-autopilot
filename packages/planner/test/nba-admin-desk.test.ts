@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AdminDeskError, type AdminDesk, type TalkPost, askMemphisText, commissionerDm, deskBoard, parseAdminDesk, parseHawksCalendar, rulingCandidatePush, rulingCandidates } from "../src/nba";
+import { AdminDeskError, type AdminDesk, type TalkPost, askMemphisText, commissionerDm, commissionerRoute, deskBoard, parseAdminDesk, parseHawksCalendar, rulingCandidatePush, rulingCandidates } from "../src/nba";
 
 const root = join(__dirname, "../../../");
 const real = () => parseAdminDesk(JSON.parse(readFileSync(join(root, "leagues/hawks/admin-desk.json"), "utf8")));
@@ -103,6 +103,18 @@ describe("Ask Memphis", () => {
     const d = desk();
     expect(commissionerDm([{ channel: { id: "D0AAAAAAA", kind: "dm" }, withTeamName: "Memphis Grizzlies", at: "2026-12-04T01:00:00Z" }, { channel: { id: "D0BBBBBBB", kind: "dm" }, withTeamName: "Dallas Mavericks", at: "2026-12-05T01:00:00Z" }], d)).toBe("D0AAAAAAA");
     expect(commissionerDm([], d)).toBeUndefined();
+  });
+
+  it("never picks a deactivated member's DM and names the person it goes to (audit BUG-054)", () => {
+    const d = desk();
+    const posts = [
+      { channel: { id: "D0OLDMEMPH", kind: "dm" as const }, withTeamName: "Memphis Grizzlies", withUserId: "U0OLDMEM01", at: "2026-12-06T01:00:00Z" },
+      { channel: { id: "D0MEMPHIS1", kind: "dm" as const }, withTeamName: "Memphis Grizzlies", withUserId: "U0MEMPHIS1", at: "2026-12-04T01:00:00Z" },
+    ];
+    const teams = [{ name: "Memphis Grizzlies", goneIds: ["U0OLDMEM01"], ownerNames: { U0MEMPHIS1: "Memphis Grizzlies (Commish)" } }];
+    expect(commissionerRoute(posts, d, teams)).toEqual({ to: "D0MEMPHIS1", toUser: "U0MEMPHIS1", toName: "Memphis Grizzlies (Commish)" });
+    expect(commissionerRoute(posts.slice(0, 1), d, teams)).toBeUndefined();
+    expect(commissionerRoute(posts, d)?.to).toBe("D0OLDMEMPH");
   });
 });
 

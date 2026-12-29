@@ -8,7 +8,7 @@ import { actions, applyDecision, claimNote, exceptions, history, leagues, mayHav
 import { openMemoryDb } from "@fa/db/testing";
 import { SlackApiError, SlackNoAnswerError, type SentDm, type SlackSender } from "@fa/connector-slack";
 import { eq } from "drizzle-orm";
-import { type PitchPayload, SENT_AFTER_END, approvedByKyle, checkedHawksSender, pitchOutcomeWords, pitchRecipient, pitchRoute, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "../src/lib/pitch-send";
+import { type PitchPayload, SENT_AFTER_END, approvedByKyle, checkedHawksSender, greetTeam, pitchOutcomeWords, pitchRecipient, pitchRoute, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "../src/lib/pitch-send";
 
 const payload: PitchPayload = { channel: "slack-dm", to: "D095YV7KX6U", teamId: "den", team: "Denver", text: "Would you do Kuzma for Collins + your 2030 2nd?", ideaKey: "k1", give: ["Kyle Kuzma"], get: ["Zach Collins", "2030 2nd"] };
 const NOON = new Date("2026-12-07T20:00:00Z"); // 12 PM PST
@@ -56,6 +56,17 @@ describe("pitchRoute (audit Dec 22 2026, X-11)", () => {
     // With no current owner in a DM, the one member named for the team.
     expect(pitchRoute("den", { posts: [dm("D0OLDOWNER", "2026-12-20T00:00:00Z", "U0OLDOWNR")] as never, teams: teams(["U0SAMSAM1"]) })).toEqual({ to: "U0SAMSAM1", toUser: "U0SAMSAM1" });
   });
+  it("never a deactivated member's DM, even when the team lists no current member (audit BUG-054)", () => {
+    const gone = { posts: [dm("D0OLDOWNER", "2026-12-20T00:00:00Z", "U0OLDOWNR")] as never, teams: [{ teamId: "den", goneIds: ["U0OLDOWNR"] }] as never };
+    expect(pitchRoute("den", gone)).toBeUndefined();
+  });
+  it("co-owners: the one Kyle DMed last, else either one, marked shared (Kyle, Dec 28 2026: \"say hi and team name\")", () => {
+    const two = teams(["U0BOS0001", "U0BOS0002"], { U0BOS0001: "Celtics (Al)", U0BOS0002: "Celtics (Bo)" });
+    const talk = { posts: [dm("D0BOSAL001", "2026-12-01T00:00:00Z", "U0BOS0001"), dm("D0BOSBO001", "2026-12-05T00:00:00Z", "U0BOS0002")] as never, teams: two };
+    expect(pitchRoute("den", talk)).toEqual({ to: "D0BOSBO001", toUser: "U0BOS0002", toName: "Celtics (Bo)", shared: true });
+    expect(pitchRoute("den", { posts: [], teams: two })).toEqual({ to: "U0BOS0001", toUser: "U0BOS0001", toName: "Celtics (Al)", shared: true });
+    expect(greetTeam("Would you do Kyle Kuzma for Sam Hauser + 2028 2nd?", "Boston Celtics")).toBe("Hi Boston Celtics, would you do Kyle Kuzma for Sam Hauser + 2028 2nd?");
+  });
 });
 
 describe("pitchRecipient", () => {
@@ -68,10 +79,10 @@ describe("pitchRecipient", () => {
     expect(pitchRecipient("den", { posts: [] }, { U0775H13VJ4: "den", U0999999XX: "den" })).toBeUndefined();
     expect(pitchRecipient("den", undefined, {})).toBeUndefined();
   });
-  it("then the one Slack member named for the team, never one of two co-owners", () => {
+  it("then the one Slack member named for the team; of two co-owners, either (Kyle, Dec 28 2026)", () => {
     const team = (ownerIds: string[]) => ({ posts: [], teams: [{ teamId: "sas", ownerIds }] as never });
     expect(pitchRecipient("sas", team(["U0SPURS01"]))).toBe("U0SPURS01");
-    expect(pitchRecipient("sas", team(["U0SPURS01", "U0SPURS02"]))).toBeUndefined();
+    expect(pitchRecipient("sas", team(["U0SPURS01", "U0SPURS02"]))).toBe("U0SPURS01");
     // Kyle's own list wins over a name match.
     expect(pitchRecipient("sas", team(["U0SPURS01"]), { U0SPURS09: "sas" })).toBe("U0SPURS09");
   });

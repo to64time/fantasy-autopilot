@@ -117,22 +117,44 @@ function playerRow(cells: string[], live: boolean): GleagueFaRow | undefined {
   };
 }
 
+/** FODS's G-League page no longer reads as the parser knows it (a renamed badge or section): audit BUG-043. */
+export class GleaguePageChangedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GleaguePageChangedError";
+  }
+}
+
+/**
+ * FODS's G-League free-agent page. A page whose header says neither "PERIOD OPEN" nor "PERIOD CLOSED", or an open one
+ * missing its budget block or both auction sections, throws (audit BUG-043): a renamed badge or section was read as
+ * "closed" or "no live auctions" and quietly stopped the raises and the hourly plan. The throw makes the read fail
+ * loudly (the nightly read's exception and push). A budget block whose cells do not read stays `budget` undefined (B-27).
+ */
 export function parseGleagueFaPage(html: string): GleagueFaPage {
-  const budgetRows = rows(section(html, /your g-league budget/i));
+  const first = html.search(/<div class="tc-section-header"/i);
+  const head = text(first >= 0 ? html.slice(0, first) : html);
+  const open = /PERIOD OPEN/i.test(head);
+  const closed = /PERIOD CLOSED/i.test(head);
+  if (open === closed) throw new GleaguePageChangedError(open ? "FODS's G-League page says both PERIOD OPEN and PERIOD CLOSED: the page changed, not read" : "FODS's G-League page shows no PERIOD OPEN or PERIOD CLOSED badge: the page changed, not read");
+  const budgetSection = section(html, /your g-league budget/i);
+  const liveSection = section(html, /live auctions/i);
+  const eligibleSection = section(html, /eligible players/i);
+  if (open && !budgetSection) throw new GleaguePageChangedError("FODS's G-League page has no \"Your G-League Budget\" section: the page changed, not read");
+  if (open && !liveSection && !eligibleSection) throw new GleaguePageChangedError("FODS's G-League page has neither a \"Live Auctions\" nor an \"Eligible Players\" section: the page changed, not read");
+  const budgetRows = rows(budgetSection);
   const b = budgetRows[0];
   // A cell that is not dollars leaves the budget unread, never $0 or room (audit B-27).
   const cells = b && b.length >= 4 ? [dollars(text(b[1]!)), dollars(text(b[2]!)), dollars(text(b[3]!))] : [];
   const budget = b && cells.length === 3 && cells.every((c) => c !== undefined) ? { team: text(b[0]!), budget: cells[0]!, committed: cells[1]!, available: cells[2]! } : undefined;
-  const live = rows(section(html, /live auctions/i))
+  const live = rows(liveSection)
     .map((c) => playerRow(c, true))
     .filter((r): r is GleagueFaRow => !!r);
-  const eligible = rows(section(html, /eligible players/i))
+  const eligible = rows(eligibleSection)
     .map((c) => playerRow(c, false))
     .filter((r): r is GleagueFaRow => !!r);
   const bidTeamId = html.match(/id="bid-team"[^>]*value="([0-9a-f-]{36})"/i)?.[1] ?? html.match(/value="([0-9a-f-]{36})"[^>]*id="bid-team"/i)?.[1];
-  const first = html.search(/<div class="tc-section-header"/i);
-  const head = first >= 0 ? html.slice(0, first) : html;
-  return { periodOpen: /PERIOD OPEN/i.test(text(head)), ...(budget ? { budget } : {}), live, eligible, ...(bidTeamId ? { bidTeamId } : {}) };
+  return { periodOpen: open, ...(budget ? { budget } : {}), live, eligible, ...(bidTeamId ? { bidTeamId } : {}) };
 }
 
 /** A name as FODS and the feed compare it. */
@@ -143,12 +165,16 @@ const key = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z]/g, "");
 
-/** The row for a player on the page: by uuid when known, else the one row whose name matches. */
+/**
+ * The row for a player on the page: by uuid when known, else the one row whose name matches. A known uuid not on the
+ * page is "not on the page", never a namesake's row (audit BUG-050).
+ */
 export function findRow(page: GleagueFaPage, who: { id?: string; name: string }): { row: GleagueFaRow; live: boolean } | undefined {
   for (const [list, live] of [[page.live, true], [page.eligible, false]] as const) {
     const byId = who.id ? list.find((r) => r.id === who.id) : undefined;
     if (byId) return { row: byId, live };
   }
+  if (who.id) return undefined;
   for (const [list, live] of [[page.live, true], [page.eligible, false]] as const) {
     const named = list.filter((r) => key(r.name) === key(who.name));
     if (named.length === 1) return { row: named[0]!, live };
@@ -199,7 +225,14 @@ export async function placeGleagueBid(raw: FodsBrowser, input: PlaceBidInput): P
   if (!browser.postForm) return { outcome: "failed", posted: false, reason: "this browser cannot send FODS's bid form; nothing was posted" };
   if (input.playerId !== undefined && !isFodsId(input.playerId)) return { outcome: "failed", posted: false, reason: `"${String(input.playerId).slice(0, 60)}" is not a FODS player id; nothing was posted` };
   const url = gleagueFaUrl(input.name);
-  const before = await readPage(browser, url);
+  let before: GleagueFaPage;
+  try {
+    before = await readPage(browser, url);
+  } catch (e) {
+    // A page that changed is a failed bid with its reason (nothing was sent), never a pass that waits on it unsaid.
+    if (e instanceof GleaguePageChangedError) return { outcome: "failed", posted: false, reason: `${e.message}; nothing was posted` };
+    throw e;
+  }
   if (!before.periodOpen) return { outcome: "failed", posted: false, reason: "G-League free agency is closed on FODS; nothing was posted" };
   if (before.bidTeamId !== input.ownTeamId) return { outcome: "failed", posted: false, reason: `the page's bid team is ${before.bidTeamId ?? "missing"}, not the Hawks (${input.ownTeamId}); nothing was posted` };
   const found = findRow(before, { ...(input.playerId ? { id: input.playerId } : {}), name: input.name });

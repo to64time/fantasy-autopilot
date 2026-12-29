@@ -221,7 +221,9 @@ export async function runGmIntake(db: Db, draftId: string | null | undefined, de
       }
       const payload: PitchPayload = { channel: "slack-dm", to: check.to, teamId: check.teamId, team, text: reply.text, ideaKey: `gm:${reply.replyTo}`, give: giveNames, get: getNames, replyTo: reply.replyTo, gm: reply.kind };
       // Every GM reply waits for Kyle's tap, whatever the tier says ("One tap each, sent as you").
-      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "gm-session", explanation: [conv.read, reply.why].filter(Boolean).join(" "), ...(grade?.condition ? { condition: grade.condition } : {}) });
+      // The session's words were drafted from the talk it read through `readThrough` (bounded above): a post in the DM
+      // after it is one the session never saw, and the send refuses it (audit BUG-016).
+      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "gm-session", explanation: [conv.read, reply.why].filter(Boolean).join(" "), seenThrough: session.readThrough, ...(grade?.condition ? { condition: grade.condition } : {}) });
       if (verdict.journalId) await recordDecisionResult(db, verdict.journalId, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       if (!rec.created) {
         replies.push({ ...base, team, status: "duplicate", actionId: rec.action.id, reasons: ["the same reply was recorded today"] });

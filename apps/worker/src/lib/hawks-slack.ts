@@ -61,8 +61,11 @@ export interface TalkPushedSnapshot {
    * threw after storing its messages used to lose their pushes for good: the next hour they were no longer new. The
    * next read rebuilds the talk and pushes what these posts are owed, once.
    */
-  pending?: Array<{ id: string; since: string; unread?: true }>;
+  pending?: Array<{ id: string; since: string; unread?: true; edited?: true }>;
 }
+
+/** The first line of a push about an edited post (audit BUG-015). */
+export const EDITED_LINE = "They edited this post: what follows is its new wording, and replaces the earlier push about it.";
 
 export interface SlackMessagesSnapshot {
   /** The `after:` day of the search. */
@@ -71,7 +74,10 @@ export interface SlackMessagesSnapshot {
   count: number;
   /** The newest message's instant among every message seen in this read (new or not). */
   newest?: string;
+  /** New messages, then the known ones whose text changed (each with `editedAt`; audit BUG-015). */
   messages: SlackMessage[];
+  /** How many of `messages` are edits of messages stored before. */
+  edited?: number;
   /**
    * The workspace's directories, stored only when they differ from the last batch's (`directory` names the version;
    * audit P-05: every batch used to repeat both lists, most of the archive's size). No reader takes them from here:
@@ -276,6 +282,14 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   const stored = await storedMessages(db, new Date(Math.min(dedupSince, deps.now.getTime() - days * 86_400_000)));
   const known = new Set(stored.filter((s) => s.fetchedAt.getTime() >= dedupSince).flatMap((s) => s.messages.map((m) => m.id)));
   const fresh = read.messages.filter((m) => !known.has(m.id));
+  // Edits (audit BUG-015; Kyle's answer: push an edited offer or DM again as "edited"): an edit keeps the message's ts,
+  // so a known id whose text this read finds changed is stored again, marked, and its offer and pushes are rebuilt from
+  // the new words. The newest stored copy of each id is the one compared (`stored` is newest first).
+  const storedText = new Map<string, string>();
+  for (const s of stored) for (const m of s.messages) if (!storedText.has(m.id)) storedText.set(m.id, m.text);
+  const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+  const edited: SlackMessage[] = backfill ? [] : read.messages.filter((m) => known.has(m.id) && storedText.has(m.id) && !sameText(storedText.get(m.id)!, m.text)).map((m) => ({ ...m, editedAt: deps.now.toISOString() }));
+  const editedIds = new Set(edited.map((m) => m.id));
   const [conversations, users] = await Promise.all([deps.client.conversations(), deps.client.users()]);
   const newestSeen = [prev?.payload.newest, ...read.messages.map((m) => m.at)].filter((x): x is string => !!x).sort().at(-1);
   // A read that hit Slack's page cap (audit BUG-045: `truncated`, only the oldest dropped) is a backlog, not new talk:
@@ -285,21 +299,21 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   // Posts whose push no channel took at an earlier read (audit BUG-107: their messages were stored before the push, so
   // the next hour they were no longer fresh and the push was lost for good). Tried again for a day, then dropped.
   const waiting = (sent?.payload.pending ?? []).filter((w) => deps.now.getTime() - Date.parse(w.since) < PUSH_RETRY_MS);
-  const newTalk = fresh.length > 0 && !backfill && !truncated;
+  const newTalk = (fresh.length > 0 || edited.length > 0) && !backfill && !truncated;
   // Before the messages are stored, their posts are marked as owed a push (audit R-06): if this read throws between
   // storing them and recording what it pushed, the next read finds them here and pushes them then, each once. The
   // record written after the pushes replaces this one.
   let marked = false;
   if (newTalk && deps.push !== false) {
     const have = new Set(waiting.map((w) => w.id));
-    const pending = [...waiting, ...fresh.filter((m) => !have.has(m.id)).map((m) => ({ id: m.id, since: deps.now.toISOString(), unread: true as const }))];
+    const pending = [...waiting, ...[...fresh, ...edited].filter((m) => !have.has(m.id)).map((m) => ({ id: m.id, since: deps.now.toISOString(), unread: true as const, ...(editedIds.has(m.id) ? { edited: true as const } : {}) }))];
     // A millisecond before the read's own time, so the record written after the pushes is the newer one.
     await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: TALK_PUSHED_KIND, periodKey: pacificDay(deps.now), fetchedAt: new Date(deps.now.getTime() - 1), payload: { ids: sent?.payload.ids ?? [], pending } satisfies TalkPushedSnapshot });
     marked = true;
   }
-  if (fresh.length || backfill) {
+  if (fresh.length || edited.length || backfill) {
     const directory = directoryHash(conversations, users);
-    const payload: SlackMessagesSnapshot = { since: afterDay, readAt: deps.now.toISOString(), count: fresh.length, ...(newestSeen ? { newest: newestSeen } : {}), messages: fresh, ...(prev?.payload.directory === directory ? {} : { conversations, users }), directory, ...(backfill ? { backfill: true } : {}) };
+    const payload: SlackMessagesSnapshot = { since: afterDay, readAt: deps.now.toISOString(), count: fresh.length, ...(newestSeen ? { newest: newestSeen } : {}), messages: [...fresh, ...edited], ...(edited.length ? { edited: edited.length } : {}), ...(prev?.payload.directory === directory ? {} : { conversations, users }), directory, ...(backfill ? { backfill: true } : {}) };
     await saveSnapshot(db, { leagueId: HAWKS, source: "slack", kind: SLACK_MESSAGES_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload });
   }
   // A good read closes the "sign in" exception, if one was open.
@@ -309,7 +323,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   const prevTalk = await latestPayload<LeagueTalk>(db, LEAGUE_TALK_KIND);
   // Rebuilt on new messages, at least once a Pacific day so posts leave the window as they age past it, and when an
   // earlier read stored messages and stopped before it built the talk with them (`unread`, audit R-06).
-  const rebuild = fresh.length > 0 || backfill || !prevTalk || pacificDay(prevTalk.fetchedAt) !== pacificDay(deps.now) || waiting.some((w) => w.unread);
+  const rebuild = fresh.length > 0 || edited.length > 0 || backfill || !prevTalk || pacificDay(prevTalk.fetchedAt) !== pacificDay(deps.now) || waiting.some((w) => w.unread);
   // The league map (about 500 KB) only when this read uses it: a rebuild or a push. A quiet hour, 18 reads a day,
   // used to download it for nothing (audit, Dec 1 2026).
   const needMap = rebuild || ((newTalk || waiting.length > 0) && deps.push !== false);
@@ -321,7 +335,8 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   const rulesetOf = () => (ruleset ??= requireRuleset(JSON.parse(readFileSync(repoFile("leagues/hawks/ruleset.v1.json"), "utf8"))));
   if (rebuild) {
     const windowSince = deps.now.getTime() - days * 86_400_000;
-    const window = [...stored.filter((s) => s.fetchedAt.getTime() >= windowSince).flatMap((s) => s.messages), ...fresh];
+    // Newest copy first, so an edit's new words win the de-duplication below.
+    const window = [...edited, ...stored.filter((s) => s.fetchedAt.getTime() >= windowSince).flatMap((s) => s.messages), ...fresh];
     const seen = new Set<string>();
     const messages = window.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
     talk = parseLeagueTalk({ messages, conversations, users, teams: talkTeams(league?.payload), ...(league ? { myTeamId: league.payload.myTeamId } : {}), ...(identity ? { me: identity.userId } : {}), owners: config.owners, notTeams: Object.keys(config.notTeams ?? {}), nicknames: config.nicknames, now: deps.now, days });
@@ -356,9 +371,11 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
   const pushed: string[] = [];
   let pushNote = "";
   if (talk && (newTalk || waiting.length) && deps.push !== false && league) {
-    const freshIds = new Set(newTalk ? fresh.map((m) => m.id) : []);
+    const freshIds = new Set(newTalk ? [...fresh, ...edited].map((m) => m.id) : []);
     const waitingSince = new Map(waiting.map((w) => [w.id, w.since]));
-    const done = new Set(sent?.payload.ids ?? []);
+    // An edited post is owed a push again, once per edit (a waiting one keeps its mark until it goes).
+    const editedNow = new Set([...editedIds, ...waiting.filter((w) => w.edited).map((w) => w.id)]);
+    const done = new Set((sent?.payload.ids ?? []).filter((id) => !editedNow.has(id)));
     const fa = await latestPayload<FreeAgentsSnapshot>(db, "hawks-free-agents");
     const mine = league.payload.values[league.payload.myTeamId];
     const targets = new Map<string, string>();
@@ -374,7 +391,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     // answer quoted: every DM read, Dec 3 2026), nor a new one posted over a day ago (a backlog after a gap in the reads
     // is no news); a push that failed earlier keeps its own day of retries.
     const maxAge = deps.offerMaxAgeMs ?? OFFER_PUSH_MAX_AGE_MS;
-    const offersOwed = (talk.offers ?? []).filter((o) => owed(o.id) && (!o.reply || o.kind === "dm") && (waitingSince.has(o.id) || deps.now.getTime() - Date.parse(o.at) <= maxAge));
+    const offersOwed = (talk.offers ?? []).filter((o) => owed(o.id) && (!o.reply || o.kind === "dm") && (waitingSince.has(o.id) || editedNow.has(o.id) || deps.now.getTime() - Date.parse(o.at) <= maxAge));
     // Each pushed offer's lottery effect (Kyle, Nov 30 2026: "build the lottery effect into offer alerts"), from last
     // night's finish odds; an offer whose effect cannot be played out is pushed without it.
     const finish = offersOwed.length ? await latestPayload<FinishSnapshot>(db, FINISH_KIND) : undefined;
@@ -396,7 +413,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     // its own push. Never also as League talk: one push a post. Nothing is posted anywhere.
     const inquiries = talk.inquiries ?? [];
     const postOf = new Map(talk.posts.map((p) => [p.id, p]));
-    const recent = (id: string, at: string) => owed(id) && (waitingSince.has(id) || deps.now.getTime() - Date.parse(at) <= maxAge);
+    const recent = (id: string, at: string) => owed(id) && (waitingSince.has(id) || editedNow.has(id) || deps.now.getTime() - Date.parse(at) <= maxAge);
     const inquiriesDue: InquiryDue[] = [
       ...inquiries.filter((q) => recent(q.id, q.at)).map((q) => ({ q })),
       ...inquiries
@@ -504,58 +521,62 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     }
     const pending: TalkPushedSnapshot["pending"] = [];
     let failure: string | undefined;
+    const wasEdited = (ids: readonly string[]) => ids.some((id) => editedNow.has(id));
+    const waitEntry = (id: string) => ({ id, since: waitingSince.get(id) ?? deps.now.toISOString(), ...(editedNow.has(id) ? { edited: true as const } : {}) });
     const send = async (postId: string, go: () => Promise<void>) => {
       try {
         await go();
         pushed.push(postId);
       } catch (e) {
         failure = (e as Error).message;
-        pending.push({ id: postId, since: waitingSince.get(postId) ?? deps.now.toISOString() });
+        pending.push(waitEntry(postId));
       }
     };
+    // A push about an edited post says so first, so it reads as the newer version of the one before (audit BUG-015).
+    const ed = <T extends { title: string; body: string; postId: string; postIds?: string[] }>(p: T): T => (wasEdited([p.postId, ...(p.postIds ?? [])]) ? { ...p, title: `Edited: ${p.title}`, body: `${EDITED_LINE}\n\n${p.body}` } : p);
     // A push's other new posts from the same poster in that conversation went in it.
     const rode = (postId: string) => {
       if (pushed.includes(postId)) pushed.push(...(rideAlong.get(postId) ?? []).filter((id) => !pushed.includes(id)));
     };
     for (const p of offersDue.slice(0, MAX_OFFER_PUSHES)) {
-      await send(p.postId, () => (deps.notifyOffer ?? deps.notify)(withLines(p)));
+      await send(p.postId, () => (deps.notifyOffer ?? deps.notify)(ed(withLines(p))));
       rode(p.postId);
     }
     for (const p of inquiriesSent) {
-      await send(p.postId, () => (deps.notifyOffer ?? deps.notify)(withLines(p)));
+      await send(p.postId, () => (deps.notifyOffer ?? deps.notify)(ed(withLines(p))));
       rode(p.postId);
     }
     for (const g of repliesDue.slice(0, MAX_REPLY_PUSHES)) {
       const push = offerReplyPush(g.row, g.posts, { teams: teamNames });
-      await send(push.postId, () => (deps.notifyOffer ?? deps.notify)(push));
+      await send(push.postId, () => (deps.notifyOffer ?? deps.notify)(wasEdited(g.posts.map((x) => x.id)) ? { ...push, title: `Edited: ${push.title}`, body: `${EDITED_LINE}\n\n${push.body}` } : push));
       // The conversation's other new posts went in the same push.
       if (pushed.includes(push.postId)) pushed.push(...g.posts.map((p) => p.id).filter((id) => id !== push.postId));
     }
     // Answers past this read's cap wait for the next read.
     for (const g of repliesDue.slice(MAX_REPLY_PUSHES)) {
       const id = g.posts[g.posts.length - 1]!.id;
-      if (!pending.some((x) => x.id === id)) pending.push({ id, since: waitingSince.get(id) ?? deps.now.toISOString() });
+      if (!pending.some((x) => x.id === id)) pending.push(waitEntry(id));
     }
     // Inquiries past this read's cap wait for the next read, as a push no channel took does.
     for (const d of inquiriesDue.slice(inquiriesSent.length)) {
       const id = d.followUp?.postId ?? d.q.id;
-      if (!pending.some((x) => x.id === id)) pending.push({ id, since: waitingSince.get(id) ?? deps.now.toISOString() });
+      if (!pending.some((x) => x.id === id)) pending.push(waitEntry(id));
     }
     // The DMs: a push covers its group's posts; one no channel took, or past this read's cap, waits for the next read.
     const waitAll = (ids: readonly string[]) => {
-      for (const id of ids) if (!pushed.includes(id) && !pending.some((x) => x.id === id)) pending.push({ id, since: waitingSince.get(id) ?? deps.now.toISOString() });
+      for (const id of ids) if (!pushed.includes(id) && !pending.some((x) => x.id === id)) pending.push(waitEntry(id));
     };
     for (const p of dmDue.slice(0, MAX_DM_PUSHES)) {
-      await send(p.postId, () => (deps.notifyDm ?? deps.notify)(p));
+      await send(p.postId, () => (deps.notifyDm ?? deps.notify)(ed(p)));
       if (pushed.includes(p.postId)) pushed.push(...p.postIds.filter((id) => !pushed.includes(id)));
       else waitAll(p.postIds);
     }
     for (const p of dmDue.slice(MAX_DM_PUSHES)) waitAll(p.postIds);
-    for (const p of due.slice(0, MAX_PUSHES)) await send(p.postId, () => deps.notify(p));
-    for (const p of summerDue.slice(0, MAX_SUMMER_PUSHES)) await send(p.postId, () => (deps.notifySummer ?? deps.notify)(p));
+    for (const p of due.slice(0, MAX_PUSHES)) await send(p.postId, () => deps.notify(ed(p)));
+    for (const p of summerDue.slice(0, MAX_SUMMER_PUSHES)) await send(p.postId, () => (deps.notifySummer ?? deps.notify)(ed(p)));
     // Summer dates past this read's cap wait for the next read.
     waitAll(summerDue.slice(MAX_SUMMER_PUSHES).map((p) => p.postId));
-    for (const p of otherDue.slice(0, MAX_OTHER_LEAGUE_PUSHES)) await send(p.postId, () => (deps.notifyOtherLeague ?? deps.notify)(p));
+    for (const p of otherDue.slice(0, MAX_OTHER_LEAGUE_PUSHES)) await send(p.postId, () => (deps.notifyOtherLeague ?? deps.notify)(ed(p)));
     waitAll(otherDue.slice(MAX_OTHER_LEAGUE_PUSHES).map((p) => p.postId));
     if (marked || pushed.length || pending.length || (sent?.payload.pending ?? []).length) {
       await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: TALK_PUSHED_KIND, periodKey: pacificDay(deps.now), fetchedAt: deps.now, payload: { ids: [...done, ...pushed], ...(pending.length ? { pending } : {}) } satisfies TalkPushedSnapshot });

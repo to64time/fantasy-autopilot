@@ -86,24 +86,29 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 1. FODS: a sign-in more than a day after the last one gets in and `browser_sessions` (`fods`) renews itself; after the
    first good nightly read `fods-pick-ledger` has a `page`, and about 9:30 AM PST the morning after it
    `baseball-moves-plan` has bids.
-2. The Jan 15 deadline: the Hawks' pitches and answers. Dec 31: the last day for extensions.
+2. The Jan 15 deadline: the Hawks' pitches and answers (once batch 2 is live, none is sent after Jan 15, 9 PM PT). Dec
+   31: the last day for extensions.
 3. After each merge that changes the jobs: check that its Deploy jobs run passed (Actions, `gh api`, free); after a merge
    of more than 300 files, that one started at all (BUG-075). A merge with a migration stops at the migration check:
    Set up database on Kyle's OK, then Run workflow.
 4. After the batch 1, 5 and 8 merge: the first nightly FODS read (10:40 PM PST) leaves no `fods-nightly-read-failed`
    item, the Sunday reports leave a heartbeat (Jan 3), and "The app has no phone signed up" opens or, once he signs the
    iPhone up again, closes. Sessions opened after it load the Supabase guard for every Supabase tool.
-5. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and merge it (the merge
+5. After the batch 2 and 3 merge: the first Hawks 9 AM run's push (a lineup Fantrax already had says "already set"); a
+   `hawks-execute` heartbeat each pass; the nightly G-League read still reads (a `GleaguePageChangedError` means FODS
+   renamed something: add its words to `parseGleagueFaPage`; no "PERIOD CLOSED" page is captured yet). PR 318 merges
+   after it and takes `matchupPlayers` in `apps/worker/src/lib/hawks.ts` as its own.
+6. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and merge it (the merge
    deploys it).
-6. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
+7. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
    pinned tests moved; a two-way player then gets a hitter's rate, audit BUG-052) and merge before Mar 24 (the merge
    deploys); `inSeason.on` is already true and acts from Mar 25. Mar 17-23: the spring mornings only say who would come
    up (BUG-042); the first call-ups for his Approve come on Mar 24.
-7. Mar 25 2027 on, the first game day with a locked and an injured row: capture FODS's Lineup page into
+8. Mar 25 2027 on, the first game day with a locked and an injured row: capture FODS's Lineup page into
    `fixtures/baseball/fods/`, pass the reader's test on it and set `lineups.json` `gameDayCapture` (audits X-04,
    BUG-039: the planner already holds a kept row's slot). Until then every Gwinnett lineup waits for his Approve.
-8. A session with the MLB data: `fa-mlb money --write-fixture fixtures/models/mlb-money-2027.json` on the same tables as
+9. A session with the MLB data: `fa-mlb money --write-fixture fixtures/models/mlb-money-2027.json` on the same tables as
    the values, so the money file records its inputs and `pnpm mlb:values` stops saying $157,555 against $157,683
    (BUG-072).
-9. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, the new Yahoo season needs its league
+10. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, the new Yahoo season needs its league
    id, ruleset and schedule in `leagues/leagues.json` (a renewed Yahoo league usually gets a new id).

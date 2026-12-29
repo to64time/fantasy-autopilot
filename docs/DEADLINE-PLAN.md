@@ -19,7 +19,10 @@ stays in the G League; G-League cash is never an asset.
 - **The worker:** `apps/worker` `lib/hawks-deadline.ts`, run in the nightly league sweep (`hawks-league.ts`) on the
   brainstorm's reads: tonight's books and picks, `brainstormSalaryCheck` on each version, the open offers list
   (`offerState`). Saved as the `hawks-deadline` snapshot. Its due targets go to the trade agent ahead of the brainstorm's
-  ideas (`journalPitches(..., deadline)`), and the brainstorm no longer pitches a player the plan is selling. Each is a
+  ideas (`journalPitches(..., deadline)`), and the brainstorm no longer pitches a player the plan is selling, even on a
+  night the board fails (the sell list is read from the plan file; a plan file that cannot be read means no brainstorm
+  pitch that night: the Dec 27 audit, BUG-063). After **Jan 15, 11:59 PM ET** (9 PM PT) no trade pitch or trade reply
+  is sent, approved or not (`hawksTradeDeadline`, BUG-062). Each is a
   `trade_pitch` at `approve`: a one-line DM ("Would you do X for Y?") waiting for Kyle's tap, sent from his Slack only
   after it.
 - **The site:** `/l/hawks/deadline` (tab "Deadline").

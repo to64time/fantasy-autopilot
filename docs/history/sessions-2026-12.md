@@ -6,6 +6,28 @@ entries as they were written.
 
 ---
 
+## The Dec 27 audit, batches 2 and 3 (messages sent as Kyle; the Hawks' auto lineup and G League) — Mon Dec 28, 2026, about 5:05 PM to 6:30 PM PST: the branch `claude/project-thread-kutdgm`, from main 83292f1
+- Kyle: "fix it all pleaase". This thread: section 6's batches 2 and 3, 21 findings. Section 5's recommended options
+  (BUG-005, 015, 021, 038, 046), and his own answer for BUG-054 ("say hi and team name"), in `docs/DECISIONS.md`.
+- Batch 2: the "answered since" check from the drafter's own read (016), the X-17 yes-test widened (005), Gwinnett's
+  gone/answered checks (004), edited posts stored and pushed again (015), co-owned teams and deactivated members (054),
+  the Jan 15 Eastern deadline at send time (062), no pitches from a same-day refresh (021), the sell list without the
+  board (063).
+- Batch 3, lineups: Fantrax's team before ESPN's (037: Peterson UTA to GS read 0.66 before, 0.91 after), the
+  executor trusting lock marks the plan did not (038), a re-plan for the games ahead (064), "already set" (076),
+  heartbeats and the stuck-lineup gap (046), a late planner (060). `matchupPlayers` is left to the BUG-007 thread (PR 318,
+  branch `claude/project-thread-apxong`): whichever pull request merges second merges that function.
+- Batch 3, G League: the live My Team read (Dec 28, 7:39 AM UTC) showed bid contracts with no salary in any year and
+  rookie deals with salaries, so a drop is protected by contract, not by FODS's 2-year badge (040). Also 003, 043, 050,
+  019, 009 and the pickups' pushes (013). Each fix has a test; the 019 test fails with the fix taken out.
+- `pnpm check`: 3,739 tests passed, typecheck and lint clean (Mon Dec 28, about 6 PM PST, before BUG-035's Dec 29 break).
+- 10:15-10:30 PM PST, on Kyle's card "Merge all the fixes": main merged in twice (PRs 316 and 320, then 317). Code
+  conflicts: the watchdog's constants (BUG-046's stuck-lineup limits beside BUG-026's nightly FODS reads) and an import
+  line of `lib/baseball-trades.ts` (BUG-004's pitch check beside batch 4's tenders); both sides kept, `pnpm check`
+  passed again before the merge.
+
+---
+
 ## Fix Gwinnett in-season bugs (the Dec 27 audit, batch 4) — Mon Dec 28, 2026, about 5:10-6:00 PM PST: the branch `claude/project-thread-i92zah`, from main 83292f1
 - Kyle: "fix it all pleaase" (5:03 PM PST), of the Dec 27 audit (`/mnt/project-files/audit/AUDIT-2026-12-27.md`). The
   coordinator split the 8 batches into four threads; this one has batch 4 (14 findings) and takes the audit's

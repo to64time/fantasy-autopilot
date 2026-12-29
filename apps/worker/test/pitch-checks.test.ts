@@ -9,8 +9,8 @@ import { openMemoryDb } from "@fa/db/testing";
 import type { SentDm, SlackSender } from "@fa/connector-slack";
 import { eq } from "drizzle-orm";
 import { LEAGUE_TALK_KIND } from "../src/lib/hawks-slack";
-import { hawksMessageCheck, staleMessageReason, type RosterMap } from "../src/lib/pitch-checks";
-import { type PitchPayload, recordPitch, sendSubmittedPitches } from "../src/lib/pitch-send";
+import { draftCutOff, hawksMessageCheck, hawksTradeDeadline, staleMessageReason, tradeMessage, type RosterMap } from "../src/lib/pitch-checks";
+import { type PitchPayload, recordPitch, sendSubmittedPitches, talkSeenThrough } from "../src/lib/pitch-send";
 
 const ATL = "ey8ec4urmo1jpsti";
 const DRAFT = new Date("2026-12-07T18:00:00Z");
@@ -52,11 +52,61 @@ describe("staleMessageReason", () => {
   });
 });
 
+describe("the cut-off is the newest post the drafter saw (audit BUG-016)", () => {
+  // The GM session read the talk through 8:50 AM PT; the row was recorded at 9:31; the owner wrote again at 9:20.
+  const row = { payload: { ...payload, replyTo: "D095YV7KX6U:2026-12-07T16:50:00.000Z", gm: "dm_reply" as const }, createdAt: new Date("2026-12-07T17:31:00Z"), seenThrough: "2026-12-07T16:50:00.000Z" };
+  it("refuses a post made after the drafter's read but before the row", () => {
+    const talk = { posts: [post("2026-12-07T16:50:00.000Z"), post("2026-12-07T17:20:00.000Z", { text: "never mind, done dealing this week" })] };
+    expect(staleMessageReason(row, { talk })).toBe("Denver Nuggets (Sam) posted in that DM at 2026-12-07T17:20:00.000Z after this was drafted");
+    // The same row with no `seenThrough` (rows recorded before this fix): the row's own time, as before.
+    expect(staleMessageReason({ payload: row.payload, createdAt: row.createdAt }, { talk })).toBeUndefined();
+  });
+  it("refuses a reply once the post it answers was edited after the draft (audit BUG-015)", () => {
+    const talk = (editedAt?: string) => ({ posts: [post("2026-12-07T16:50:00.000Z", editedAt ? { editedAt } : {})] });
+    expect(staleMessageReason(row, { talk: talk("2026-12-07T17:00:00.000Z") })).toBe("their post was edited (seen 2026-12-07T17:00:00.000Z) after this reply was drafted");
+    expect(staleMessageReason(row, { talk: talk("2026-12-07T16:40:00.000Z") })).toBeUndefined();
+  });
+  it("never counts the post being answered, and never moves the cut-off past the row", () => {
+    expect(staleMessageReason(row, { talk: { posts: [post("2026-12-07T16:50:00.000Z")] } })).toBeUndefined();
+    expect(draftCutOff({ createdAt: DRAFT, seenThrough: "2026-12-08T00:00:00Z" })).toEqual(DRAFT);
+    expect(draftCutOff({ createdAt: DRAFT, seenThrough: "not a time" })).toEqual(DRAFT);
+  });
+  it("a talk's newest post is what its reader saw through", () => {
+    expect(talkSeenThrough({ posts: [post("2026-12-07T15:00:00.000Z"), post("2026-12-07T16:00:00.000Z")], generatedAt: "2026-12-07T17:00:00Z" })).toBe("2026-12-07T16:00:00.000Z");
+    expect(talkSeenThrough({ posts: [], generatedAt: "2026-12-07T17:00:00Z" })).toBe("2026-12-07T17:00:00Z");
+    expect(talkSeenThrough(undefined)).toBeUndefined();
+  });
+});
+
+describe("no trade message after the trade deadline (audit BUG-062)", () => {
+  const deadline = { date: "2027-01-15" };
+  it("stops a pitch, a counter and an accept once the Eastern day is past Jan 15, from 9 PM PT", () => {
+    const at = (iso: string) => ({ deadline: { ...deadline, now: new Date(iso) } });
+    expect(staleMessageReason({ payload, createdAt: DRAFT }, at("2027-01-16T04:59:00Z"))).toBeUndefined(); // 8:59 PM PT Jan 15
+    expect(staleMessageReason({ payload, createdAt: DRAFT }, at("2027-01-16T05:01:00Z"))).toBe("the trade deadline (2027-01-15, Eastern) has passed"); // 9:01 PM PT
+    expect(staleMessageReason({ payload: { ...payload, reply: "counter" }, createdAt: DRAFT }, at("2027-01-16T05:01:00Z"))).toMatch(/trade deadline/);
+    expect(staleMessageReason({ payload: { ...payload, gm: "trade_accept" }, createdAt: DRAFT }, at("2027-01-16T05:01:00Z"))).toMatch(/trade deadline/);
+    // Once trading reopens, a pitch goes again.
+    expect(staleMessageReason({ payload, createdAt: DRAFT }, { deadline: { ...deadline, reopens: "2027-06-20", now: new Date("2027-06-21T18:00:00Z") } })).toBeUndefined();
+  });
+  it("lets a plain reply, a decline and an Ask Memphis DM go", () => {
+    expect(tradeMessage({ gm: "dm_reply" })).toBe(false);
+    expect(tradeMessage({ gm: "offer_decline" })).toBe(false);
+    expect(tradeMessage({ reply: "decline" })).toBe(false);
+    expect(tradeMessage({ ask: ["q1"] })).toBe(false);
+    expect(tradeMessage({})).toBe(true);
+  });
+  it("reads the deadline from the Hawks ruleset", () => {
+    expect(hawksTradeDeadline()).toMatchObject({ date: "2027-01-15" });
+    expect(hawksTradeDeadline(() => "not json")).toBeUndefined();
+  });
+});
+
 describe("the Hawks' sender with the last check", () => {
-  async function setup() {
+  async function setup(expiresAt?: Date) {
     const h = await openMemoryDb();
     await h.db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", settings: { automation: { trade_propose: "approve" } } as never });
-    const rec = await recordPitch(h.db, { payload, day: "2026-12-07", outcome: "ask", now: DRAFT, explanation: "test" });
+    const rec = await recordPitch(h.db, { payload, day: "2026-12-07", outcome: "ask", now: DRAFT, explanation: "test", ...(expiresAt ? { expiresAt } : {}) });
     await transition(h.db, { actionId: rec.action.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
     const [row] = await h.db.select().from(actions).where(eq(actions.id, rec.action.id));
     let n = 0;
@@ -86,6 +136,15 @@ describe("the Hawks' sender with the last check", () => {
     await snap(LEAGUE_TALK_KIND, NOON, { posts: [post(new Date(createdAt.getTime() + 60_000).toISOString())] });
     const s = sender();
     expect((await sendSubmittedPitches(db, s.sender, NOON, { check: hawksMessageCheck(db) }))[0]!.note).toMatch(/posted in that DM .* after this was drafted/);
+    expect(s.sent).toEqual([]);
+    await close();
+  });
+  it("closes it after the trade deadline without reading anything", async () => {
+    const late = new Date("2027-01-16T05:30:00Z");
+    const { db, close, id } = await setup(new Date(late.getTime() + 3_600_000));
+    const s = sender(); // 9:30 PM PT Jan 15, outside quiet hours
+    const r = (await sendSubmittedPitches(db, s.sender, late, { check: hawksMessageCheck(db, undefined, { now: () => late }) }))[0]!;
+    expect(r).toMatchObject({ actionId: id, outcome: "failed", note: "not sent: the trade deadline (2027-01-15, Eastern) has passed" });
     expect(s.sent).toEqual([]);
     await close();
   });
