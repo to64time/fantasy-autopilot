@@ -1,4 +1,4 @@
-# Handoff — Mon Dec 28, 2026, about 6:15 PM PST
+# Handoff — Mon Dec 28, 2026, about 10:00 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -22,8 +22,9 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   (PRs 291 to 297); what is left waits on Kyle's answers or on real site data.
 - **The Dec 27 audit** (77 findings, BUG-001 to BUG-077; in the project files, `audit/AUDIT-2026-12-27.md`, not in git):
   fixing started Dec 28 on Kyle's "fix it all pleaase", section 6's batches split over four threads; a section 5
-  question he has not answered is built on the audit's recommended option. Batches 1, 5 and 8 are PR 316 (the test that
-  breaks Tue Dec 29, 10 AM PST) and the pull request after it.
+  question he has not answered is built on the audit's recommended option. Batches 1, 5 and 8: PR 316 (the test that
+  broke Tue Dec 29, 10 AM PST; merged Dec 28, 9:55 PM PST) and the pull request after it, merged on his card "Merge all
+  the fixes" (Dec 28, 9:54 PM PST) once its checks pass; then the other threads' PRs 317, 319 and 318, one at a time.
 - **HypeSeason is off for the offseason** since Dec 27, 10:51 AM PST (Kyle: "my fantasy football season hypeseason is
   over"; his card "Pause it now"): a pause of everything in the league on `/l/hypeseason/settings`. It already stops the
   plan runs' asks, the lock checks and every Yahoo move. The rest (no bookings, no cloud reads, no PC-loop Yahoo reads,
@@ -69,8 +70,6 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Yahoo's trade pages are refused until real pages are captured (next season).
 
 ## Waiting on Kyle
-- PR 316 before Tue Dec 29, 10 AM PST (from then the Undo Done test fails on every pull request and `pnpm check`), then
-  the pull request with the rest of batches 1, 5 and 8; each merge deploys itself.
 - Turn notifications on again in the app on his iPhone (SETUP §14): the site's alarm and the ringing pushes need it.
 - HypeSeason's PC part: `restart-loop.cmd` on his PC, or the loop's scheduled task turned off for the offseason.
 - `CRON_SECRET` on Vercel: he pastes the value himself.
