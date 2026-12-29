@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "mcp__Supabase__execute_sql",
+        "matcher": "mcp__.*[Ss]upabase.*__.*",
         "hooks": [
           {
             "type": "command",

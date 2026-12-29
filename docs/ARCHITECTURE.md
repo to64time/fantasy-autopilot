@@ -1991,6 +1991,10 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   that writes) is refused twice over; a write the guard asks about runs as written, as the app's login. Catalog views
   and read-only `pg_` functions (`READ_CATALOG`) no longer ask; every other `pg_` name still does. A login that may
   not create such a role (a plain owner) skips it, and its lookups still run read-only (`packages/db/test/lookup-role.test.ts`).
+  Functions that run a query given as text (`RUNS_TEXT`: `query_to_xml*`, `ts_stat`, `ts_rewrite`, `crosstab*`,
+  `cursor_to_xml*`), `U&` / `UESCAPE` and a `--` comment ended by `\r` ask (BUG-024). `decideTool` answers the other
+  Supabase tools (settings matcher `mcp__.*[Ss]upabase.*__.*`, BUG-045): `apply_migration` denied, `get_`/`list_`/
+  `search_`/`query_` tools and `generate_typescript_types` no answer, every other tool "ask".
 - **The autopilot's limits** (`@fa/autopilot`): `autoMovesPerDay` counts today's `act` verdicts in the journal
   (`@fa/db` `autoActsSince`, fed by `decideAndRecord`), lineups and reads aside (`DAILY_CAP_EXEMPT`); a count or a
   G-League spend nobody read lifts the move to Approve. The G-League plan checks each bid against the file's limits
