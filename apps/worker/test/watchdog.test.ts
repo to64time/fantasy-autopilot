@@ -163,6 +163,24 @@ describe("the watchdog (audit BUG-080)", () => {
     expect(await watchdogGaps(db, pt("10:00"), tz)).toEqual([]);
   });
 
+  it("tells a Hawks season whose nightly FODS pool and G-League reads went stale, unless that stop was told (audit BUG-026)", async () => {
+    const { db } = await setup({ map: true });
+    await recordHeartbeat(db, { task: "daily-planner", now: pt("04:20"), tz, booked: [], errors: [] });
+    await recordHeartbeat(db, { task: "hawks-daily", leagueId: "hawks", outcome: "done", now: pt("09:01"), tz });
+    const read = (id: string, kind: string, at: Date) => db.insert(snapshots).values({ id, leagueId: "hawks", source: "fods", kind, fetchedAt: at, sha256: "x", payload: {} });
+    // Last night's reads: fresh, nothing to tell.
+    await read("pool1", "fods-fa-pool", pt("22:45", "2026-11-18"));
+    await read("gl1", "fods-gleague-fa", pt("22:44", "2026-11-18"));
+    expect(await watchdogGaps(db, pt("10:00"), tz)).toEqual([]);
+    // Over 36 hours later with no newer read: each is a gap, named by its last read.
+    const gaps = await watchdogGaps(db, pt("12:00", "2026-11-20"), tz);
+    expect(gaps.filter((g) => /FODS/.test(g.title)).map((g) => g.title)).toEqual(["FODS's free-agent pool is not being read", "FODS's G-League page is not being read"]);
+    expect(gaps.find((g) => /free-agent pool/.test(g.title))?.message).toMatch(/\(fods-fa-pool\) since 10:45 PM PT on 2026-11-18: pickup offers stop/);
+    // The sign-in hold told Kyle when it opened: nothing more.
+    await db.insert(exceptions).values({ id: "hold", leagueId: "hawks", kind: "fods-login-required", message: "FODS needs a sign-in", blocks: false });
+    expect((await watchdogGaps(db, pt("12:00", "2026-11-20"), tz)).filter((g) => /FODS/.test(g.title))).toEqual([]);
+  });
+
   it("tells an NFL league in season whose roster imports stopped, once per stale stretch (model review, Dec 6 2026)", async () => {
     const { db } = await setup({ map: true });
     const plan = (day: string) => recordHeartbeat(db, { task: "plan-and-alert", leagueId: "hypeseason", reason: "T-90", now: pt("10:00", day), tz });
