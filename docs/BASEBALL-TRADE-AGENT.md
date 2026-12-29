@@ -83,6 +83,10 @@ re-read: the message found there confirms the row, else the row ends failed with
 "may have been sent: check the DM", never a resend (B-08); the re-read compares the text with Slack's escaping set
 aside (B-09); a message that went out although the row was cancelled meanwhile is recorded on the row, raised as an
 exception and pushed (B-06).
+Since the Dec 27 audit (BUG-004): the Hawks' last checks before the send, for Gwinnett too
+(`lib/baseball-pitch-checks.ts`). A pitch naming a player the newest FODS read after the draft no longer has on the
+giving side (while the read before it had him there), or one whose DM got a post after it was drafted (the AAA Slack
+read), closes expired, unsent, with the reason. Only definite answers count: a team a read carried over is not read.
 
 ## The answers (`trackBaseballTalks`)
 

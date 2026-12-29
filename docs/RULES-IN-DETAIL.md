@@ -42,7 +42,14 @@ part for what you change). The session log: `docs/history/` (never required read
     request straight from Trigger.dev; his PC as fallback), through the ledger, the ladder, Approve and
     verify-by-re-read. No Fantrax password is ever stored; a login prompt or CAPTCHA stops the connector and alerts Kyle.
   - **Lineups on `auto`:** at 9 AM and 3 PM PT and 30 minutes before his first tip-off, each run saves the best lineup
-    itself (even over his own edits that day) and the push after the save lists what changed.
+    itself (even over his own edits that day) and the push after the save lists what changed ("already set" when
+    Fantrax had it and nothing was posted). Since the Dec 27 audit (section 5's recommended answers, Kyle told, Dec 28):
+    when the plan does not believe Fantrax's lock marks, the executor sends the moves whose tip-off is ahead and lets
+    Fantrax's preview decide (BUG-038, option b); a lineup whose first game started before it was saved is re-planned
+    at once for the games still ahead (BUG-064); an approved lineup the executor has not run within 30 minutes is a
+    problem on `/exceptions` and a push, before the first tip-off (BUG-046, option a); a planner that starts after 9 AM
+    books the 9 AM run at once and names the runs it missed (BUG-060). A traded player counts on his new team's games
+    from Fantrax's own team, ahead of ESPN's (BUG-037).
   - **FODS** (frontofficedynastysports.com) is the league's new site, not yet live: the salaries are read from it in the
     cloud (a Browserless browser, nightly and on request; every POST refused) with `FODS_COOKIE` or, when FODS asks for
     a sign-in, **Kyle's stored FODS login** (Kyle, Nov 21 2026: "Store my login"; `FODS_USERNAME` / `FODS_PASSWORD` on

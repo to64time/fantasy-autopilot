@@ -1384,3 +1384,19 @@ Kept verbatim so nothing of the old wording is lost.
   this repo's runs are free while it is public and asks no session to stop. Replaces, while the repo is public, Dec 10's
   "no CI on pull requests". `.github/workflows/ci.yml`; CLAUDE.md → Hard rules 8 and Commands → CI;
   `docs/RULES-IN-DETAIL.md` → Commands → CI.
+
+**Dec 28** (Mon, 5:03 PM PST; the project chat)
+- "fix it all pleaase", on the Dec 27 audit (77 findings, `/mnt/project-files/audit/AUDIT-2026-12-27.md`). Fixed in four
+  threads by section 6's batches. Section 5's questions take the audit's recommended option unless he says otherwise
+  (the coordinator's reading, told to him in the chat; he has not objected). Used in the batches 2 and 3 pull request:
+  BUG-005 (a), a plain reply to an open offer is refused unless it plainly declines or defers; BUG-015 (a), an edited
+  offer or DM is pushed again as "Edited:"; BUG-021 (a), a same-day refresh drafts no pitch; BUG-038 (b), the executor
+  sends the moves whose tip-off is ahead and lets Fantrax's preview decide; BUG-046 (a), an approved lineup never saved
+  is told before the first tip-off. `docs/RULES-IN-DETAIL.md` → Hawks, `docs/SLACK-INTEL.md`, `docs/GM-SESSION.md`.
+
+**Dec 28** (Mon, 5:07 PM PST; the project chat)
+- On BUG-054 (Boston, the Lakers and Portland have two Slack members each): "it doesnt matter who runs them you can just
+  day hi and team name". Read as: a pitch to a co-owned team does not wait for an owner's name; it goes to whichever
+  of the two he DMed last (either one when neither), and opens with "Hi" and the team's name. It still waits for his
+  Approve. Replaces the audit's recommended option (b), "nowhere until Kyle names one owner". `apps/worker/src/lib/pitch-send.ts`
+  `pitchRoute`, `greetTeam`; Ask Memphis: `@fa/planner` `commissionerRoute`.

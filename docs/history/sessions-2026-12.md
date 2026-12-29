@@ -6,6 +6,24 @@ entries as they were written.
 
 ---
 
+## The Dec 27 audit, batches 2 and 3 (messages sent as Kyle; the Hawks' auto lineup and G League) — Mon Dec 28, 2026, about 5:05 PM to 6:30 PM PST: the branch `claude/project-thread-kutdgm`, from main 83292f1
+- Kyle: "fix it all pleaase". This thread: section 6's batches 2 and 3, 21 findings. Section 5's recommended options
+  (BUG-005, 015, 021, 038, 046), and his own answer for BUG-054 ("say hi and team name"), in `docs/DECISIONS.md`.
+- Batch 2: the "answered since" check from the drafter's own read (016), the X-17 yes-test widened (005), Gwinnett's
+  gone/answered checks (004), edited posts stored and pushed again (015), co-owned teams and deactivated members (054),
+  the Jan 15 Eastern deadline at send time (062), no pitches from a same-day refresh (021), the sell list without the
+  board (063).
+- Batch 3, lineups: Fantrax's team before ESPN's (037: Peterson UTA to GS read 0.66 before, 0.91 after), the
+  executor trusting lock marks the plan did not (038), a re-plan for the games ahead (064), "already set" (076),
+  heartbeats and the stuck-lineup gap (046), a late planner (060). `matchupPlayers` is left to the BUG-007 thread (PR 318,
+  branch `claude/project-thread-apxong`): whichever pull request merges second merges that function.
+- Batch 3, G League: the live My Team read (Dec 28, 7:39 AM UTC) showed bid contracts with no salary in any year and
+  rookie deals with salaries, so a drop is protected by contract, not by FODS's 2-year badge (040). Also 003, 043, 050,
+  019, 009 and the pickups' pushes (013). Each fix has a test; the 019 test fails with the fix taken out.
+- `pnpm check`: 3,739 tests passed, typecheck and lint clean (Mon Dec 28, about 6 PM PST, before BUG-035's Dec 29 break).
+
+---
+
 ## Session 6k, continued again (the Sunday report on the new code) — Sun Dec 27, 2026, about 6:45 PM PST: the branch `claude/project-thread-51k1cx`
 - Dec 20's report ran on the old code (no deploy since Dec 12: GitHub refused Deploy jobs at the $0 Actions budget):
   29 teams again. The PC deploy of Dec 21 (Trigger.dev 20261222.1, main c32b14b) put #253, #246 and the $274M ceiling
