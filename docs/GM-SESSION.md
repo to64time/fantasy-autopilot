@@ -182,8 +182,10 @@ few sentences): the decision, why, the downside, what would change it. Then one 
   where l.id = 'hawks' and x->>'postId' = c->>'postId' and x->>'status' = 'confirmed';
   ```
   For each one not yet in `admin-desk.json` `rulings` (and no open PR does it: `gh api "repos/to64time/fantasy-autopilot/pulls?state=open"`):
-  on a branch `claude/gm-ruling-<yyyy-mm-dd>`, add the ruling with its source (the post's permalink, locator and quote),
-  set the question `answered` with it, change the provision in `leagues/hawks/ruleset.v1.json` only where the ruling
+  on a branch `claude/gm-ruling-<yyyy-mm-dd>`, add the ruling with its source. **The repo is public** (since Dec 27
+  2026; audit BUG-073): a ruling from a channel post keeps the post's permalink, locator and quote; a ruling from a DM
+  or a group DM gets a locator ("the commissioner in Kyle's DM, <day and time> PT") and a one-line summary in the
+  ruling's `text`, never a quote and never the DM's permalink. Then set the question `answered` with it, change the provision in `leagues/hawks/ruleset.v1.json` only where the ruling
   names it plainly (else leave a `note` and keep it `ask-commissioner`), run `pnpm test -- packages/planner/test/nba-admin-desk.test.ts packages/rules`,
   commit, push and open a **draft** PR (CLAUDE.md's PR rules; "Requested by **Kyle**"). Put its URL in `rulingPrs`.
   Never merge it, never mark it ready.

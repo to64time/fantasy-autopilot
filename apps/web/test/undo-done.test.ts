@@ -76,11 +76,19 @@ describe("Undo on a Done (audit U-08)", () => {
   });
 
   it("the move's page shows Undo Done only while it is open", () => {
-    expect(renderToStaticMarkup(React.createElement(UndoDoneButton, { actionId: "a1", until: undefined, back: "/l/hypeseason/activity/a1" }))).toBe("");
-    const open = renderToStaticMarkup(React.createElement(UndoDoneButton, { actionId: "a1", until: new Date("2026-12-23T18:00:00Z"), back: "/l/hypeseason/activity/a1" }));
-    expect(open).toContain('action="/api/act/undoDoneMove"');
-    expect(open).toContain('name="back" value="/l/hypeseason/activity/a1"');
-    expect(open).toContain(">Undo Done</button>");
-    expect(open).toMatch(/open until \w{3} 10:00 AM/);
+    // A fixed clock a day before `until` (audit Dec 27 2026, BUG-035): `when()` shows the weekday form only within 6 days
+    // of now, so on the real clock this failed from Tue Dec 29 2026 10:00 AM PST.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T18:00:00Z"));
+    try {
+      expect(renderToStaticMarkup(React.createElement(UndoDoneButton, { actionId: "a1", until: undefined, back: "/l/hypeseason/activity/a1" }))).toBe("");
+      const open = renderToStaticMarkup(React.createElement(UndoDoneButton, { actionId: "a1", until: new Date("2026-12-23T18:00:00Z"), back: "/l/hypeseason/activity/a1" }));
+      expect(open).toContain('action="/api/act/undoDoneMove"');
+      expect(open).toContain('name="back" value="/l/hypeseason/activity/a1"');
+      expect(open).toContain(">Undo Done</button>");
+      expect(open).toMatch(/open until Wed 10:00 AM/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

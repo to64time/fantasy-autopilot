@@ -9,8 +9,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { RecordedBrowser, baseballBidHistoryUrl, baseballFreeAgentListUrl, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster, submitBaseballBid } from "@fa/connector-fods";
-import { actions, history, leagues, recordIntent, snapshots, transition } from "@fa/db";
+import { LoginRequiredError, RecordedBrowser, baseballBidHistoryUrl, baseballFreeAgentListUrl, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster, submitBaseballBid } from "@fa/connector-fods";
+import { actions, exceptions, history, leagues, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
 import { BASEBALL_BID_WATCH_KIND, BID_WATCH_ACTOR, bidWatchConfig } from "../src/lib/baseball-bid-watch";
@@ -206,6 +206,22 @@ describe("a pass between mornings", () => {
     const again = await runBidWatchPass(db, { now: new Date(PASS.getTime() + 600_000), slot: "12:30", plan, openFods: () => (opened++, market([JAX_NIGHT, JAX_NOON])), notify: async () => undefined });
     expect(again.skipped).toBe("the 12:30 pass ran");
     expect(opened).toBe(0);
+  });
+
+  it("a sign-in page opens FODS's sign-in hold with one push, and the pass says what clears it (audit BUG-027)", async () => {
+    const { db } = await setup();
+    await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+    await runBaseballMoves(db, { now: MORNING, plan, openFods: () => market([JAX_NIGHT]), notify: async () => undefined });
+    const pushes: Push[] = [];
+    const stopped = market([JAX_NIGHT]);
+    stopped.get = async (url: string) => {
+      throw new LoginRequiredError(url);
+    };
+    const r = await runBidWatchPass(db, { now: PASS, slot: "12:30", plan, openFods: () => stopped, notify: async (p) => void pushes.push(p) });
+    expect(r.skipped).toMatch(/FODS asked for a sign-in, so the pass read nothing: the "FODS needs a sign-in" item on the to-do says what clears it/);
+    expect(pushes.map((p) => p.title)).toEqual(["Hawks: FODS needs a sign-in"]);
+    expect(pushes[0]!.body).toMatch(/Gwinnett's bid watch pass could not be read/);
+    expect(await db.select().from(exceptions).where(eq(exceptions.kind, "fods-login-required"))).toHaveLength(1);
   });
 
   it("lets him go past the walk-away with no rival allowance, withdrawing the ask and saying so", async () => {

@@ -44,6 +44,7 @@ export interface MarketFileOffer extends MarketFileTrade {
   kind: "offer" | "pass";
   /** The side of the GM who answered. */
   decider: 0 | 1;
+  /** Who answered, where and when, and what they said: summarized, never word for word (a private DM; audit BUG-025). */
   quote: string;
   assumed?: string;
 }

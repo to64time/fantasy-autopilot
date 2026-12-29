@@ -612,6 +612,79 @@ describe("the run after the Dec 7 wins", () => {
   });
 });
 
+describe("an ended auction is pushed once (audit Dec 27 2026, BUG-002, BUG-008)", () => {
+  const post = (id: string, at: string, text: string) => ({ id, at, text, channelName: "gleaguebidding" });
+  const bid = (id: string, at: string, team: string, amount: string, player: string) => post(id, at, `:money_with_wings: *${team}* bid ${amount} on *${player}* (G-League FA) — high bid until x`);
+  const run = async (db: Db, now: string, messages: ReturnType<typeof post>[]) => {
+    const pushes: Array<{ title: string; body: string }> = [];
+    await planGleagueRun(db, { now: new Date(now), policy, messages, notify: async (p: { title: string; body: string }) => void pushes.push(p) });
+    // Only the results push (My Team's age has its own notice here).
+    return pushes.filter((p) => /auctions? settled/.test(p.title));
+  };
+
+  it("an old bid post leaving the 21-day feed does not push the same result again", async () => {
+    const h = await setup();
+    try {
+      // Juan Nunez as the live record showed it: three posts before the Lakers' signing; each one older than 21 days
+      // used to leave the feed and give the round a new id, so "Lost Juan Nunez" rang again on Dec 27.
+      const feed = [
+        bid("n1", "2026-12-07T01:33:26.591Z", "Atlanta Hawks", "$1,000", "Juan Nunez"),
+        bid("n2", "2026-12-07T20:08:07.247Z", "Los Angeles Lakers", "$3,000", "Juan Nunez"),
+        bid("n3", "2026-12-07T23:10:00.000Z", "Atlanta Hawks", "$4,000", "Juan Nunez"),
+        bid("n4", "2026-12-08T10:00:00.000Z", "Los Angeles Lakers", "$10,000", "Juan Nunez"),
+        post("n5", "2026-12-09T12:00:00.000Z", ":white_check_mark: *Los Angeles Lakers* signed *Juan Nunez* to a G-League contract ($10,000)"),
+      ];
+      const first = await run(h.db, "2026-12-09T13:00:00Z", feed);
+      expect(first.map((p) => p.body)).toEqual(["• Lost Juan Nunez: Los Angeles Lakers won him at $10,000 (your bid $4,000)."]);
+      // The same hour with the first post, then the first two, gone from the feed: nothing new.
+      expect(await run(h.db, "2026-12-09T14:00:00Z", feed.slice(1))).toEqual([]);
+      expect(await run(h.db, "2026-12-09T15:00:00Z", feed.slice(2))).toEqual([]);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("a result pushed under the id of before the fix is not pushed again, and one settled days ago is never pushed", async () => {
+    const h = await setup();
+    try {
+      const feed = [
+        bid("m1", "2026-12-08T01:00:00.000Z", "Atlanta Hawks", "$2,000", "Tobi Lawal"),
+        post("m2", "2026-12-09T02:00:00.000Z", ":white_check_mark: *Atlanta Hawks* signed *Tobi Lawal* to a G-League contract ($2,000)"),
+      ];
+      await snap(h.db, GLEAGUE_PUSHED_KIND, "2026-12-09T02:30:00Z", { ids: ["tobilawal:2026-12-08T01:00:00.000Z:won"] });
+      expect(await run(h.db, "2026-12-09T03:00:00Z", feed)).toEqual([]);
+      // Carried over under the new id: a later run without the first post stays quiet too.
+      expect(await run(h.db, "2026-12-09T04:00:00Z", feed.slice(1))).toEqual([]);
+      // Never pushed, but settled more than three days ago (the jobs were down): not news any more.
+      const h2 = await setup();
+      try {
+        expect(await run(h2.db, "2026-12-12T03:00:00Z", feed)).toEqual([]);
+      } finally {
+        await h2.close();
+      }
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("a later round for the same player does not re-send the old result as \"another team\"", async () => {
+    const h = await setup();
+    try {
+      const feed = [
+        bid("g1", "2026-12-10T01:00:00.000Z", "Atlanta Hawks", "$2,000", "Sam Guard"),
+        bid("g2", "2026-12-10T05:00:00.000Z", "Boston Celtics", "$4,000", "Sam Guard"),
+        post("g3", "2026-12-11T06:00:00.000Z", ":white_check_mark: *Boston Celtics* signed *Sam Guard* to a G-League contract ($4,000)"),
+      ];
+      expect((await run(h.db, "2026-12-11T07:00:00Z", feed)).map((p) => p.body)).toEqual(["• Lost Sam Guard: Boston Celtics won him at $4,000 (your bid $2,000)."]);
+      // Released the same day and bid on by the Bulls: their round is not the Hawks' and says nothing.
+      const later = [...feed, post("g4", "2026-12-11T09:00:00.000Z", ":wave: *Boston Celtics* released *Sam Guard* to free agency"), bid("g5", "2026-12-11T10:00:00.000Z", "Chicago Bulls", "$1,000", "Sam Guard")];
+      expect(await run(h.db, "2026-12-11T11:00:00Z", later)).toEqual([]);
+    } finally {
+      await h.close();
+    }
+  });
+});
+
 describe("pushedBefore", () => {
   it("matches the same ending of the same round to within two minutes, never another round or ending", () => {
     const done = new Set(["kennedychandler:2026-12-07T01:33:26.000Z:won"]);

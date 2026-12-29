@@ -19,6 +19,7 @@ import { databaseDown, push, pushDirect, releaseHeld, sendEverywhere } from "../
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
 import { recordHeartbeat, runWatchdog } from "../lib/watchdog";
+import { APP_NO_PHONE, checkAppPhone } from "../lib/app-phone";
 import { PLANNER_TASK, healPlanner } from "../lib/planner-retry";
 import { executorSweep, waitingMoves } from "../lib/executor-sweep";
 import { EXECUTE_NOW_PRIORITY, HAWKS_EXECUTE_NOW } from "./hawks-daily";
@@ -163,6 +164,20 @@ export const scansDispatch = schedules.task({
         if (healed.retry) logger.warn("started the planner again", { attempt: healed.attempt, why: healed.why });
       } catch (e) {
         logger.warn("planner self-heal not run", { error: (e as Error).message });
+      }
+      // The app with no phone signed up (audit BUG-028): one item on the to-do and one push (Slack) while it lasts,
+      // since the site's "jobs have stopped" alarm rings the app's phones only. Never fails the pass.
+      try {
+        await checkAppPhone(db, {
+          vapidSet: !!env.vapid(),
+          warn: (m, d) => logger.warn(m, d),
+          notify: (p) => {
+            const alert = composeAlert({ title: p.title, body: p.body, mode: "info", platformUrl: `${env.approvalBaseUrl()}/devices`, approvalBaseUrl: env.approvalBaseUrl(), secret: env.approvalSecret(), expiresAt: new Date(now.getTime() + 86_400_000), ntfyTopic: env.ntfyTopic(), tags: ["warning"] });
+            return push(db, { leagueId: null, group: "warning", kind: APP_NO_PHONE, path: "/devices" }, alert, { warn: (m, d) => logger.warn(m, d) });
+          },
+        });
+      } catch (e) {
+        logger.warn("app phones not checked", { error: (e as Error).message });
       }
       // The Browserless meter (audit R-05; `@fa/db` browserless-use.ts): one notice and one push when the month's use,
       // by the jobs' own count, passes 70%, and one at 90%. Never fails the pass.
