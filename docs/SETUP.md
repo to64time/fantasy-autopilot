@@ -458,3 +458,7 @@ heartbeat every 15 minutes and the site, on Vercel, reads it:
   holds keys for. **One setting**: add `CRON_SECRET` on Vercel (Project → Settings → Environment Variables, Production;
   any long random value, e.g. `openssl rand -hex 32`, pasted by Kyle himself) and redeploy. Vercel then sends it with
   each cron call; without it the route answers nobody, so the push stays off and only the chip works.
+- **It needs a phone signed up to the app** (audit Dec 27 2026, BUG-028): with no active phone the site's alarm reaches
+  nobody. When Apple drops the last one (a "gone" answer), the jobs open one to-do item, "The app has no phone signed
+  up", and send one Slack push; it closes by itself once a phone signs up again (§14: open the site on the iPhone's
+  Home Screen app and turn notifications on).

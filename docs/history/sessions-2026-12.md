@@ -6,6 +6,32 @@ entries as they were written.
 
 ---
 
+## The Dec 27 audit's fixes, batches 1, 5 and 8 — Mon Dec 28, 2026, about 5:10-6:15 PM PST: the thread "Fix the first audit bugs", the branch `claude/project-thread-ncri2p`, from main 83292f1
+- Kyle: "ok did all the fixes get done", then "fix it all pleaase". The coordinator split section 6's batches over four
+  threads; this one has batch 1 (the urgent and high ones), 5 (safety rails) and 8 (jobs and build hygiene). Section 5
+  questions are built on the audit's recommended option.
+- PR 316 first, alone: BUG-035, the Undo Done test pinned to a fixed clock (it would fail from Tue Dec 29, 10 AM PST).
+- Batch 1: BUG-001 (a free agent the FODS page shows Gwinnett won is held at his won price in the $274M ceiling until
+  the roster page carries his salary); BUG-002 and BUG-008 (an ended G-League auction is pushed once: the push id is the
+  round's own first bid or win time, an old id is carried over, nothing older than 3 days, the lost text names the
+  winner); BUG-026 (`lib/hawks-nightly-fods.ts`: the nightly pool and G-League reads raise the sign-in hold or one
+  `fods-nightly-read-failed` item and push a day, a stale pool says so once, the watchdog tells reads older than 36
+  hours in season); BUG-027 (the baseball desk, the moves run and the bid watch open the sign-in hold and stop with one
+  push; the moves run waits for the hold instead of six tries); BUG-028 (`lib/app-phone.ts`: no active phone opens
+  "The app has no phone signed up" with one Slack push, closed when one signs up; Q5 a); BUG-066 (a closed
+  jobs-stopped notice no longer rings from the failed-ring sweep).
+- Batch 8: BUG-029 (the Sunday reports record a heartbeat; the watchdog tells one that left none after an hour),
+  BUG-061 (`pacificInstant` through Intl, right on a Pacific machine), BUG-077 (context.test.ts refuses and counts
+  every fetch), BUG-057 (`FANTRAX_PERIOD_STAMP_LAG_MS`; `contains` only for the period's own day), BUG-075 (after a merge
+  of more than 300 files, check a deploy started: RULES-IN-DETAIL → Actions minutes).
+- Batch 5: BUG-045 (the hook runs before every Supabase tool: `apply_migration` refused, read tools left alone, the
+  rest ask), BUG-024 (`--` ends at a carriage return; `U&` and `UESCAPE` ask; functions that run a query from text
+  ask), BUG-025 (Q4 a: other owners' and the commissioner's DM lines in the current docs, the market fixture, code
+  comments and the admin desk summarized in place, locators kept; the parser tests keep their recorded DM texts as
+  fixtures), BUG-073 (GM-SESSION step 5: a DM ruling gets a summary and locator, never a quote or DM link).
+
+---
+
 ## Session 6k, continued again (the Sunday report on the new code) — Sun Dec 27, 2026, about 6:45 PM PST: the branch `claude/project-thread-51k1cx`
 - Dec 20's report ran on the old code (no deploy since Dec 12: GitHub refused Deploy jobs at the $0 Actions budget):
   29 teams again. The PC deploy of Dec 21 (Trigger.dev 20261222.1, main c32b14b) put #253, #246 and the $274M ceiling
