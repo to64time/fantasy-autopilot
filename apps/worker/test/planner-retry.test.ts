@@ -1,7 +1,7 @@
 import { leagues, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { describe, expect, it, vi } from "vitest";
-import { PLANNER_RETRY_MAX, PLANNER_RETRY_TASK, PLANNER_TASK, type PlannerBeat, healPlanner, plannerRetry } from "../src/lib/planner-retry";
+import { PLANNER_RETRY_MAX, PLANNER_RETRY_TASK, PLANNER_TASK, type PlannerBeat, healPlanner, missedLabel, plannerRetry } from "../src/lib/planner-retry";
 import { recordHeartbeat } from "../src/lib/watchdog";
 
 const TZ = "America/Los_Angeles";
@@ -44,6 +44,9 @@ describe("the 4 AM planner heals itself (audit R-04)", () => {
   it("says once that the day is whole again, and only after a retry", () => {
     const healed = [run("04:30", ERR), tryAt("05:15"), run("05:16")];
     expect(plannerRetry(healed, at("05:30"), TZ, 7)).toEqual({ retry: false, recovered: { tries: 1, booked: 7 } });
+    // Runs already past that nothing replaced are carried to the push (audit BUG-060).
+    expect(plannerRetry(healed, at("05:30"), TZ, 7, ["the Hawks' 09:00 plan"])).toEqual({ retry: false, recovered: { tries: 1, booked: 7, missed: ["the Hawks' 09:00 plan"] } });
+    expect(missedLabel({ league: "hawks", task: "hawks-daily", reason: "15:00 plan" })).toBe("the Hawks' 15:00 plan");
     expect(plannerRetry([...healed, { task: PLANNER_RETRY_TASK, at: at("05:30"), outcome: "recovered" }], at("05:45"), TZ, 7)).toEqual({ retry: false });
     // A clean run that came before the try (the try's own run has not finished): not a recovery yet.
     expect(plannerRetry([run("04:30"), tryAt("05:15")], at("05:30"), TZ)).toEqual({ retry: false });

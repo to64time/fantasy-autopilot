@@ -72,8 +72,10 @@ describe("the G-League run", () => {
     const withBudget = (budget: Record<string, number>) => ({ ...read, page: { ...read.page, budget: { team: "Atlanta Hawks", ...budget } } }) as never;
     expect(rosterFrom(myTeam, withBudget({ budget: 100_000, committed: 4_000, available: 66_000 }))?.budget).toBe(70_000);
     expect(rosterFrom(myTeam, withBudget({ budget: 93_000, committed: 2_000, available: 91_000 }))?.budget).toBe(93_000);
+    // The page's budget carries the page's read time, apart from My Team's (audit BUG-009).
+    expect(rosterFrom(myTeam, withBudget({ budget: 93_000, committed: 2_000, available: 91_000 }), new Date("2026-12-06T07:39:21Z"))).toMatchObject({ readAt: "2026-12-06T07:39:21.000Z", budgetReadAt: "2026-12-07T01:35:00Z" });
     expect(candidatesFrom(freeAgents as never, read as never)).toEqual([
-      { name: "Tobi Lawal", competeValue: 327, perGame: 4, age: 24, nbaGames: { games: 8, complete: true }, onFodsList: true, fodsId: "29af8f2a-a889-4b82-b1b8-f802ad41896d" },
+      { name: "Tobi Lawal", competeValue: 327, perGame: 4, age: 24, nbaGames: { games: 8, complete: true }, onFodsList: true, fodsSearchedAt: "2026-12-07T01:35:00Z", fodsId: "29af8f2a-a889-4b82-b1b8-f802ad41896d" },
       { name: "Killian Hayes", competeValue: 249, perGame: 4, age: 24 },
     ]);
   });
@@ -458,13 +460,13 @@ describe("the G-League run", () => {
         { id: "w2", at: "2026-12-07T01:50:00Z", text: ":money_with_wings: *Sacramento Kings* bid $2,000 on *Tobi Lawal* (G-League FA) — high bid until x", channelName: "gleaguebidding" },
       ];
       await planGleagueRun(db, { now: NOW, policy, messages: feed, notify: async () => undefined, start: async () => undefined });
-      // The raise fails for a reason that is not the price (no budget table on the page): the player is left for a while.
+      // The raise fails for a reason that is not the price (the page changed: no budget table): the player is left for a while.
       const browser = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: lawalPage.replace("Your G-League Budget", "Your Budget") });
       await executeGleagueSubmitted(db, { browser: () => browser, now: NOW, policy });
       const next = await planGleagueRun(db, { now: new Date(NOW.getTime() + 3_600_000), policy, messages: feed, notify: async () => undefined });
       expect(next.plan?.bids).toEqual([]);
       const note = next.plan?.standing.find((s) => s.player === "Tobi Lawal")?.note ?? "";
-      expect(note).toMatch(/^let go: a bid on him failed lately \(FODS's G-League budget table could not be read/);
+      expect(note).toMatch(/^let go: a bid on him failed lately \(FODS's G-League page has no "Your G-League Budget" section/);
       expect(note).not.toMatch(/waits for Kyle/);
     } finally {
       await close();

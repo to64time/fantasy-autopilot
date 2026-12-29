@@ -85,6 +85,13 @@ Without a live read, the morning's board is built from the desk's read (no unit)
 (no pick table found) is kept whole once a day as `baseball-draft-room-html` for a session to fit `readDraftRoom`.
 
 ## Trading up or down
+**Only a pick still with the team it was given to is offered for** (audit BUG-055): the CBA lets only "the original
+team holding the draft pick rights" trade it, so one traded once already can never be traded again. Where a pick came
+from is read from the room (a "from", "via" or "original" column, or "(from X)" / "via X" beside the holder) or from
+Justin's list in `draft.json` `cbPicks.awards` (`{ overall or round, team }`, the team it was given to); a pick held by
+another team is left out and the board's trade note says so. When nothing says where a pick came from, its offer stands
+and the note asks Kyle to check that before he approves it.
+
 For each competitive-balance pick still to be made by another team, the board weighs what the pick adds to Gwinnett's
 draft (the simulated plan with and without it, with its slot money when `cbPicks.addPool`) against what its holder
 gives up (the best value still there at that pick). It offers the cheapest one or two of Gwinnett's prospects (the

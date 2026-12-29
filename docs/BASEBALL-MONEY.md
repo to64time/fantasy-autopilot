@@ -23,6 +23,7 @@ or a restructure is Kyle's to make on FODS.
 | The morning read | `packages/planner/src/mlb/money.ts` (`@fa/planner/mlb-money`), `apps/worker/src/lib/baseball-money.ts`, in the `baseball-rivals` task after the deadline plan |
 | The site | `/baseball/money` (linked from the Baseball page) |
 | Tests | `mlb/tests/test_payroll.py`, `packages/planner/test/mlb-money.test.ts` |
+| Its inputs | the summary and the fixture record the run's playing time, rate models, later aging and replacement source as the values summary does (`report.model_inputs`; the fixture's `source` and `inputs`), so two runs priced apart show which input differed (audit BUG-072). The Dec 24 fixture predates this: its $157,555 against the values run's $157,683 (0.08%) has no recorded cause until `fa-mlb money --write-fixture` runs again on the data, and `pnpm mlb:values` says so each time |
 
 ## The plan on Dec 24 2026 (the $274M bid list of PR #270; the baseball model's batches 1 and 2: aging by stat-by-stat curves after 2027, `mlb/models/aging-v1.json`, Double-A lines and playing time `pt-aa-v1`, $157,555 a point; FODS's payroll read Dec 16 6:42 PM PST, unchanged since)
 

@@ -20,7 +20,9 @@ When a change alters what a section below says, update the section in the same c
   `recentDecisions`, and the Stop button's `stopEverything` / `resumeEverything`, a global pause every executor
   already honours). Phase 0: the Hawks' auto lineup is journaled beside what the ladder does, with no change in
   behaviour; the site's `/autopilot` page shows the tiers, the limits and every decision, and the home page carries
-  the Stop card.
+  the Stop card. `gwinnettLineupHolds` / `heldLineupTier` (audit BUG-032): what holds Gwinnett's automatic lineup save
+  for Approve (a draft ruleset, no game-day page captured), one rule for the worker's `lineupSaveAsks` and the site's
+  "Approve (until ...)" (`apps/web` `lib/autopilot-limits.ts` `gwinnettLineupWords`).
   **The counter-offer autopilot** (Dec 7 2026; Kyle: "when someone counters a pitch, it drafts a short reply for your
   one tap"): `apps/worker` `lib/counter-replies.ts`, run after each hourly Slack read (`hawks-slack`). `countersDue`: an
   open offers-list row in a one-to-one DM whose newest offer is theirs, after one of Kyle's there, nothing from him
@@ -299,6 +301,25 @@ When a change alters what a section below says, update the section in the same c
   trade-band-basis and withheld-salary were settled Dec 6-7 2026 (the league sheet, the CBA, the commissioner). NBA data sources:
   `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
   ft_miss pf plus_minus`.
+- **The Dec 27 audit's batches 2 and 3** (messages sent as Kyle; the Hawks' auto lineup and G League;
+  `/mnt/project-files/audit/AUDIT-2026-12-27.md`): `lib/pitch-checks.ts` counts "answered since" from the newest post
+  the drafter saw (`seenThrough` on the row's explanation, BUG-016), stops a trade pitch or reply past the ruleset's
+  Eastern deadline (`hawksTradeDeadline`, BUG-062) and one answering an edited post; `lib/baseball-pitch-checks.ts` gives
+  Gwinnett's pitches the same "player gone" and "DM answered" checks (BUG-004); `@fa/planner` `onlyDeclinesOrDefers`
+  is the GM session's X-17 test (BUG-005); the Slack reads store an edited post again with `editedAt` and push it as
+  "Edited:" (`hawks-slack.ts`, `baseball-slack.ts`, BUG-015); `pitchRoute` skips a deactivated member (`goneIds`) and
+  sends a co-owned team's pitch to either owner, opening "Hi <team>," (`greetTeam`, BUG-054, Kyle's Dec 28 answer);
+  `commissionerRoute` does the same for Ask Memphis; a same-day refresh drafts no pitch (`pitches: false`, BUG-021) and
+  the plan's sell list holds when its board fails (BUG-063). `lib/hawks.ts` `nbaTeamToday` takes a player's NBA team
+  from Fantrax before ESPN (BUG-037; `matchupPlayers` is the BUG-007 thread's); a plan that does not believe Fantrax's
+  lock marks says so (`lockMarks: "ignored"`) and `setLineup` then sends the moves whose tip-off is ahead
+  (`ignoreLockMarks`, BUG-038); a row whose first game started re-plans the games still ahead (`hawks-replan-<id>`,
+  BUG-064); the push says "already set" when nothing was posted (BUG-076); both executors beat (`withHeartbeat`) and the
+  watchdog names an approved lineup not run within 30 minutes (`stuckLineupGap`, BUG-046), `hawks-grade` one never saved;
+  a late planner books the 9:00 run at once and the recovered push names the runs missed (`hawksMissedPlanTimes`,
+  BUG-060). The G League: `contractSalaried` and `salaried` (BUG-040), `GleaguePageChangedError` (BUG-043), `findRow`
+  by id only (BUG-050), `fodsSearchedAt` (BUG-003), `budgetReadAt` (BUG-009), the open exceptions read before each row
+  (BUG-019); pickups push and save each notice on its own (BUG-013).
 - **The Dec 22 audit's batch 9** (cleanup): a Yahoo status word outside the planner's list is Questionable
   (`yahooStatus`, D-22); `questionableStarters` lists a Doubtful starter of a held lineup (`doubtfulToo`, D-08); a
   roster player's `positions` are Yahoo's own list (`listedPositions` in `@fa/connector-manual`, D-23); `@fa/db`

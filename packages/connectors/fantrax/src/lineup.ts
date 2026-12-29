@@ -30,6 +30,13 @@ export interface SetLineupInput {
   /** Kyle's own Fantrax team id (the registry's `platformTeamId`): refuse to act on a roster read showing another team. */
   teamId?: string;
   applyToFuturePeriods?: boolean;
+  /**
+   * The planner did not believe Fantrax's lock marks (audit D-10: most rows looked locked before the day's first
+   * tip-off), so neither does the save (audit BUG-038): no row counts as locked here, and Fantrax's own preview decides
+   * whether it takes the moves. The caller refuses any move whose game has started (the executor's tip-off check);
+   * a preview that refuses, or names a later period, still sends nothing.
+   */
+  ignoreLockMarks?: boolean;
   /** Called with the raw getTeamRosterInfo response of the read before the change and of the re-read after it (the archive). */
   onRead?: (phase: "before" | "after", data: unknown) => void;
 }
@@ -174,6 +181,7 @@ export async function setLineup(client: FantraxClient, input: SetLineupInput): P
   if (input.period !== undefined && before.period !== input.period) {
     return { outcome: "failed", posted: false, period: before.period, reason: `Fantrax shows lineup period ${before.period}, not the wanted ${input.period}` };
   }
+  if (input.ignoreLockMarks) before = { ...before, players: before.players.map((p) => (p.locked ? { ...p, locked: false } : p)) };
   const byId = new Map(before.players.map((p) => [p.scorerId, p]));
   for (const a of input.lineup) {
     const p = byId.get(a.playerId);

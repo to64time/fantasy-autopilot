@@ -16,7 +16,7 @@ import { saveSnapshot } from "@fa/ingest";
 import { type BaseballPush, type BaseballSlackConfig, type BaseballSlackDigest, MAX_BASEBALL_PUSHES, baseballPushes, digestBaseballSlack, firstReadPush, pushable } from "@fa/planner/mlb-league-slack";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { repoFile } from "./env";
-import { directoryHash } from "./hawks-slack";
+import { EDITED_LINE, directoryHash } from "./hawks-slack";
 import { pacificDay } from "@fa/core";
 
 export const BASEBALL_SLACK_MESSAGES_KIND = "baseball-slack-messages";
@@ -42,7 +42,10 @@ export interface BaseballMessagesSnapshot {
   readAt: string;
   count: number;
   newest?: string;
+  /** New messages, then the stored ones whose text changed (each with `editedAt`; audit BUG-015). */
   messages: SlackMessage[];
+  /** How many of `messages` are edits of messages stored before. */
+  edited?: number;
   /**
    * The workspace's directories, stored only when they differ from the last batch's (`directory` names the version;
    * audit P-04: every batch used to repeat both lists). `goneUsers` (lib/baseball-trades.ts) reads the newest batch
@@ -197,15 +200,23 @@ export async function readBaseballSlack(db: Db, deps: ReadBaseballSlackDeps): Pr
   const { batches: history, fromWindow } = await storedWindow(db, windowStart, prev?.fetchedAt);
   const seen = new Set(history.flatMap((h) => h.messages).map((m) => m.id));
   const fresh = read.messages.filter((m) => !seen.has(m.id));
+  // Edits (audit BUG-015, as the Hawks' read): a stored id whose text changed is stored again, marked, and its post is
+  // pushed again as "edited". The newest stored copy is compared (`history` is newest first) and wins below.
+  const storedText = new Map<string, string>();
+  for (const h of history) for (const m of h.messages) if (!storedText.has(m.id)) storedText.set(m.id, m.text);
+  const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+  const edited: SlackMessage[] = backfill ? [] : read.messages.filter((m) => seen.has(m.id) && storedText.has(m.id) && !sameText(storedText.get(m.id)!, m.text)).map((m) => ({ ...m, editedAt: deps.now.toISOString() }));
+  const editedIds = new Set(edited.map((m) => m.id));
   const newestSeen = read.messages.reduce<string | undefined>((a, m) => (!a || m.at > a ? m.at : a), prev?.payload.newest);
-  if (fresh.length || backfill || pins) {
+  if (fresh.length || edited.length || backfill || pins) {
     const directory = directoryHash(conversations, users);
     const payload: BaseballMessagesSnapshot = {
       since: afterDay,
       readAt: deps.now.toISOString(),
       count: fresh.length,
       ...(newestSeen ? { newest: newestSeen } : {}),
-      messages: fresh,
+      messages: [...fresh, ...edited],
+      ...(edited.length ? { edited: edited.length } : {}),
       ...(prev?.payload.directory === directory ? {} : { conversations, users }),
       directory,
       ...(identity ? { identity } : {}),
@@ -215,7 +226,7 @@ export async function readBaseballSlack(db: Db, deps: ReadBaseballSlackDeps): Pr
     await saveSnapshot(db, { source: "slack", kind: BASEBALL_SLACK_MESSAGES_KIND, periodKey: today, fetchedAt: deps.now, payload });
     // The rolling copy follows the archive: the batches still in the window and this one, level with the row above.
     // A copy that cannot be written is only logged: the next read finds it behind the archive and reads the archive.
-    const batch: StoredBatch = { fetchedAt: deps.now.toISOString(), messages: fresh, pins: pins ?? [] };
+    const batch: StoredBatch = { fetchedAt: deps.now.toISOString(), messages: [...fresh, ...edited], pins: pins ?? [] };
     await saveSnapshot(db, { source: "worker", kind: BASEBALL_SLACK_WINDOW_KIND, periodKey: today, fetchedAt: deps.now, payload: { through: deps.now.toISOString(), batches: [batch, ...history] } satisfies BaseballWindowSnapshot }).catch((e) => console.warn(`baseball Slack: the rolling copy was not stored (${(e as Error).message})`));
   } else if (!fromWindow && prev) {
     // A quiet read that had to read the archive (no copy yet, or one behind it): write the copy for the next hour.
@@ -226,7 +237,9 @@ export async function readBaseballSlack(db: Db, deps: ReadBaseballSlackDeps): Pr
   const open = await db.select({ id: exceptions.id }).from(exceptions).where(and(isNull(exceptions.leagueId), eq(exceptions.kind, BASEBALL_SLACK_EXCEPTION), eq(exceptions.status, "open")));
   for (const o of open) await resolveException(db, o.id, "the baseball Slack read worked again");
 
-  const allMessages = [...history.flatMap((h) => h.messages), ...fresh];
+  // One copy of each message, the newest: an edit's new words first (audit BUG-015).
+  const once = new Set<string>();
+  const allMessages = [...edited, ...history.flatMap((h) => h.messages), ...fresh].filter((m) => (once.has(m.id) ? false : (once.add(m.id), true)));
   const latestPins = pins ?? history.find((h) => h.pins.length)?.pins ?? [];
   const digest = digestBaseballSlack({
     now: deps.now,
@@ -257,7 +270,8 @@ export async function readBaseballSlack(db: Db, deps: ReadBaseballSlackDeps): Pr
 
   // The pushes: the first read's summary, then each new post once (a failed push is tried at the next read, for a day).
   const sent = await latest<BaseballPushedSnapshot>(db, BASEBALL_SLACK_PUSHED_KIND);
-  const done = new Set(sent?.payload.ids ?? []);
+  // An edited post is owed its push again, once per edit (audit BUG-015).
+  const done = new Set((sent?.payload.ids ?? []).filter((id) => !editedIds.has(id)));
   const pushed: string[] = [];
   let pushNote = "";
   if (backfill) {
@@ -272,10 +286,10 @@ export async function readBaseballSlack(db: Db, deps: ReadBaseballSlackDeps): Pr
   } else if (read.truncated) {
     pushNote = "; Slack's page cap cut the read, so no pushes this hour";
   } else {
-    const owed = digest.posts.filter((p) => pushable(p) && !done.has(p.id) && !handled.has(p.id) && deps.now.getTime() - Date.parse(p.at) <= BASEBALL_PUSH_MAX_AGE_MS);
+    const owed = digest.posts.filter((p) => pushable(p) && !done.has(p.id) && !handled.has(p.id) && (editedIds.has(p.id) || deps.now.getTime() - Date.parse(p.at) <= BASEBALL_PUSH_MAX_AGE_MS));
     for (const push of baseballPushes(owed, MAX_BASEBALL_PUSHES)) {
       try {
-        await deps.notify(push);
+        await deps.notify(push.postId && editedIds.has(push.postId) ? { ...push, title: `Edited: ${push.title}`, body: `${EDITED_LINE}\n\n${push.body}` } : push);
         if (push.postId) {
           done.add(push.postId);
           pushed.push(push.postId);

@@ -56,7 +56,10 @@ line); the team and league come from `leagues/baseball/desk.json`.
 The model runs in Python (`mlb/`, the thread "Build the baseball projection model"). `pnpm mlb:values`
 (`tools/build-mlb-values.ts`) turns three of its tables (`values-2027-rule-league.csv`, its summary and
 `prospects-2026-league.csv`, from the project's files by default) into `fixtures/models/mlb-values-2027.json`, which the
-jobs ship with:
+jobs ship with. It reads the prospect board's own `summary.json` beside its CSV and refuses a board priced apart from
+the values run (audit BUG-023: the Dec 24 file carried the Dec 17 board at $158,018 a point against $157,683, fixed by a
+rebuild on Dec 28 2026; `--allow-price-gap` writes it anyway, said), and keeps both prices in the file (`prices`). It
+also says when the money plan's file is priced apart (BUG-072). Per player:
 - each rostered player by FODS id: eligibility, a hitter's projected points and games (his PAR at any slot is points −
   games × the slot's replacement rate, the model's formula), a pitcher's PAR, a two-way player's PAR at UT, the 2027
   value, the prospect board's value, level and club;

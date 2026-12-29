@@ -189,6 +189,22 @@ export function readsAsAgreement(text: string): boolean {
 }
 
 /**
+ * Words that plainly turn an offer down ("no thanks", "I'll pass", "not interested", "can't do that one") or put it off
+ * ("not right now", "let me think about it", "I'll get back to you", "after the weekend").
+ */
+const DECLINE_OR_DEFER = /\b(no,? thanks?|no thank you|nope|i'?ll pass|i'?m (going to|gonna) pass|(going to|gonna|have to|will|i) pass\b|pass on (it|this|that)|not (right )?now|not (at|for) (this time|the moment|now)|not (really |too |that )?interested|not for me|not looking to|not (quite )?there|no deal|(can'?t|cannot|won'?t|wouldn'?t|couldn'?t) (accept|agree|do (it|this|that|one)|make (it|this|that) work)|hold(ing)? off|let me (think|look|sleep|check|mull|get back|circle back|talk)|i'?ll (think|get back|circle back|look|let you know|check|mull)|get back to you|circle back|need (some )?(time|a (day|few days))|think (about|on|it over)|after the (weekend|game|games|holidays?|deadline)|not yet|not ready|i'?m good,? thanks|(have to|got to|gotta|i'?ll|i will|going to|gonna) decline|turn(ing)? (it|this|that) down)\b/i;
+
+/**
+ * Whether a plain reply only turns an offer down or puts it off (audit BUG-005): it has words that do (`DECLINE_OR_DEFER`)
+ * and none that agree. While an offer is open in the DM, any other plain reply is refused: a yes in other words ("I'm
+ * down", "Bet", "Lock it in") is not on any list, so the rule is inverted rather than the list grown.
+ */
+export function onlyDeclinesOrDefers(text: string): boolean {
+  const t = text.replace(/[’‘`]/g, "'");
+  return DECLINE_OR_DEFER.test(t) && !readsAsAgreement(t);
+}
+
+/**
  * The offer open in the DM a reply goes to (audit X-17): the offer reader's offer from the post it answers, else its
  * newest one in that DM within `GM_REPLY_MAX_AGE_MS`; without one, another owner's post there whose words propose a
  * trade (`namesATrade`). Undefined = no offer is open there.
@@ -264,6 +280,9 @@ export function checkGmReply(conv: Pick<GmConversation, "conv">, reply: GmReply,
     if (age > GM_REPLY_MAX_AGE_MS) reasons.push(`the post is ${Math.round(age / 3_600_000)} hours old (a drafted reply only within ${GM_REPLY_MAX_AGE_MS / 3_600_000})`);
     const answered = posts.find((p) => p.mine && p.channel.id === post.channel.id && Date.parse(p.at) > Date.parse(post.at));
     if (answered) reasons.push(`Kyle answered after it (${answered.at}): "${answered.text.slice(0, 80)}"`);
+    // They wrote again after it (audit BUG-016): a reply to the older post would ignore the newer one ("never mind").
+    const again = posts.filter((p) => !p.mine && p.id !== post.id && p.channel.id === post.channel.id && Date.parse(p.at) > Date.parse(post.at)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+    if (again) reasons.push(`they posted again after it (${again.at}): "${again.text.slice(0, 80)}"; a reply answers their newest post`);
   }
   if (NOT_KYLE.test(reply.text)) reasons.push("the message must speak as Kyle (no mention of Claude, an assistant, a bot or the autopilot)");
   if (PINGS.test(reply.text)) reasons.push("no mentions, channel pings or links in a reply");
@@ -274,12 +293,14 @@ export function checkGmReply(conv: Pick<GmConversation, "conv">, reply: GmReply,
   if (!trade && (reply.give.length || reply.get.length)) reasons.push(`${reply.kind} names no trade: a trade goes as trade_counter or trade_accept`);
   if (reply.kind === "dm_reply" && TRADE_WORDS.test(reply.text)) reasons.push("its words read as a trade: send it as trade_counter or trade_accept with give and get, so the grade checks it");
   else if (!trade && namesATrade(reply.text, ctx.rosterNames)) reasons.push("its words propose a trade (players or picks one for another): send it as trade_counter or trade_accept with give and get, so the grade checks it");
-  // A plain reply that agrees while an offer is open there accepts it in all but name (audit X-17).
+  // A plain reply that agrees while an offer is open there accepts it in all but name (audit X-17). The rule is the
+  // other way round (audit BUG-005, Kyle's option a): while an offer is open, a plain reply only declines or defers.
   const offer = offerInDm(conv, reply, posts, now, ctx);
-  if (reply.kind === "dm_reply" && offer && readsAsAgreement(reply.text)) {
+  if (reply.kind === "dm_reply" && offer) {
     const which = offer.answered ? "their offer" : `the offer they made in this DM at ${ptTime(offer.at)} PT`;
     const asks = offer.asks.length ? ` (it asks for ${offer.asks.join(", ")})` : "";
-    reasons.push(`its words agree to ${which}${asks}: an accept goes as trade_accept with give and get, so the grade and the untouchable check see it; otherwise Kyle answers it himself`);
+    if (readsAsAgreement(reply.text)) reasons.push(`its words agree to ${which}${asks}: an accept goes as trade_accept with give and get, so the grade and the untouchable check see it; otherwise Kyle answers it himself`);
+    else if (!onlyDeclinesOrDefers(reply.text)) reasons.push(`while ${which}${asks} is open, a plain reply only turns it down or puts it off ("not right now", "I'll pass", "let me think about it"): a yes in other words would accept it unchecked, so an accept goes as trade_accept and anything else is Kyle's to answer`);
   }
   if (trade) {
     const words = new Set(messageWords(reply.text));

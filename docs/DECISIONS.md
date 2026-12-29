@@ -1399,6 +1399,26 @@ Kept verbatim so nothing of the old wording is lost.
   thread: **BUG-025 (a)**, other owners' and the commissioner's DM lines in the current public files are summarized in
   place with their locators kept, history left as he decided Dec 27; **BUG-028 (a)**, when Apple drops the last phone a
   to-do item stays open and one Slack push says so, until a phone signs up again.
+- In the thread "Fix Hawks trade and lineup bugs" (batches 2 and 3): **BUG-005 (a)**, a plain reply to an open offer is
+  refused unless it plainly declines or defers; **BUG-015 (a)**, an edited offer or DM is pushed again as "Edited:";
+  **BUG-021 (a)**, a same-day refresh drafts no pitch; **BUG-038 (b)**, the executor sends the moves whose tip-off is
+  ahead and lets Fantrax's preview decide; **BUG-046 (a)**, an approved lineup never saved is told before the first
+  tip-off. `docs/RULES-IN-DETAIL.md` → Hawks, `docs/SLACK-INTEL.md`, `docs/GM-SESSION.md`.
+- 5:07 PM PST, on BUG-054 (Boston, the Lakers and Portland have two Slack members each): "it doesnt matter who runs
+  them you can just day hi and team name". Read as: a pitch to a co-owned team does not wait for an owner's name; it
+  goes to whichever of the two he DMed last (either one when neither), and opens with "Hi" and the team's name. It still
+  waits for his Approve. Replaces the audit's recommended option (b), "nowhere until Kyle names one owner".
+  `apps/worker/src/lib/pitch-send.ts` `pitchRoute`, `greetTeam`; Ask Memphis: `@fa/planner` `commissionerRoute`.
 - 9:54 PM PST, his card **"Merge all the fixes"** ("Merge all the audit fixes now and put them live?"): PRs 316, 317,
   318, 319 and this thread's follow-up are merged, each only once its checks pass, one at a time so no two deploys
   overlap; the merges that change the jobs put them live by themselves.
+- The same "fix it all pleaase", in the thread "Fix Gwinnett in-season bugs": the Gwinnett in-season batch (batch 4)
+  takes three of the recommended options, each easy to change:
+  - BUG-042 (question 8, option a): **call-ups wait for Opening Day's rosters.** The spring mornings (Mar 17-23) only say
+    who would come up, in one push when the list changes; the first season morning proposes them, each on his Approve.
+    `docs/BASEBALL-SPRING.md` → The call-ups in the autopilot.
+  - BUG-052 (question 12, option a): **a two-way player counts as a hitter only** (FODS lists him at UT; no starter's
+    value on his start days). `docs/BASEBALL-LINEUPS.md` → The lineup.
+  - BUG-032 (question 6, option a): **the site shows Gwinnett's lineups as "Approve (until the ruleset is accepted and a
+    game-day page is captured)"**, not a green Auto, on the Autopilot page and in the Lineup card before the first run;
+    his Dec 11 card's Auto stays the tier once both holds are gone. `docs/BASEBALL-LINEUPS.md` (top).

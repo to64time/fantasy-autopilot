@@ -56,6 +56,21 @@ describe("the Admin tab", () => {
     expect((await askMemphis(db, { leagueId: "hawks", ids: [], date: "2026-12-08", season: 2026, posts })).ok).toBe(false);
     await close();
   });
+
+  it("goes to the commissioner's current DM, by name, never a deactivated member's (audit BUG-054)", async () => {
+    const { db, close } = await setup();
+    const ids = deployedDesk().questions.filter((q) => q.status === "open").map((q) => q.id);
+    const posts = [
+      { channel: { id: "D0OLDMEMPH", kind: "dm" as const }, withTeamName: "Memphis Grizzlies", withUserId: "U0OLDMEM01", at: "2026-12-06T01:00:00Z" },
+      { channel: { id: "D08V4LPSQM7", kind: "dm" as const }, withTeamName: "Memphis Grizzlies", withUserId: "U0MEMPHIS1", at: "2026-12-05T01:49:22Z" },
+    ];
+    const teams = [{ name: "Memphis Grizzlies", goneIds: ["U0OLDMEM01"], ownerNames: { U0MEMPHIS1: "Memphis Grizzlies (Commish)" } }];
+    const a = await askMemphis(db, { leagueId: "hawks", ids, date: "2026-12-08", season: 2026, posts, teams });
+    expect(a.ok).toBe(true);
+    const [row] = await db.select().from(actions).where(eq(actions.id, a.actionId!));
+    expect(row!.payload).toMatchObject({ to: "D08V4LPSQM7", toUser: "U0MEMPHIS1", toName: "Memphis Grizzlies (Commish)" });
+    await close();
+  });
 });
 
 /**

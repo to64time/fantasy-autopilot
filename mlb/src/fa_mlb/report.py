@@ -29,6 +29,19 @@ class Run:
     repl_source: str = "projections"  # or the replacement file PREREG-values-v3.md adopted
 
 
+def model_inputs(run: Run) -> dict:
+    """What a run's projections stood on, in the words the values summary records them (audit BUG-072: the money run
+    of Dec 24 2026 priced a point at $157,555 against the values run's $157,683 and its record could not say why). A
+    silent fallback, such as pitcher v1L when the pitch tables are missing, shows here."""
+    return {
+        "playing_time": ",".join(sorted({p.proj.pt_model for p in run.players if p.proj and p.proj.pt_model})) or "marcel",
+        "rate_models": sorted({m for p in run.players if p.proj for m in p.proj.rate_models}),
+        "later_aging": ",".join(sorted({p.proj.later_aging for p in run.players if p.proj and p.proj.later_aging}))
+        or "flat",
+        "replacement_source": run.repl_source,
+    }
+
+
 def compute(client: PoliteClient, season: int = 2027, variant: str = "rule", rosters: str | None = None,
             projections: dict | None = None, people=None) -> Run:
     if projections is None:

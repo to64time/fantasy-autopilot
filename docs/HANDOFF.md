@@ -1,4 +1,4 @@
-# Handoff — Mon Dec 28, 2026, about 10:00 PM PST
+# Handoff — Mon Dec 28, 2026, about 10:10 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -25,6 +25,9 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   question he has not answered is built on the audit's recommended option. Batches 1, 5 and 8: PR 316 (the test that
   broke Tue Dec 29, 10 AM PST; merged Dec 28, 9:55 PM PST) and the pull request after it, merged on his card "Merge all
   the fixes" (Dec 28, 9:54 PM PST) once its checks pass; then the other threads' PRs 317, 319 and 318, one at a time.
+  Batch 4 (Gwinnett in season, 14 findings) is PR 317, merged next on that card; it deploys itself (no migration). Since
+  it, the site shows Gwinnett's lineups as "Approve (until the ruleset is accepted and a game-day page is captured)"
+  (BUG-032).
 - **HypeSeason is off for the offseason** since Dec 27, 10:51 AM PST (Kyle: "my fantasy football season hypeseason is
   over"; his card "Pause it now"): a pause of everything in the league on `/l/hypeseason/settings`. It already stops the
   plan runs' asks, the lock checks and every Yahoo move. The rest (no bookings, no cloud reads, no PC-loop Yahoo reads,
@@ -88,17 +91,30 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 1. FODS: a sign-in more than a day after the last one gets in and `browser_sessions` (`fods`) renews itself; after the
    first good nightly read `fods-pick-ledger` has a `page`, and about 9:30 AM PST the morning after it
    `baseball-moves-plan` has bids.
-2. The Jan 15 deadline: the Hawks' pitches and answers. Dec 31: the last day for extensions. After PR 314's merge: the
-   next league sweep's summary says "scouting: 29 teams, N league trades" and `/l/hawks/league/gms` lists them.
+2. The Jan 15 deadline: the Hawks' pitches and answers (once batch 2 is live, none is sent after Jan 15, 9 PM PT). Dec
+   31: the last day for extensions. After PR 314's merge: the next league sweep's summary says "scouting: 29 teams, N
+   league trades" and `/l/hawks/league/gms` lists them.
 3. After each merge that changes the jobs: check that its Deploy jobs run passed (Actions, `gh api`, free); after a merge
    of more than 300 files, that one started at all (BUG-075). A merge with a migration stops at the migration check:
    Set up database on Kyle's OK, then Run workflow.
 4. After the batch 1, 5 and 8 merge: the first nightly FODS read (10:40 PM PST) leaves no `fods-nightly-read-failed`
    item, the Sunday reports leave a heartbeat (Jan 3), and "The app has no phone signed up" opens or, once he signs the
    iPhone up again, closes. Sessions opened after it load the Supabase guard for every Supabase tool.
-5. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and merge it (the merge
+5. After the batch 2 and 3 merge: the first Hawks 9 AM run's push (a lineup Fantrax already had says "already set"); a
+   `hawks-execute` heartbeat each pass; the nightly G-League read still reads (a `GleaguePageChangedError` means FODS
+   renamed something: add its words to `parseGleagueFaPage`; no "PERIOD CLOSED" page is captured yet). PR 318 merges
+   after it and takes `matchupPlayers` in `apps/worker/src/lib/hawks.ts` as its own.
+6. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and merge it (the merge
    deploys it).
-6. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
-   pinned tests moved) and merge before Mar 24 (the merge deploys); `inSeason.on` is already true and acts from Mar 25.
-7. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, the new Yahoo season needs its league
+7. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
+   pinned tests moved; a two-way player then gets a hitter's rate, audit BUG-052) and merge before Mar 24 (the merge
+   deploys); `inSeason.on` is already true and acts from Mar 25. Mar 17-23: the spring mornings only say who would come
+   up (BUG-042); the first call-ups for his Approve come on Mar 24.
+8. Mar 25 2027 on, the first game day with a locked and an injured row: capture FODS's Lineup page into
+   `fixtures/baseball/fods/`, pass the reader's test on it and set `lineups.json` `gameDayCapture` (audits X-04,
+   BUG-039: the planner already holds a kept row's slot). Until then every Gwinnett lineup waits for his Approve.
+9. A session with the MLB data: `fa-mlb money --write-fixture fixtures/models/mlb-money-2027.json` on the same tables as
+   the values, so the money file records its inputs and `pnpm mlb:values` stops saying $157,555 against $157,683
+   (BUG-072).
+10. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, the new Yahoo season needs its league
    id, ruleset and schedule in `leagues/leagues.json` (a renewed Yahoo league usually gets a new id).

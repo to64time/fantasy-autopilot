@@ -164,6 +164,30 @@ describe("trade offers on Slack", () => {
     await close();
   });
 
+  it("an edited offer is stored again, its offer rebuilt from the new words, and pushed once more as edited (audit BUG-015)", async () => {
+    const { db, close, offerPushes, notify, notifyOffer } = await setup();
+    await readSlack(db, { now: new Date("2026-11-24T08:00:00Z"), client: new RecordedSlack({ identity: TOKEN, messages: [hello], conversations, users }), notify, notifyOffer, config, days: 30 });
+    const first = dm("1795540560.000100", "Would you do Fox for Kuzma?");
+    await readSlack(db, { now: new Date("2026-11-24T18:00:00Z"), client: new RecordedSlack({ identity: TOKEN, messages: [hello, first], conversations, users }), notify, notifyOffer, config, days: 30 });
+    expect(offerPushes.map((p) => p.title)).toEqual(["Memphis offers Fox for Kuzma"]);
+    // A few minutes later Memphis fixes the offer: same ts, new words.
+    const fixed = { ...first, text: "Would you do Fox for Poole?" };
+    const r = await readSlack(db, { now: new Date("2026-11-24T19:00:00Z"), client: new RecordedSlack({ identity: TOKEN, messages: [hello, fixed], conversations, users }), notify, notifyOffer, config, days: 30 });
+    expect(r.fresh).toBe(0);
+    expect(r.pushed).toEqual([first.id]);
+    expect(offerPushes).toHaveLength(2);
+    expect(offerPushes[1]!.title).toBe("Edited: Memphis offers Fox for Poole");
+    expect(offerPushes[1]!.body).toMatch(/^They edited this post: what follows is its new wording/);
+    const talk = await latestOf<LeagueTalk>(db, LEAGUE_TALK_KIND);
+    expect(talk.offers!.map((o) => o.versions[0]!.giveNames)).toEqual([["Jordan Poole"]]);
+    expect(talk.posts.find((p) => p.id === first.id)).toMatchObject({ text: "Would you do Fox for Poole?", editedAt: "2026-11-24T19:00:00.000Z" });
+    // The next hour, the same words: nothing more.
+    const r2 = await readSlack(db, { now: new Date("2026-11-24T20:00:00Z"), client: new RecordedSlack({ identity: TOKEN, messages: [hello, fixed], conversations, users }), notify, notifyOffer, config, days: 30 });
+    expect(r2.pushed).toEqual([]);
+    expect(offerPushes).toHaveLength(2);
+    await close();
+  });
+
   it("never pushes an offer from the backfill, and keeps its own cap beside League talk's", async () => {
     const { db, close, offerPushes, notify, notifyOffer } = await setup();
     const r = await readSlack(db, { now: new Date("2026-11-24T18:00:00Z"), client: new RecordedSlack({ identity: TOKEN,  messages: [hello, offer], conversations, users }), notify, notifyOffer, config, days: 30 });

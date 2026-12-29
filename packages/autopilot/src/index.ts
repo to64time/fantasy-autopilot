@@ -161,6 +161,35 @@ export const TIER_SET_ELSEWHERE: Readonly<Record<string, { kinds: readonly MoveK
   hypeseason: { kinds: "all", why: "HypeSeason's moves go by the ladder in leagues/leagues.json and the database (every lineup waits for your Approve); the Yahoo executor never reads these tiers" },
 };
 
+/**
+ * What holds Gwinnett's automatic lineup save for Kyle's Approve (audit B-10, X-04; his card of Dec 17 2026, "Ask me
+ * until it's accepted"): a baseball ruleset he has not accepted (`leagues/baseball/ruleset.v1.json` `status`), and no
+ * game day's FODS Lineup page captured and tested (`leagues/baseball/lineups.json` `gameDayCapture`). One rule for the
+ * worker's gate (`lineupSaveAsks`) and the site's words (audit BUG-032), in the order the push says them.
+ */
+export type GwinnettLineupHold = "draft-ruleset" | "no-game-day-page";
+
+export function gwinnettLineupHolds(input: { rulesetStatus?: string | null; gameDayCapture?: string | null }): GwinnettLineupHold[] {
+  const holds: GwinnettLineupHold[] = [];
+  if (input.rulesetStatus !== "accepted") holds.push("draft-ruleset");
+  if (!input.gameDayCapture) holds.push("no-game-day-page");
+  return holds;
+}
+
+/** "the ruleset is accepted and a game-day page is captured": what each hold waits for, in words. */
+export function gwinnettLineupUntil(holds: readonly GwinnettLineupHold[]): string {
+  return holds.map((h) => (h === "draft-ruleset" ? "the ruleset is accepted" : "a game-day page is captured")).join(" and ");
+}
+
+/**
+ * The tier the site shows for Gwinnett's lineups while a hold applies (audit BUG-032; its recommended reading, Kyle's
+ * "fix it all", Dec 28 2026): "Approve (until the ruleset is accepted and a game-day page is captured)". Undefined once
+ * neither holds: the policy file's tier (auto) is then the one in force.
+ */
+export function heldLineupTier(holds: readonly GwinnettLineupHold[]): string | undefined {
+  return holds.length ? `Approve (until ${gwinnettLineupUntil(holds)})` : undefined;
+}
+
 /** Why a league's tier for a move is decided elsewhere (`TIER_SET_ELSEWHERE`), or undefined when this file's tier is the one in force. */
 export function tierSetElsewhere(leagueId: string, kind: MoveKind): string | undefined {
   const e = TIER_SET_ELSEWHERE[leagueId];

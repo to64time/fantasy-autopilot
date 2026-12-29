@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import policyFile from "../../../leagues/autopilot.json" with { type: "json" };
 import frontOffice from "../../../leagues/hawks/front-office.json" with { type: "json" };
 import leaguesFile from "../../../leagues/leagues.json" with { type: "json" };
-import { DAILY_CAP_EXEMPT, type Move, NOT_ENFORCED, type Policy, TIER_SET_ELSEWHERE, decide, gleagueBidLimits, inQuietHours, isUntouchable, loadPolicy, tierOf, tierSetElsewhere } from "../src/index";
+import { DAILY_CAP_EXEMPT, type Move, NOT_ENFORCED, type Policy, TIER_SET_ELSEWHERE, decide, gleagueBidLimits, gwinnettLineupHolds, heldLineupTier, inQuietHours, isUntouchable, loadPolicy, tierOf, tierSetElsewhere } from "../src/index";
 
 const NOON_PT = new Date("2026-12-07T20:00:00Z"); // 12:00 PM PST
 const MIDNIGHT_PT = new Date("2026-12-08T08:30:00Z"); // 12:30 AM PST
@@ -221,5 +221,16 @@ describe("tiers the ladder decides (audit Dec 22 2026, H-04)", () => {
     expect(TIER_SET_ELSEWHERE.hawks!.why).toContain("set_lineup auto");
     expect(ladder.get("hypeseason")!.set_lineup).toBe("recommend");
     expect(TIER_SET_ELSEWHERE.hypeseason!.why).toContain("every lineup waits for your Approve");
+  });
+});
+
+describe("Gwinnett's lineup holds (audits B-10, X-04, BUG-032)", () => {
+  it("hold every save for Approve until the ruleset is accepted and a game-day page is captured, and say so", () => {
+    expect(gwinnettLineupHolds({ rulesetStatus: "draft", gameDayCapture: null })).toEqual(["draft-ruleset", "no-game-day-page"]);
+    expect(heldLineupTier(gwinnettLineupHolds({ rulesetStatus: "draft", gameDayCapture: null }))).toBe("Approve (until the ruleset is accepted and a game-day page is captured)");
+    expect(heldLineupTier(gwinnettLineupHolds({ rulesetStatus: "accepted", gameDayCapture: null }))).toBe("Approve (until a game-day page is captured)");
+    expect(heldLineupTier(gwinnettLineupHolds({ rulesetStatus: "draft", gameDayCapture: "fixtures/baseball/fods/lineup-game-day.html" }))).toBe("Approve (until the ruleset is accepted)");
+    expect(gwinnettLineupHolds({ rulesetStatus: "accepted", gameDayCapture: "fixtures/baseball/fods/lineup-game-day.html" })).toEqual([]);
+    expect(heldLineupTier([])).toBeUndefined();
   });
 });

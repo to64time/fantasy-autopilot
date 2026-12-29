@@ -129,6 +129,28 @@ rookie deals", and his card "Yes, never drop them". `gLeague.autoSwap` true, `sw
   A stop on no row (a sign-in, an illegal plan, Browserless down), one on a lineup's row and any new kind still hold
   the lineups.
 
+### Checks added by the audit (Dec 27 2026, batch 3)
+- **Never a rookie deal, by contract** (BUG-040): FODS shows "UP/DOWN ELIG" only inside a 2-year rookie window, while
+  the rookie deal runs on. My Team's contract years tell the two apart (the Dec 28 read): a G-League bid contract shows
+  no salary in any year, a league-drafted rookie's deal shows his salaries (Essengue $6.0M, Ngoy $2.0M). Only a contract
+  known to carry no salary (`rosterFrom` `salaried: false`, from `contractSalaried`) is ever in the swap pool; the
+  send-time check (`dropBlocked`) also refuses a contract with a salary in any year or with no years on the read, and
+  a named drop (`dropTarget`) a salaried one. The autopilot's `untouchable` list (`leagues/autopilot.json`, Peterson
+  and Ejiofor) holds in the plan, the named drop and the send-time check, by the shared matcher (`isProtectedPlayer`).
+- **A renamed page fails loudly** (BUG-043): `parseGleagueFaPage` throws `GleaguePageChangedError` when the header shows
+  neither "PERIOD OPEN" nor "PERIOD CLOSED", or an open page lacks its budget section or both auction sections. "Closed"
+  is read only from "PERIOD CLOSED" (no closed page is captured yet: the first one either reads or fails loudly, and a
+  session then adds its words). The nightly read fails with its exception; a bid on a changed page fails with that
+  reason, nothing posted. A budget section whose cells do not read still leaves the budget unread (B-27).
+- **A known FODS id is the player** (BUG-050): a bid whose FODS id is no longer on the page finds no row (never a
+  namesake's) and fails "not on FODS's G-League free-agent page".
+- **A player FODS did not list is no target** (BUG-003): when the night's search did not find him and the search is
+  under 26 hours old, the plan does not bid on him, whatever the feed's signing post says or how old it is.
+- **An unverified drop stops the pass** (BUG-019): the executor reads the open exceptions again before each row, so the
+  blocking `unverified-write` a drop raises holds the next row of the same pass, as its push promises.
+- **The money from the budget's own read** (BUG-009): the page's budget carries its read time (`budgetReadAt`); the wins
+  after it come off it, those before it are in it already, whenever My Team was read.
+
 ## Kyle's rules (`leagues/hawks/front-office.json` `gLeague`)
 `maxBid` $15,000 a player, `mustHaveMaxBid` $25,000 for a name in `mustHave` (empty until he or the rating model names
 one), `openingBid` and `raiseStep` $2,000, `fillTo` 10 (all spots), `twoWays` **0** (Kyle, Dec 7 2026, 6:59 PM PST: "none i want to cut someone instead i dont want to spend any salary cap money": no two-way switches), `seasonSpend` $100,000 (the budget
