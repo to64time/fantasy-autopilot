@@ -204,6 +204,11 @@ export interface TeamDay {
   lineupsPosted: boolean;
   /** How many of its games have a posted batting order. */
   postedGames: number;
+  /**
+   * Each posted batting order on its own, in game order (audit BUG-011: on a doubleheader `lineup` is the union of both,
+   * so a hitter in one of them read as in both). Absent on a day built by hand: `lineup` alone then.
+   */
+  postedLineups?: Array<Set<number>>;
   opponents: number[];
   home: boolean[];
   /** Each game's venue id (MLB's), when known, in game order. */
@@ -222,7 +227,7 @@ export function teamDays(games: readonly MlbGame[]): Map<number, TeamDay> {
       [g.away, g.home, false],
       [g.home, g.away, true],
     ] as const) {
-      const t: TeamDay = out.get(side.teamId) ?? { games: 0, firstPitch: "", probables: [], lineup: new Set<number>(), lineupsPosted: true, postedGames: 0, opponents: [], home: [], venues: [], starts: [] };
+      const t: TeamDay = out.get(side.teamId) ?? { games: 0, firstPitch: "", probables: [], lineup: new Set<number>(), lineupsPosted: true, postedGames: 0, postedLineups: [], opponents: [], home: [], venues: [], starts: [] };
       t.games++;
       if (g.start && !g.startTimeTbd && (!known.has(side.teamId) || g.start < known.get(side.teamId)!)) known.set(side.teamId, g.start);
       if (side.probable) {
@@ -231,6 +236,7 @@ export function teamDays(games: readonly MlbGame[]): Map<number, TeamDay> {
       }
       if (side.lineup) {
         for (const id of side.lineup) t.lineup.add(id);
+        t.postedLineups!.push(new Set(side.lineup));
         t.postedGames++;
       } else t.lineupsPosted = false;
       t.opponents.push(other.teamId);

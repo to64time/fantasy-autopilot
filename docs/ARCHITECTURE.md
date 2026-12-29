@@ -20,7 +20,9 @@ When a change alters what a section below says, update the section in the same c
   `recentDecisions`, and the Stop button's `stopEverything` / `resumeEverything`, a global pause every executor
   already honours). Phase 0: the Hawks' auto lineup is journaled beside what the ladder does, with no change in
   behaviour; the site's `/autopilot` page shows the tiers, the limits and every decision, and the home page carries
-  the Stop card.
+  the Stop card. `gwinnettLineupHolds` / `heldLineupTier` (audit BUG-032): what holds Gwinnett's automatic lineup save
+  for Approve (a draft ruleset, no game-day page captured), one rule for the worker's `lineupSaveAsks` and the site's
+  "Approve (until ...)" (`apps/web` `lib/autopilot-limits.ts` `gwinnettLineupWords`).
   **The counter-offer autopilot** (Dec 7 2026; Kyle: "when someone counters a pitch, it drafts a short reply for your
   one tap"): `apps/worker` `lib/counter-replies.ts`, run after each hourly Slack read (`hawks-slack`). `countersDue`: an
   open offers-list row in a one-to-one DM whose newest offer is theirs, after one of Kyle's there, nothing from him

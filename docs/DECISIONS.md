@@ -1384,3 +1384,16 @@ Kept verbatim so nothing of the old wording is lost.
   this repo's runs are free while it is public and asks no session to stop. Replaces, while the repo is public, Dec 10's
   "no CI on pull requests". `.github/workflows/ci.yml`; CLAUDE.md → Hard rules 8 and Commands → CI;
   `docs/RULES-IN-DETAIL.md` → Commands → CI.
+
+**Dec 28** (Mon, 5:03 PM PST; the project chat, carried to the thread "Fix Gwinnett in-season bugs")
+- "fix it all pleaase", of the Dec 27 audit (77 findings). The coordinator told him each of its section 5 questions goes
+  with the audit's recommended option unless he says otherwise; he has not answered one by one. For the Gwinnett
+  in-season batch (batch 4) that is three, each easy to change:
+  - BUG-042 (question 8, option a): **call-ups wait for Opening Day's rosters.** The spring mornings (Mar 17-23) only say
+    who would come up, in one push when the list changes; the first season morning proposes them, each on his Approve.
+    `docs/BASEBALL-SPRING.md` → The call-ups in the autopilot.
+  - BUG-052 (question 12, option a): **a two-way player counts as a hitter only** (FODS lists him at UT; no starter's
+    value on his start days). `docs/BASEBALL-LINEUPS.md` → The lineup.
+  - BUG-032 (question 6, option a): **the site shows Gwinnett's lineups as "Approve (until the ruleset is accepted and a
+    game-day page is captured)"**, not a green Auto, on the Autopilot page and in the Lineup card before the first run;
+    his Dec 11 card's Auto stays the tier once both holds are gone. `docs/BASEBALL-LINEUPS.md` (top).

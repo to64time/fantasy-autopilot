@@ -34,8 +34,11 @@ The sheet in its order (the trade finder's package deals first, then its listed 
    offer that gives a kept or named core player is never pitched; a salary move (or any offer with nothing back) is
    pitched only when every player it gives is in `trade-agent.json` `moveNames` (empty: Kyle's word names them); an
    offer the sheet flags `fits2027Budget: false` is skipped; an offer that adds 2027 salary is skipped when the
-   payroll is not known or the payroll, the open bids and the added salary pass the ceiling ($274M since Kyle's card of Dec 16 2026: the 2027 tax line
-   plus `budget.overMax`). When those two files cannot be read, nothing is picked that day.
+   payroll is not known or the payroll, the open bids, the plan's tenders FODS does not carry yet and the added salary
+   pass the ceiling ($274M since Kyle's card of Dec 16 2026: the 2027 tax line plus `budget.overMax`). The tenders count
+   as the bids count them (audit BUG-071: `plannedTendersNotOnPayroll`, a tender already on his FODS row counts once,
+   in the payroll), and the payroll is stood on only from a desk read of the last 30 hours, as the bids'; an older one
+   leaves it not known and the skip says how old it is. When those two files cannot be read, nothing is picked that day.
 2. **Fair** (Kyle, of the Hawks' asks, Dec 6 and 8: "way too much"): both sides gain at least $1M of value by the
    finder's reading (`minGainM`), and the deal is not more than $10M apart on the neutral reading (`lopsidedM`, the
    CBA's "deemed lopsided" rule). No core player (the finder's `givesCore`) unless the sheet's offer says `allowCore`,

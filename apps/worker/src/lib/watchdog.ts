@@ -102,6 +102,8 @@ export interface BookedRun {
 export interface HeartbeatPayload {
   task: string;
   reason?: string;
+  /** The run's kind, for a task with more than one (gwinnett-lineup: "morning" or "follow-up"; audit BUG-069). */
+  kind?: string;
   /** What the run did, in a word ("planned", "held", "skipped: paused", …). */
   outcome?: string;
   /** The planner's bookings. */

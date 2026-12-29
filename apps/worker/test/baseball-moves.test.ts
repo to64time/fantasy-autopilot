@@ -12,7 +12,7 @@ import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, FodsSignInRefu
 import { actions, applyDecision, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { MOVES_PLAN_KIND, baseballMoveOutcomePush, bidOverCeilingNow, bidPayloadProblem, executeBaseballSubmitted, leagueTeamKeys, ledgerMoves, offseasonMovesConfig, readOffseasonMarket, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
+import { MOVES_PLAN_KIND, baseballMoveOutcomePush, bidOverCeilingNow, bidPayloadProblem, executeBaseballSubmitted, leagueTeamKeys, ledgerMoves, noBidsBody, offseasonMovesConfig, readOffseasonMarket, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const fx = (f: string) => readFileSync(join(root, "fixtures/baseball/fods", f), "utf8");
@@ -184,7 +184,14 @@ describe("the morning moves run", () => {
     const r = await runBaseballMoves(db, { watchConfig: null, now: new Date("2026-12-11T19:00:00Z"), openFods: () => (opened++, market()), notify: async (p) => void pushes.push(p) });
     expect(r).toMatchObject({ noRoster: true, recorded: [], pushed: 1, skipped: "no desk read of the last 30 hours has Gwinnett's roster page with its 2027 payroll" });
     expect(opened).toBe(0);
-    expect(pushes).toEqual([{ title: "Gwinnett: no bids planned today", mode: "info", body: expect.stringMatching(/^No desk read of the last 30 hours has Gwinnett's roster page with its 2027 payroll \(the desk's morning read of FODS missed it\), so no bid, raise or restructure is planned/) }]);
+    expect(pushes).toEqual([{ title: "Gwinnett: no bids planned yet today", mode: "info", body: expect.stringMatching(/^No desk read of the last 30 hours has Gwinnett's roster page with its 2027 payroll \(the desk's morning read of FODS missed it\), so no bid, raise or restructure is planned yet/) }]);
+    // A desk read later today still starts the day's run (audit BUG-031): never "tomorrow" alone.
+    expect(pushes[0]!.body).toMatch(/If the desk's read comes in later today \(its last try is in the 11 AM hour PT\), the moves run then; if not, the desk reads FODS again tomorrow morning\.$/);
+    expect(pushes[0]!.body).not.toMatch(/sign-in/);
+    // An open FODS sign-in hold is named, with how to clear it.
+    const held = noBidsBody("no desk read of the last 30 hours has Gwinnett's roster page with its 2027 payroll", new Date("2026-12-25T01:07:00Z"));
+    expect(held).toMatch(/\(FODS's sign-in has been on hold since Thu, Dec 24, 5:07 PM PT, so the desk could not read it\)/);
+    expect(held).toMatch(/Resolve the open "FODS needs a sign-in" exception on the site's Exceptions page and the desk's next try signs in again\./);
     expect(await rows(db)).toEqual([]);
     expect(await db.select().from(snapshots).where(eq(snapshots.kind, MOVES_PLAN_KIND))).toEqual([]);
   });

@@ -19,8 +19,10 @@ import {
   baseballUrls,
   buildBaseballLineupForm,
   displayName,
+  FodsBrowserUnavailableError,
   footnoteCaps,
   ForbiddenWriteError,
+  LoginRequiredError,
   lineupFlash,
   moveBaseballPlayer,
   optionsUsed,
@@ -322,6 +324,17 @@ describe("roster moves", () => {
     expect(await moveBaseballPlayer(refused, { ownTeamId: GWINNETT, playerId: ID.muncy, move: "option" })).toMatchObject({ outcome: "failed", posted: true, reason: "FODS refused the move: No options remaining" });
     const unchanged = new RecordedBrowser({ [url]: rosterHtml });
     expect(await moveBaseballPlayer(unchanged, { ownTeamId: GWINNETT, playerId: ID.muncy, move: "option" })).toMatchObject({ outcome: "failed", posted: true });
+  });
+
+  it("throws a sign-in or a browser that did not open on the first read, so the approved move is kept (audit BUG-012)", async () => {
+    const input = { ownTeamId: GWINNETT, playerId: ID.muncy, move: "option" } as const;
+    const signIn = new RecordedBrowser({ [url]: '<main><form action="/login"><input type="password" name="password"></form></main>' });
+    await expect(moveBaseballPlayer(signIn, input)).rejects.toBeInstanceOf(LoginRequiredError);
+    const down = { ...new RecordedBrowser(), get: async () => { throw new FodsBrowserUnavailableError("429 Too Many Requests"); } } as unknown as RecordedBrowser;
+    await expect(moveBaseballPlayer(down, input)).rejects.toBeInstanceOf(FodsBrowserUnavailableError);
+    expect(signIn.posts).toEqual([]);
+    // Any other stop on the first read is still a failed move, with nothing posted.
+    expect(await moveBaseballPlayer(new RecordedBrowser({}), input)).toMatchObject({ outcome: "failed", posted: false, reason: "FODS answered 404 for the roster page" });
   });
 
   it("never activates into a full 40-man (FODS would zero the lineup)", async () => {
