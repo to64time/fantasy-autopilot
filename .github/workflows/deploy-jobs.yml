@@ -20,7 +20,8 @@ on:
     # What the jobs run: the worker, the packages it bundles, the repo files copied into the bundle (REPO_FILE_GROUPS in
     # apps/worker/src/lib/repo-files.ts) and what the install and the typecheck read. A merge of only markdown, tests,
     # docs/, apps/web, apps/pc-executor, mlb/, tools/ or .github/ starts nothing. Keep this list in step with
-    # REPO_FILE_GROUPS and with the re-run check below.
+    # REPO_FILE_GROUPS and with the re-run check below. GitHub matches only a push's first 300 changed files (audit
+    # BUG-075): after a bigger merge the session checks a run started (docs/RULES-IN-DETAIL.md → Actions minutes).
     paths:
       - "apps/worker/**"
       - "packages/**"

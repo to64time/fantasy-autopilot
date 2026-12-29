@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, FodsSignInRefusedError, RecordedBrowser, baseballFreeAgentListUrl, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster } from "@fa/connector-fods";
+import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, FodsSignInRefusedError, LoginRequiredError, RecordedBrowser, baseballFreeAgentListUrl, baseballFreeAgentsUrl, baseballPendingBidsUrl, baseballPlayerUrl, baseballPageState, parseBaseballRoster } from "@fa/connector-fods";
 import { actions, applyDecision, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
@@ -120,6 +120,39 @@ describe("the morning moves run", () => {
     await db.insert(snapshots).values({ id: `s${++n}`, leagueId: "gwinnett", source: "worker", kind: MOVES_PLAN_KIND, periodKey: "2026-12-11", fetchedAt: NOW, sha256: "y", payload: {} as never });
     expect(await startBaseballMovesIfDue(db, NOW, async (k) => void keys.push(k))).toBeUndefined();
     expect(keys).toEqual(["baseball-moves-2026-12-11"]);
+  });
+
+  it("a FODS sign-in stop opens the hold, says so once a day, and the run starts again once the hold clears (audit BUG-027)", async () => {
+    const { db } = await setup();
+    // FODS's sign-in hold is filed under the Hawks, as the reads' own.
+    await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+    const pushes: Array<{ title: string; body: string }> = [];
+    const notify = async (p: { title: string; body: string }) => void pushes.push(p);
+    const refused = () => {
+      throw new FodsSignInRefusedError("the form came back");
+    };
+    const r = await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: refused, notify });
+    expect(r).toMatchObject({ signIn: true, recorded: [], pushed: 1 });
+    expect(r.skipped).toMatch(/^FODS asked for a sign-in, so the moves run read nothing/);
+    expect(pushes.map((p) => p.title)).toEqual(["Gwinnett: no bids planned yet today"]);
+    expect(pushes[0]!.body).toMatch(/Gwinnett's offseason moves .* could not be read: FODS asked for a sign-in/);
+    expect(pushes[0]!.body).toMatch(/The run starts again by itself once the sign-in is cleared/);
+    const holds = await db.select().from(exceptions).where(and(eq(exceptions.kind, "fods-login-required"), eq(exceptions.status, "open")));
+    expect(holds).toHaveLength(1);
+    // No plan was saved, so the day is not done; the executor's passes wait while the hold is open.
+    const keys: string[] = [];
+    const start = async (k: string) => void keys.push(k);
+    expect(await startBaseballMovesIfDue(db, new Date(NOW.getTime() + 15 * 60_000), start)).toBeUndefined();
+    // A second run the same day that meets a sign-in page in the middle of its reads: no second push.
+    const page = market();
+    page.get = async (url: string) => {
+      throw new LoginRequiredError(url);
+    };
+    expect(await runBaseballMoves(db, { watchConfig: null, now: new Date(NOW.getTime() + 30 * 60_000), openFods: () => page, notify })).toMatchObject({ signIn: true, pushed: 0 });
+    expect(pushes).toHaveLength(1);
+    // Kyle clears the hold: the next pass starts the run under a key of its own (the day's key already ran).
+    await db.update(exceptions).set({ status: "resolved" }).where(eq(exceptions.kind, "fods-login-required"));
+    expect(await startBaseballMovesIfDue(db, new Date(NOW.getTime() + 45 * 60_000), start)).toBe("baseball-moves-2026-12-11-s2");
   });
 
   it("from 11 AM PT starts on yesterday's desk read when today's is missing, and says so (audit R-12)", async () => {

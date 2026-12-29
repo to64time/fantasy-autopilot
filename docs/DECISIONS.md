@@ -1385,10 +1385,18 @@ Kept verbatim so nothing of the old wording is lost.
   "no CI on pull requests". `.github/workflows/ci.yml`; CLAUDE.md → Hard rules 8 and Commands → CI;
   `docs/RULES-IN-DETAIL.md` → Commands → CI.
 
-**Dec 28** (Mon, 5:03 PM PST; the project chat, carried to the thread "Fix Gwinnett in-season bugs")
-- "fix it all pleaase", of the Dec 27 audit (77 findings). The coordinator told him each of its section 5 questions goes
-  with the audit's recommended option unless he says otherwise; he has not answered one by one. For the Gwinnett
-  in-season batch (batch 4) that is three, each easy to change:
+**Dec 28** (Mon, 5:03 PM PST; the project chat, then the thread "Fix the first audit bugs")
+- "ok did all the fixes get done", then **"fix it all pleaase"**: the Dec 27 audit's fixes are made, section 6's batches
+  over four threads (`audit/AUDIT-2026-12-27.md` in the project files). The section 5 questions he has not answered one
+  by one are built on the audit's recommended option (the coordinator told him so; he can pick another). In this
+  thread: **BUG-025 (a)**, other owners' and the commissioner's DM lines in the current public files are summarized in
+  place with their locators kept, history left as he decided Dec 27; **BUG-028 (a)**, when Apple drops the last phone a
+  to-do item stays open and one Slack push says so, until a phone signs up again.
+- 9:54 PM PST, his card **"Merge all the fixes"** ("Merge all the audit fixes now and put them live?"): PRs 316, 317,
+  318, 319 and this thread's follow-up are merged, each only once its checks pass, one at a time so no two deploys
+  overlap; the merges that change the jobs put them live by themselves.
+- The same "fix it all pleaase", in the thread "Fix Gwinnett in-season bugs": the Gwinnett in-season batch (batch 4)
+  takes three of the recommended options, each easy to change:
   - BUG-042 (question 8, option a): **call-ups wait for Opening Day's rosters.** The spring mornings (Mar 17-23) only say
     who would come up, in one push when the list changes; the first season morning proposes them, each on his Approve.
     `docs/BASEBALL-SPRING.md` → The call-ups in the autopilot.

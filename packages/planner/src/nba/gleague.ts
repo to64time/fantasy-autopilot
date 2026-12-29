@@ -405,7 +405,18 @@ export interface GleaguePlan {
   /** Budget: FODS's figure, spent this season, held by leading bids, the season limit, and what bids may still use. */
   money: { budget: number; spent: number; leading: number; limit: number; spendable: number; waiting?: number };
   /** The Hawks' auctions: leading, outbid and let go, won. */
-  standing: Array<{ player: string; status: "leading" | "outbid" | "won" | "lost"; high: number; mine?: number; closesAt: string; note?: string }>;
+  standing: Array<{
+    player: string;
+    status: "leading" | "outbid" | "won" | "lost";
+    high: number;
+    mine?: number;
+    closesAt: string;
+    note?: string;
+    /** The round's first bid still in the feed (the push id before Dec 28 2026: it moves as old posts leave the feed). */
+    firstBidAt?: string;
+    /** A settled round's signing post: who won him, for how much, and when (audit Dec 27 2026, BUG-002/BUG-008). */
+    winner?: { team: string; amount: number; at: string };
+  }>;
   notes: string[];
 }
 
@@ -561,11 +572,16 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   // A round a later one replaced is over: out of the live list (its money and spot) and out of the standing.
   const live = board.auctions.filter((a) => a.status !== "won" && !a.superseded);
   const standing: GleaguePlan["standing"] = [];
+  // Each round's own entry (audit BUG-008: a later round for the same name is another entry, never this one).
+  const standingOf = new Map<Auction, GleaguePlan["standing"][number]>();
   for (const a of board.auctions) {
     if (!a.hawksIn || a.superseded) continue;
     const m = mine(a)!;
-    if (a.status === "won") standing.push({ player: a.player, status: a.winner?.team === me ? "won" : "lost", high: a.winner?.amount ?? a.high.amount, mine: m.amount, closesAt: a.closesAt });
-    else standing.push({ player: a.player, status: a.high.team === me ? "leading" : "outbid", high: a.high.amount, mine: m.amount, closesAt: a.closesAt });
+    const round = { closesAt: a.closesAt, ...(a.bids[0] ? { firstBidAt: a.bids[0].at } : {}), ...(a.winner ? { winner: { ...a.winner } } : {}) };
+    const entry: GleaguePlan["standing"][number] =
+      a.status === "won" ? { player: a.player, status: a.winner?.team === me ? "won" : "lost", high: a.winner?.amount ?? a.high.amount, mine: m.amount, ...round } : { player: a.player, status: a.high.team === me ? "leading" : "outbid", high: a.high.amount, mine: m.amount, ...round };
+    standing.push(entry);
+    standingOf.set(a, entry);
   }
 
   // 1. Two-way switches before the deadline: G-League free agents the Hawks won (never a league-drafted UP/DOWN player),
@@ -667,7 +683,7 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
     const seen = input.seenHighs?.get(a.key);
     const high = seen && seen.amount > a.high.amount && Date.parse(seen.at) > Date.parse(a.high.at) ? { team: seen.team ?? "another team", amount: seen.amount } : a.high;
     const amount = high.amount + policy.raiseStep;
-    const s = standing.find((x) => x.player === a.player);
+    const s = standingOf.get(a);
     const cap = bidCap(a.player, policy);
     const games = c?.nbaGames?.games;
     const swap = hardSpots <= 0 ? swapTarget(a.key) : undefined;

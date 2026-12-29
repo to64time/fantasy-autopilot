@@ -144,8 +144,8 @@ minimum salaries), the number is not in this document.
   evening: in the offseason the pull-forward lands in the new season; the pull-forward can be made until the end of the
   regular season; a stretch spreads the dead money evenly.
   **Disputed Dec 3 2026** (ruleset provision `buyouts`): the CBA lets the salary left after a buyout be spread evenly
-  over up to five years; Billy the Kid Sports Agency answered Kyle "I don't believe the remainder of a buyout can be
-  stretched" (and buyouts are "case by case, depends on if we feel there will be a market for the player"). On the
+  over up to five years; Billy the Kid Sports Agency told Kyle in a DM (summarized) that it did not
+  believe a buyout's remainder can be stretched, and that buyouts are case by case, on whether it sees a market for the player. On the
   commissioner questions.
 
 ## Draft and contracts (Pg. 10-11)
