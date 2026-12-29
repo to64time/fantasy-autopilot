@@ -119,6 +119,21 @@ describe("the watchdog (audit BUG-080)", () => {
     expect(await watchdogGaps(db, pt("15:45"), tz)).toEqual([]);
   });
 
+  it("watches the booked Sunday reports: one that threw on both tries is told after its hour (audit Dec 27 2026, BUG-029)", async () => {
+    const { db } = await setup({ map: true });
+    const sunday = "2026-11-22";
+    const gm: BookedRun = { league: "all", task: "weekly-report", at: pt("18:00", sunday).toISOString(), reason: "Sunday GM report" };
+    const gwinnett: BookedRun = { league: "all", task: "baseball-report", at: pt("18:00", sunday).toISOString(), reason: "Sunday Gwinnett report" };
+    await recordHeartbeat(db, { task: "daily-planner", now: pt("04:20", sunday), tz, booked: [gm, gwinnett], errors: [] });
+    // The second try may still be running within the hour.
+    expect(await watchdogGaps(db, pt("18:45", sunday), tz)).toEqual([]);
+    await recordHeartbeat(db, { task: "baseball-report", leagueId: null, reason: gwinnett.reason, outcome: "done", now: pt("18:02", sunday), tz });
+    const gaps = await watchdogGaps(db, pt("19:05", sunday), tz);
+    expect(gaps).toEqual([expect.objectContaining({ leagueId: null, title: "Sunday GM report: a run did not finish", message: expect.stringContaining('"Sunday GM report" booked for 6:00 PM PT') })]);
+    await recordHeartbeat(db, { task: "weekly-report", leagueId: null, reason: gm.reason, outcome: "done", now: pt("18:50", sunday), tz });
+    expect(await watchdogGaps(db, pt("19:20", sunday), tz)).toEqual([]);
+  });
+
   it("watches the pre-tip run the Hawks plan booked itself (audit, Dec 1 2026)", async () => {
     const { db } = await setup({ map: true });
     await recordHeartbeat(db, { task: "daily-planner", now: pt("04:20"), tz, booked: [], errors: [] });

@@ -38,9 +38,9 @@ import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 export const HEARTBEAT_KIND = "job-heartbeat";
 export const JOB_MISSED = "job-missed";
 /** The jobs whose runs the watchdog checks; others may record heartbeats too. */
-export const WATCHED_RUNS = ["plan-and-alert", "hawks-daily", "gwinnett-lineup", "lineup-lock-check"] as const;
+export const WATCHED_RUNS = ["plan-and-alert", "hawks-daily", "gwinnett-lineup", "lineup-lock-check", "weekly-report", "baseball-report"] as const;
 /** What a watched run is called in a gap. A task not listed goes by its id. */
-export const RUN_LABELS: Readonly<Record<string, string>> = { "hawks-daily": "Hawks plan", "plan-and-alert": "NFL plan", "gwinnett-lineup": "Gwinnett lineup", "lineup-lock-check": "Lock check" };
+export const RUN_LABELS: Readonly<Record<string, string>> = { "hawks-daily": "Hawks plan", "plan-and-alert": "NFL plan", "gwinnett-lineup": "Gwinnett lineup", "lineup-lock-check": "Lock check", "weekly-report": "Sunday GM report", "baseball-report": "Sunday Gwinnett report" };
 
 /**
  * A feed the watchdog follows by its own heartbeats (audit R-04): a task with no booking, started by another job on a
@@ -76,7 +76,12 @@ export const RUN_GRACE_MS = 30 * 60_000;
  * … except a run whose warning must land before its event (audit R-19): the lock checks run 30 and 10 minutes before a
  * kickoff, so a missed one is told at the next quarter hour, not after the lock.
  */
-export const RUN_GRACE_BY_TASK: Readonly<Record<string, number>> = { "lineup-lock-check": 5 * 60_000 };
+export const RUN_GRACE_BY_TASK: Readonly<Record<string, number>> = {
+  "lineup-lock-check": 5 * 60_000,
+  // The Sunday reports (audit BUG-029) take two tries: told once both had their hour, the whole late window.
+  "weekly-report": 60 * 60_000,
+  "baseball-report": 60 * 60_000,
+};
 /** … and its heartbeat counts when it is this close to the booked time. */
 export const RUN_EARLY_MS = 5 * 60_000;
 export const RUN_LATE_MS = 60 * 60_000;
