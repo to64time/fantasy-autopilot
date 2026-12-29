@@ -124,6 +124,19 @@ describe("the freshness strip", () => {
     const withCloud = describeFreshness({ leagues: [], rosterReads: new Map(), plans: new Map(), leases: [], cloud: { lastCheck: "login-page", lastCheckedAt: now }, now });
     expect(withCloud).toEqual([expect.objectContaining({ key: "cloud", tone: "bad", text: "Cloud browser: Yahoo asked the cloud to sign in; cloud passes have stopped" })]);
   });
+  it("a league paused as a whole shows one grey chip in place of its red ones all offseason (audit BUG-033)", () => {
+    const feb = new Date("2027-02-10T18:00:00Z");
+    const old = new Date("2026-12-27T18:00:00Z");
+    const lease = { leagueId: "hypeseason", holder: "pc:desk", expiresAt: old, lastPassAt: old };
+    const chips = describeFreshness({ leagues, rosterReads: new Map([["hypeseason", old]]), plans: new Map([["hypeseason", old], ["hawks", feb]]), leases: [lease], paused: new Map([["hypeseason", new Date("2026-12-27T18:51:00Z")]]), now: feb });
+    expect(chips.map((c) => [c.key, c.tone, c.text])).toEqual([
+      ["paused:hypeseason", "none", "HypeSeason paused since Dec 27"],
+      ["plan:hawks", "ok", expect.stringMatching(/^Atlanta Hawks plan /)],
+    ]);
+    // Unpaused, the same rows are red again.
+    const red = describeFreshness({ leagues, rosterReads: new Map([["hypeseason", old]]), plans: new Map([["hypeseason", old]]), leases: [lease], now: feb });
+    expect(red.filter((c) => c.leagueId === "hypeseason").map((c) => c.tone)).toEqual(["bad", "bad", "bad"]);
+  });
 });
 
 describe("a baseball league's chips (audit B-33)", () => {

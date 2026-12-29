@@ -298,6 +298,21 @@ describe("the Hawks' trade grade on the site", () => {
     expect(r.grade.giveRos).toBe(0);
   });
 
+  it("follows FODS's unit, not Fantrax's minors tag, for a player FODS has on the active unit (audit BUG-051)", async () => {
+    const ros = await cliRos(mine);
+    const poole = myTeam.units.flatMap((u) => u.contracts).find((c) => c.name === "Jordan Poole")!;
+    expect(poole.unit).toBe("active");
+    // Fantrax lags a commissioner's move: Poole is shown in the minors there, FODS still counts him.
+    const lagging = players(mine).map((p) => (p.name === "Jordan Poole" ? { ...p, status: "minors" as const } : p));
+    const input = { date: "2026-10-27", them: { name: "Boston Celtics", players: players(mine), ros, rosters: theirRosters }, give: [idOf("Jordan Poole")], get: [idOf("Kyle Kuzma")], givePicks: [], ruleset };
+    const r = gradeHawksTrade({ ...input, me: { name: "Atlanta Hawks", players: lagging, ros, cap: myTeam } });
+    const same = gradeHawksTrade({ ...input, me: { name: "Atlanta Hawks", players: players(mine), ros, cap: myTeam } });
+    expect(r.check!.sides[0]!.payrollAfter).toBe(same.check!.sides[0]!.payrollAfter);
+    expect(r.check!.findings.some((f) => f.text.includes("G-League unit"))).toBe(false);
+    expect(r.salaryNotes.some((n) => n.startsWith("Jordan Poole: Fantrax shows him in the minors but FODS has him on the active unit"))).toBe(true);
+    expect(same.salaryNotes.some((n) => n.startsWith("Jordan Poole:"))).toBe(false);
+  });
+
   /** Their side as FODS's League Index cards show it (Oct 30 2026 layout): this season's salary only, one "year". */
   const cardsOf = (rows: Array<{ name: string; salary: number | null }>, payroll?: number): FodsRostersPage => ({
     teams: [{ name: "Boston Celtics", contracts: rows.map((r, i) => ({ id: `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`, name: r.name, tags: [], unit: "active" as const, salary: r.salary, years: [{ season: "2026-27", salary: r.salary }] })), ...(payroll !== undefined ? { payroll } : {}) }],
@@ -389,6 +404,9 @@ describe("matching names and the cap view", () => {
     expect(v.stepienGaps).toEqual([]);
     expect(v.contracts).toHaveLength(17);
     expect(v.sheet.fee).toBe(41.76);
+    // The Cap tab's horizon: through 2033 on the 2026-27 cap season, through 2034 once the 2027 draft may be held (BUG-058).
+    expect(capFacts(myTeam, ruleset.cap!, "2027-05-31").stepien?.through).toBe(2033);
+    expect(capFacts(myTeam, ruleset.cap!, "2027-06-01").stepien?.through).toBe(2034);
   });
 
   it("draws the sheet on FODS's own count, its space to the lines, not My Team's unit total (Kyle's \"Payroll fix\", Dec 3 2026)", () => {

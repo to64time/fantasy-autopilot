@@ -3,7 +3,10 @@
  * grade beside it (nothing is sent; every trade is Kyle's own move on WordPress). Picks are not taken here (the site
  * adds the ones Kyle sends from FODS); contracts and the cap are the site's (FODS's salaries).
  *   pnpm hawks:trade --give <fantrax ids, comma-separated> --get <ids> --their <getTeamRosterInfo capture of their team>
- *                    [--roster fixtures/hawks/fantrax/team-roster-2026-10-21.json] [--date YYYY-MM-DD] [--season 2027]
+ *                    [--roster <capture of Kyle's team>] [--date YYYY-MM-DD] [--season <end year>]
+ * Kyle's side: `--roster`, else the newest plan read the worker stored (needs DATABASE_URL), else it stops (audit BUG-034:
+ * the Oct 21 2026 capture was the silent default); the printout names the roster used and its date. The season: the
+ * date's (`env.nbaSeason`, July rollover), not a fixed 2027.
  * Their capture: the same getTeamRosterInfo JSON saved from Fantrax with their team displayed (docs/fantrax-survey.md).
  * Ids are Fantrax scorer ids (leagues/hawks/espn-ids.json lists the Hawks'); the printout shows every id first.
  *
@@ -20,7 +23,9 @@ import { easternDay } from "@fa/ingest";
 import { type DynastyFit, type NbaFit, windowWeights } from "@fa/models";
 import { type DynastyAsset, type NbaIdCrosswalk, type RosPlayerValue, gradeNbaDynastyTrade, gradeNbaTrade, seasonLabel } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
+import { env } from "../apps/worker/src/lib/env";
 import { type HawksTeamValues, hawksTeamValues, loadHawksSources } from "../apps/worker/src/lib/hawks";
+import { hawksToolRoster } from "./lib/hawks-roster";
 
 function arg(name: string, fallback = ""): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -54,7 +59,7 @@ function withMinors(v: HawksTeamValues, ids: readonly string[]): RosPlayerValue[
 }
 
 async function main(): Promise<void> {
-  const season = Number(arg("season", "2027"));
+  const season = Number(arg("season", String(env.nbaSeason())));
   const date = arg("date", easternDay(new Date()));
   const give = arg("give").split(",").filter(Boolean);
   const get = arg("get").split(",").filter(Boolean);
@@ -65,7 +70,9 @@ async function main(): Promise<void> {
   const dynastyFit = JSON.parse(readFileSync(join(root, "fixtures/models/nba-dynasty-v1.json"), "utf8")) as DynastyFit;
   const aliases = JSON.parse(readFileSync(join(root, "leagues/hawks/name-aliases.json"), "utf8")).aliases as Record<string, string>;
   const crosswalk = JSON.parse(readFileSync(join(root, "leagues/hawks/espn-ids.json"), "utf8")) as NbaIdCrosswalk;
-  const mine = loadCapture(arg("roster", "fixtures/hawks/fantrax/team-roster-2026-10-21.json"));
+  const my = await hawksToolRoster(root, arg("roster") || undefined);
+  console.log(`my roster: ${my.label}`);
+  const mine = my.roster;
   const theirs = loadCapture(theirPath);
 
   // The worker's sources and builder, as a site read uses them (apps/worker/src/trigger/hawks-read.ts).

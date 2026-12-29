@@ -1415,3 +1415,16 @@ Kept verbatim so nothing of the old wording is lost.
   - BUG-032 (question 6, option a): **the site shows Gwinnett's lineups as "Approve (until the ruleset is accepted and a
     game-day page is captured)"**, not a green Auto, on the Autopilot page and in the Lineup card before the first run;
     his Dec 11 card's Auto stays the tier once both holds are gone. `docs/BASEBALL-LINEUPS.md` (top).
+- The same "fix it all pleaase", in the thread "Fix Hawks offseason and HypeSeason bugs": batches 6 (the Hawks' 2027
+  offseason) and 7 (HypeSeason's next season) take three of the recommended options, each easy to change:
+  - BUG-047 (question 11, option a): **from July 1 the Hawks' jobs plan the new season**, with an empty schedule, box
+    scores, injury file and depth charts while none of its games has tipped off and its files are not out, and last
+    season's rosters standing in; the plan's text says so. `apps/worker/src/lib/hawks.ts` `loadHawksSources`.
+  - BUG-044 (question 9, option a): **a newer plan's HypeSeason lineup closes the week's older lineup still waiting on
+    him**, as the Hawks and the NFL auto path already do; never one he built or answered himself, never an approved one.
+    `docs/RULES-IN-DETAIL.md` → HypeSeason.
+  - BUG-068 (question 14, option a): **an Unpause after 4 AM books that day's runs**: within 15 minutes the planner runs
+    again for a league it skipped as paused that morning. `docs/RULES-IN-DETAIL.md` → HypeSeason.
+  - Settled from the CBA without him (the audit's note): the sign-and-trade check's "over the first apron" means above
+    $209,015,000 (the Salary Bands table starts Tax Apron #1 at $209,015,001), so a payroll of exactly that is under it
+    (BUG-010).

@@ -8,6 +8,7 @@
  */
 import { type MarketSnapshot, pacificStamp } from "@fa/core";
 import { type Db, LeaseLostError, openExceptions, ownLeaguePause, raiseException, resolveOpenExceptions, snapshots, withLease } from "@fa/db";
+import { SOURCES, fetchText, parseCsv, parseGames, timedGames, upcomingWeek } from "@fa/ingest";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { and, desc, eq } from "drizzle-orm";
@@ -45,6 +46,12 @@ export interface PassContext {
    * and a kill between a save and its ledger write would leave the move looking unsent. The moves not run stay approved.
    */
   deadline?: Date;
+  /**
+   * The schedule's upcoming week (`scheduleWeek`), asked only when no plan of this season is on record: a new season's
+   * first read (audit BUG-067 of Dec 27 2026: no plan meant no week, so no re-import, so no plan, until a booked cloud
+   * read broke the loop). Absent: such a pass reads nothing, as before.
+   */
+  scheduleWeek?: () => Promise<number | undefined>;
   log: (line: string) => void;
   error: (line: string) => void;
 }
@@ -103,6 +110,27 @@ async function recheckSignIn(ctx: PassContext): Promise<void> {
   if (!(await openExceptions(ctx.db, ctx.leagueId)).some((e) => e.kind === LOGIN_CHALLENGE)) return;
   await fetchTeamPage(ctx.browser, teamPageUrl(ctx.ref, ctx.ref.team));
   await signedInAgain(ctx, "my team page");
+}
+
+/**
+ * The NFL week now by nflverse's schedule for the season (`@fa/ingest` `upcomingWeek`, the daily planner's own rule), for
+ * a pass with no plan of the season to go by. Undefined after the season's last game; a download that fails throws.
+ */
+export async function scheduleWeek(season: number, now: Date, opts: { cacheDir?: string } = {}): Promise<number | undefined> {
+  const f = await fetchText(SOURCES.nflverseSchedule.url({ season }), { ...(opts.cacheDir ? { cacheDir: opts.cacheDir, cacheName: `nflverseSchedule-${season}.csv` } : {}), maxAgeMs: 6 * 3_600_000 });
+  return upcomingWeek(timedGames(parseGames(parseCsv(f.text), season)), now);
+}
+
+/** The week a pass works on: the latest plan's when it is this season's, else the schedule's upcoming one (`scheduleWeek`). */
+export async function passWeek(ctx: Pick<PassContext, "db" | "leagueId" | "season" | "scheduleWeek" | "error">): Promise<number | undefined> {
+  const planned = await planWeek(ctx.db, ctx.leagueId, ctx.season);
+  if (planned !== undefined || !ctx.scheduleWeek) return planned;
+  try {
+    return await ctx.scheduleWeek();
+  } catch (e) {
+    ctx.error(`${stamp()} no plan of the ${ctx.season} season yet, and the schedule's week was not read: ${(e as Error).message}`);
+    return undefined;
+  }
 }
 
 /** The week the planner is working on: the latest recorded plan's, when it is this season's. */
@@ -196,15 +224,16 @@ export async function runPass(
     // moves, if any, are still taken up below, where the pause holds them.
     const off = await ownLeaguePause(ctx.db, ctx.leagueId);
     if (off) ctx.log(`${stamp()} the league is paused (${off.reason}): no Yahoo page read`);
+    // The week: the plan's, else (a new season with no plan yet, audit BUG-067) the schedule's; never asked while paused.
+    const week = opts.week ?? (off ? await planWeek(ctx.db, ctx.leagueId, ctx.season) : await passWeek(ctx));
     if (!off && opts.reimportHours !== undefined) {
       try {
-        if (await reimportIfStale(ctx, opts.week ?? (await planWeek(ctx.db, ctx.leagueId, ctx.season)), opts.reimportHours)) imported++;
+        if (await reimportIfStale(ctx, week, opts.reimportHours)) imported++;
       } catch (e) {
         if (e instanceof LoginRequiredError || e instanceof ProviderUnavailableError) throw e;
         ctx.error(`${stamp()} roster re-import failed, continuing: ${(e as Error).message}`);
       }
     }
-    const week = opts.week ?? (await planWeek(ctx.db, ctx.leagueId, ctx.season));
     // A sign-in exception still open (the re-import above did not run, or failed): one page load settles it.
     if (!off) {
       try {

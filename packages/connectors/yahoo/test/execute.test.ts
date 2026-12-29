@@ -242,6 +242,22 @@ describe("executeSubmitted", () => {
     expect(r2.results.find((r) => r.actionId === live)).toMatchObject({ outcome: "confirmed" });
     await close();
   });
+  it("expires a submitted row from an earlier season whatever its week, with or without the executor's week (audit BUG-056)", async () => {
+    const { db, close } = await league("recommend");
+    const old = await submitted(db, "set_lineup", { lineup: swapped }); // 2026 week 5
+    const browser = browserThatSaves();
+    // 2027 week 3: 5 < 3 is false, so the week alone kept the row and ran it as week 5 of the new season.
+    const report = await executeSubmitted(db, browser, { leagueId: "hypeseason", ref, season: 2027, ruleset, index, currentWeek: 3 });
+    expect(report.results).toEqual([{ actionId: old, type: "set_lineup", outcome: "skipped", note: "expired: the 2026 season is over" }]);
+    expect(browser.posts).toEqual([]);
+    const [row] = await db.select({ s: actions.status }).from(actions);
+    expect(row!.s).toBe("expired");
+    // No week known to the executor (no plan of the new season yet): still expired.
+    const again = await submitted(db, "set_lineup", { lineup: swapped, reason: "again" });
+    const r2 = await executeSubmitted(db, browserThatSaves(), { leagueId: "hypeseason", ref, season: 2027, ruleset, index });
+    expect(r2.results.find((r) => r.actionId === again)).toMatchObject({ outcome: "skipped", note: "expired: the 2026 season is over" });
+    await close();
+  });
   it("runs an approved add/drop through the players and confirmation pages and confirms it from the re-read", async () => {
     const { db, close } = await league("recommend");
     await db.update(leagues).set({ settings: { automation: { add_drop: "recommend" } } });

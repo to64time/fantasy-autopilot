@@ -151,7 +151,19 @@ describe("sign-and-trades (Pg. 5-6; Kyle: \"Checker + summer plan\")", () => {
   it("the receiver must end below apron #1", () => {
     const r = check(side("Hawks", 210, [kuz]), side("Partner", 206, [c("Back", 16)]));
     expect(r.sides[1].verdict).toBe("illegal");
-    expect(r.findings.some((f) => f.level === "illegal" && f.text.startsWith("Partner would end at $210M, not below apron #1"))).toBe(true);
+    expect(r.findings.some((f) => f.level === "illegal" && f.text.startsWith("Partner would end at $210M, over apron #1"))).toBe(true);
+  });
+
+  it("ending exactly at apron #1 is not over it (the Salary Bands table starts Tax Apron #1 a dollar above; audit BUG-010)", () => {
+    const apron1 = rs.cap!.bands.apron1;
+    const over = (r: ReturnType<typeof check>) => r.findings.some((f) => f.level === "illegal" && f.text.includes("over apron #1"));
+    // The partner gives $16M back and takes Kuzma's $20M: it ends $4M up.
+    const at = check(side("Hawks", 210, [kuz]), side("Partner", (apron1 - 4 * M) / M, [c("Back", 16)]));
+    expect(at.sides[1].payrollAfter).toBe(apron1);
+    expect(over(at)).toBe(false);
+    const dollarOver = check(side("Hawks", 210, [kuz]), side("Partner", (apron1 - 4 * M + 1) / M, [c("Back", 16)]));
+    expect(dollarOver.sides[1].payrollAfter).toBe(apron1 + 1);
+    expect(over(dollarOver)).toBe(true);
   });
 
   it("a sender above apron #2 takes no salary back", () => {

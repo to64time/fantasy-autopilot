@@ -6,7 +6,7 @@
  * `evaluateScan`), stores what it found (`recordFindings`: a key found before is not new) and pushes the new findings,
  * one ntfy push per scan (Kyle: push + to-do; no Slack). Each scan's run time and outcome are kept on it for the site.
  */
-import { type Db, type Scan, enabledScans, markHitsPushed, markScanRun, recordFindings, snapshots } from "@fa/db";
+import { type Db, type Scan, enabledScans, markHitsPushed, markScanRun, ownLeaguePause, recordFindings, snapshots } from "@fa/db";
 import type { Plan, ScanFinding, TradeIdeasSnapshot } from "@fa/planner";
 import { dueSlot, evaluateScan, scanPush } from "@fa/planner";
 import { and, desc, eq } from "drizzle-orm";
@@ -33,8 +33,16 @@ export function dueScansByLeague(scans: readonly Scan[], now: Date, tz: string):
   return [...out.values()];
 }
 
+/**
+ * The scans due now, leaving out a league paused as a whole on its settings page (its own pause, never the global Stop:
+ * a scan makes no move). That pause is the offseason switch, "everything in the league" (Kyle, Dec 27 2026), so a scan
+ * left on pushes nothing until Unpause (audit BUG-053); its latest slot runs once after.
+ */
 export async function dueLeagues(db: Db, now: Date, tz: string): Promise<DueLeague[]> {
-  return dueScansByLeague(await enabledScans(db), now, tz);
+  const due = dueScansByLeague(await enabledScans(db), now, tz);
+  const out: DueLeague[] = [];
+  for (const d of due) if (!(await ownLeaguePause(db, d.leagueId))) out.push(d);
+  return out;
 }
 
 export interface LeagueScanDeps {
@@ -71,6 +79,12 @@ export async function runLeagueScans(db: Db, scanIds: readonly string[], deps: L
   };
   if (deps.league.sport !== "nfl") {
     for (const s of scans) await done(s, 0, 0, "Scans run for NFL leagues only.");
+    return results;
+  }
+  // A run started before the league was paused (audit BUG-053): its slot is spent, nothing is read or pushed.
+  const off = await ownLeaguePause(db, deps.league.id);
+  if (off) {
+    for (const s of scans) await done(s, 0, 0, `Not run: the league is paused (${off.reason}).`);
     return results;
   }
   let plan: Plan | undefined;

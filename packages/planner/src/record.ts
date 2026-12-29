@@ -29,18 +29,28 @@ export interface RecordedPlan {
    * the ladder says (a valuable player's drop).
    */
   actions: Array<{ id: string; type: string; created: boolean; summary: string; status: ActionStatus; reopenedFrom?: string; approval?: string }>;
-  /** Older pickup rows still waiting on Kyle that this plan no longer proposes (cancelled; audit BUG-132, BUG-195). */
+  /**
+   * Older rows still waiting on Kyle that this plan replaces (cancelled): pickups it no longer proposes (audit BUG-132,
+   * BUG-195) and the period's other lineups when it records one (audit BUG-044).
+   */
   superseded?: string[];
 }
 
 const PICKUP_TYPES = ["add", "add_drop", "waiver_claim"] as const;
 const WAITING: ActionStatus[] = ["proposed", "awaiting_approval", "alerted"];
 
+/** The rows among `ids` that Kyle built or answered himself (any event of his), which a newer plan never closes. */
+async function kylesRows(db: Db, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const events = await db.select({ actionId: actionEvents.actionId, actor: actionEvents.actor }).from(actionEvents).where(inArray(actionEvents.actionId, [...ids]));
+  return new Set(events.filter((e) => isKyleActor(e.actor)).map((e) => e.actionId));
+}
+
 /**
  * A plan closes the period's older pickup rows still waiting on Kyle (proposed, alerted, awaiting approval) that it no
- * longer proposes: a stream of A for X, then a plan that streams B for X, leaves only B approvable (audit BUG-132;
- * lineups are superseded the same way), and a pickup whose edge is gone loses its Approve button too, shared player or
- * not (audit BUG-195). Rows Kyle built or answered himself on the site, and approved ones (`submitted`), are left alone.
+ * longer proposes: a stream of A for X, then a plan that streams B for X, leaves only B approvable (audit BUG-132), and
+ * a pickup whose edge is gone loses its Approve button too, shared player or not (audit BUG-195). Rows Kyle built or
+ * answered himself on the site, and approved ones (`submitted`), are left alone. Lineups: `supersedeLineups`.
  */
 async function supersedePickups(db: Db, plan: Plan, recorded: RecordedPlan["actions"], actor: string): Promise<string[]> {
   const mine = plan.intents.map((intent, i) => ({ intent, row: recorded[i]! })).filter((x) => (PICKUP_TYPES as readonly string[]).includes(x.intent.type));
@@ -56,11 +66,42 @@ async function supersedePickups(db: Db, plan: Plan, recorded: RecordedPlan["acti
   const stale = open.filter((o) => !keep.has(o.id)).map((o) => ({ ...o, by: mine.find((m) => sides(m.intent.payload).some((id) => sides(o.payload).includes(id))) }));
   if (!stale.length) return [];
   // Kyle's rows: any event of his (a move he built on the site, or a plan row he answered there and that still waits).
-  const kyles = new Set((await db.select({ actionId: actionEvents.actionId, actor: actionEvents.actor }).from(actionEvents).where(inArray(actionEvents.actionId, stale.map((o) => o.id)))).filter((e) => isKyleActor(e.actor)).map((e) => e.actionId));
+  const kyles = await kylesRows(db, stale.map((o) => o.id));
   const done: string[] = [];
   for (const o of stale) {
     if (kyles.has(o.id)) continue;
     const note = o.by ? `superseded by ${o.by.row.id}, a newer plan's pickup with the same player (${o.by.intent.summary})` : "superseded: a newer plan no longer proposes this pickup";
+    const r = await transition(db, { actionId: o.id, from: o.status, to: "cancelled", actor, note: note.slice(0, 500) });
+    if (r.ok) done.push(o.id);
+  }
+  return done;
+}
+
+/** The statuses of this plan's own lineup row that make it the week's lineup: waiting, approved or saved. */
+const LIVE_LINEUP: ActionStatus[] = [...WAITING, "submitted", "confirmed", "reported_done"];
+
+/**
+ * A plan that records a lineup closes the period's other lineups still waiting on Kyle (proposed, alerted, awaiting
+ * approval), as the auto path's `cancelOpenLineups` and the Hawks' `supersedeOpenLineups` do (audit BUG-044, Kyle's
+ * answer by the audit's option (a), Dec 28 2026): a Sunday plan's lineup and the T-90 plan's that benches a player
+ * ruled out since are never both approvable, so the older one cannot be tapped after the newer and saved over it.
+ * Rows Kyle built or answered himself, and approved ones (`submitted`, which the executor orders by approval), are
+ * left alone; so is everything when this plan's own lineup row is not live (Kyle rejected it, or it ended).
+ */
+async function supersedeLineups(db: Db, plan: Plan, recorded: RecordedPlan["actions"], actor: string): Promise<string[]> {
+  const mine = recorded.find((a, i) => plan.intents[i]?.type === "set_lineup" && LIVE_LINEUP.includes(a.status));
+  if (!mine) return [];
+  const open = await db
+    .select({ id: actionsTable.id, status: actionsTable.status })
+    .from(actionsTable)
+    .where(and(eq(actionsTable.leagueId, plan.leagueId), eq(actionsTable.periodKey, periodKey(plan.period)), eq(actionsTable.type, "set_lineup"), inArray(actionsTable.status, WAITING)));
+  const stale = open.filter((o) => o.id !== mine.id);
+  if (!stale.length) return [];
+  const kyles = await kylesRows(db, stale.map((o) => o.id));
+  const done: string[] = [];
+  for (const o of stale) {
+    if (kyles.has(o.id)) continue;
+    const note = `superseded by ${mine.id}, a newer plan's lineup for the week (${mine.summary})`;
     const r = await transition(db, { actionId: o.id, from: o.status, to: "cancelled", actor, note: note.slice(0, 500) });
     if (r.ok) done.push(o.id);
   }
@@ -120,7 +161,7 @@ export async function recordPlan(db: Db, plan: Plan, opts: { actor?: string; mod
     actions.push({ id: r.action.id, type: intent.type, created: r.created, summary: intent.summary, status, ...(r.reopenedFrom ? { reopenedFrom: r.reopenedFrom } : {}), ...(intent.approval ? { approval: intent.approval } : {}) });
   }
   // Observe mode closes every row at once, so only a recommending plan has older rows to replace.
-  const superseded = opts.mode === "recommend" ? await supersedePickups(db, plan, actions, opts.actor ?? "planner") : [];
+  const superseded = opts.mode === "recommend" ? [...(await supersedePickups(db, plan, actions, opts.actor ?? "planner")), ...(await supersedeLineups(db, plan, actions, opts.actor ?? "planner"))] : [];
   return { snapshotId, actions, ...(superseded.length ? { superseded } : {}) };
 }
 

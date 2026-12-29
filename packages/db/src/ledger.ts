@@ -535,15 +535,25 @@ export async function expireLapsed(db: Db, now: Date, opts: { leagueId?: string;
 /** A by-hand reminder Kyle has not answered clears itself after this many days (Kyle, Dec 21 2026: "2. yes"). */
 export const BY_HAND_DAYS = 7;
 /**
- * Move kinds whose by-hand rows close by their own rule and are never swept: `contract` (a contract deadline's
- * reminders end with the deadline, a trade's fee row only when FODS shows it paid).
+ * Move kinds whose by-hand rows are never swept, whatever they hold: none since Dec 28 2026 (audit BUG-018 of Dec 27).
+ * The `contract` rows that close by their own rule are kept by `BY_HAND_KEPT_PAYLOAD_KEYS` instead, so a drafted
+ * signing (a `contract` row with a `freeAgent` payload, liked on the League tab) clears itself after 7 days like
+ * every other by-hand card.
  */
-export const BY_HAND_KEPT: readonly ActionType[] = ["contract"];
+export const BY_HAND_KEPT: readonly ActionType[] = [];
+
+/**
+ * `contract` rows that close by their own rule and are never swept, by their payload's key: `deadline` (a contract
+ * deadline's reminders end with the deadline, `contractReminders`) and `fee` (a trade's fee row closes only when FODS
+ * shows it paid, `fodsFeeCheck`).
+ */
+export const BY_HAND_KEPT_PAYLOAD_KEYS = ["deadline", "fee"] as const;
 
 /**
  * Close the by-hand reminders nobody answered (audit B-02's second half): every `alerted` row that first became
  * `alerted` more than `days` ago becomes `expired` (actor "policy"). A note on the row does not restart its clock.
- * `exceptTypes` leaves move kinds out. Returns the ids expired.
+ * `exceptTypes` leaves move kinds out; a `contract` deadline or fee row is never swept (`BY_HAND_KEPT_PAYLOAD_KEYS`).
+ * Returns the ids expired.
  */
 export async function expireStaleByHand(db: Db, now: Date, opts: { days?: number; leagueId?: string; exceptTypes?: readonly ActionType[] } = {}): Promise<string[]> {
   const days = opts.days ?? BY_HAND_DAYS;
@@ -558,6 +568,10 @@ export async function expireStaleByHand(db: Db, now: Date, opts: { days?: number
         sql`(select min(e.at) from action_events e where e.action_id = ${actions.id} and e.to_status = 'alerted' and e.from_status is distinct from 'alerted') < ${cutoff}::timestamptz`,
         opts.leagueId !== undefined ? eq(actions.leagueId, opts.leagueId) : undefined,
         except.length ? notInArray(actions.type, [...except]) : undefined,
+        sql`not (${actions.type} = 'contract' and (${sql.join(
+          BY_HAND_KEPT_PAYLOAD_KEYS.map((k) => sql`${actions.payload}->>${k} is not null`),
+          sql` or `,
+        )}))`,
       ),
     );
   const expired: string[] = [];

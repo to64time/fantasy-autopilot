@@ -6,6 +6,55 @@ entries as they were written.
 
 ---
 
+## Fix the Dec 27 audit, batches 6 and 7 (the Hawks' 2027 offseason, then HypeSeason's next season) — Mon Dec 28, 2026, about 5:10-6:20 PM PST: the branch `claude/project-thread-apxong`, from main 83292f1
+- Kyle: "fix it all pleaase" (5:03 PM PST), of the Dec 27 audit; this thread took batches 6 and 7, section 5 on the
+  recommended options (`docs/DECISIONS.md`, Dec 28). HypeSeason stays paused.
+- **Batch 6, the Hawks' offseason:**
+  - BUG-047: from July 1 a new season's 404s while it has not tipped off (schedule, box scores, injuries, depth) are
+    "not published yet": empty, last season's rosters standing in, said in the plan; the season-mismatch push reworded.
+    `pnpm hawks:today` and `hawks:trade` take the newest plan's roster from the ledger (BUG-034, `tools/lib/hawks-roster.ts`).
+  - BUG-058: the Stepien check looks seven drafts ahead from the draft after June 1 (`stepienHorizon(cap, date)`), and a
+    gap in the last pair reads as unknown, not as a breach. BUG-010: a sign-and-trade is refused only over apron #1.
+  - BUG-065: "Need Billing NO" counts as paid only once payroll is at least halfway (`fee-due.ts`).
+  - BUG-051: the site's cap view takes the G League from FODS's unit and notes where Fantrax disagrees. BUG-022: the
+    Cap tab cites "CBA Pg. 4". BUG-030: the lineup page's footnote.
+  - BUG-018: a signing draft liked on the League tab now clears itself after 7 days like any by-hand row (only contract
+    deadline and fee rows, which close by their own rule, are kept), and a passed deadline's rows close even with no
+    board or the reminders off. BUG-020: league-talk and summer-date pushes skip posts over a day old, as offers do. BUG-014: one failed NBA file no longer fails the
+    nightly sweep and the site reads (the ruleset is set before Fantrax opens; the loader falls back as above).
+  - BUG-007: the matchup takes a player's NBA team from Fantrax first, injury tags only since the roster read, and a
+    Fantrax "no game" day vetoes the schedule's game. BUG-070: an empty daily injury file is said, and ESPN's live list
+    is marked unchecked. The injury and depth files are checked for their columns and rows; a parquet fetch retries once.
+- **Batch 7, HypeSeason's next season:**
+  - BUG-049: one "new NFL season checklist" (`docs/RULES-IN-DETAIL.md` → HypeSeason, the August push); the Yahoo league
+    id is `platformLeagueId` in `leagues/leagues.json` (no more `751011` fallback in the seed) and the pushes' Yahoo
+    buttons are built from the league row.
+  - BUG-041: the PC loop takes its season from the date (`nflSeasonAt`, now in `@fa/core`), the league id from the
+    database, and needs no crosswalk while the league is paused (`apps/pc-executor/src/season.ts`).
+  - BUG-048: before the first kickoff a missing current-season stats or injury file is planned as empty, in the plan's
+    inputs. BUG-067: with no plan of the season yet, both executors re-import the schedule's upcoming week; a stale
+    roster from last season says "no roster read this season yet".
+  - BUG-056: the Yahoo executor expires a row from an earlier season, and the site refuses its Approve.
+  - BUG-044: a recommending plan's lineup cancels the week's older waiting lineups (not Kyle's, not approved ones).
+  - BUG-068: the planner's heartbeat lists the NFL leagues it skipped as paused; `scans-dispatch` starts it again once
+    one is unpaused (`rebookUnpaused`), and the settings page says so. BUG-053: scans skip a paused league.
+  - BUG-033: the strip shows one grey "HypeSeason paused since Dec 27" chip in place of its red ones.
+  - BUG-036: the declined/pending ideas test has a fixture with ideas and asserts on them.
+  - BUG-059: a push can carry a good-until time (in its stored message, no migration); the 7 AM release and the failed-
+    ring sweep skip one past it (lock checks: the lock; plan alerts: their buttons' expiry). BUG-074: one inbox row per
+    booked lock check (`lockCheckNoticeId`), so the platform's retry reuses it.
+- `pnpm check` passed: typecheck, lint, 360 test files (3,732 passed, the 3 usual skips); the Python tests skipped (no
+  `mlb/.venv`, nothing under `mlb/` changed). Not run end to end: a real summer night on season 2028 or a real new NFL
+  season. No migration, no new setting. After the merge the PC loop needs `restart-loop.cmd` for its part.
+- `matchupPlayers` (BUG-007) overlaps batch 3's BUG-037 in the thread "Fix Hawks trade and lineup bugs"; that thread
+  was told, and the second pull request to merge takes the small merge.
+- Merged last of the audit's pull requests (Kyle's card "Merge all the fixes", Dec 28, 9:54 PM PST), after PRs 316, 320,
+  317 and 319: main brought in at `edea714`. The planner's heartbeat keeps both `missed` (319) and `paused` (here), the
+  same-day refresh both `pitches: false` (319) and the box-score fallback (here), `scans-dispatch` both the phone check
+  (320) and the Unpause re-booking (here); `matchupPlayers` as this branch had it (319 left it as main had it).
+
+---
+
 ## The Dec 27 audit, batches 2 and 3 (messages sent as Kyle; the Hawks' auto lineup and G League) — Mon Dec 28, 2026, about 5:05 PM to 6:30 PM PST: the branch `claude/project-thread-kutdgm`, from main 83292f1
 - Kyle: "fix it all pleaase". This thread: section 6's batches 2 and 3, 21 findings. Section 5's recommended options
   (BUG-005, 015, 021, 038, 046), and his own answer for BUG-054 ("say hi and team name"), in `docs/DECISIONS.md`.

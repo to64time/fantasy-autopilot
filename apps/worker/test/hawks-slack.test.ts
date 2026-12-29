@@ -225,6 +225,24 @@ describe("the Slack read", () => {
     await close();
   });
 
+  it("after a gap in the reads, League talk and a summer date over a day old are not pushed as new (audit BUG-020 of Dec 27)", async () => {
+    const { db, close, pushes, notify } = await setup();
+    const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];
+    const conversations = [...fx.conversations, { id: "C0ANNOUNCE0001", name: "league-announcements", kind: "channel" }];
+    await readSlack(db, { now: new Date("2026-10-28T13:00:00Z"), client: new RecordedSlack({ identity: TOKEN, messages: first, conversations, users: fx.users }), notify, config, days: 30 });
+    const announce: SlackMessage = { id: "C0ANNOUNCE0001:1793200000.000100", channelId: "C0ANNOUNCE0001", channelName: "league-announcements", userId: "U0DAVE0000001", userName: "dave", ts: "1793200000.000100", at: "2026-10-28T13:46:40.000Z", text: "Offseason calendar: QOs due June 28, free agency opens July 1." };
+    const summer: TalkPush[] = [];
+    // Three days with no read (a lapsed token, Stop): Portland's Oct 28 post and the announcement are read now, both new.
+    const slack = new RecordedSlack({ identity: TOKEN, messages: [...fx.messages, announce], conversations, users: fx.users });
+    const r = await readSlack(db, { now: new Date("2026-10-31T14:00:00Z"), client: slack, notify, notifySummer: async (p) => void summer.push(p), config, days: 30 });
+    expect(r.fresh).toBeGreaterThan(0);
+    expect(pushes).toEqual([]);
+    expect(summer).toEqual([]);
+    // On the League tab they are still there.
+    expect(r.talk!.teams.find((t) => t.teamId === POR)!.shopping.map((x) => x.name)).toContain("Keegan Murray");
+    await close();
+  });
+
   it("a read cut off by Slack's page cap pushes nothing, like the backfill (audit BUG-045)", async () => {
     const { db, close, pushes, notify } = await setup();
     const first = fx.messages.filter((m: SlackMessage) => m.at < "2026-10-28") as SlackMessage[];

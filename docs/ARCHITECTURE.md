@@ -293,7 +293,8 @@ When a change alters what a section below says, update the section in the same c
   `components/HawksTrades.tsx`, shown only while `dpeInForce` still holds for that player today.
   GTD at half and OUT at 0 are Kyle's choices, untestable until a
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
-  (or a FODS page) and the live sources; nothing is posted.
+  (`--roster`, else the newest plan read stored in the ledger, else it stops; it prints which and its date) or a FODS
+  page, and the live sources; nothing is posted.
 - `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
   page (scoring, lock at each game's start, roster limits); accepted by Kyle Oct 21 2026. Its `cap` block (Oct 27,
   page-cited, FODS's space figures agree) drives `@fa/rules` `cap.ts`; the open points are `ask-commissioner`

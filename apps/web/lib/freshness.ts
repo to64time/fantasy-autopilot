@@ -34,6 +34,8 @@ export interface FreshnessInput {
   cloud?: { lastCheck: string | null; lastCheckedAt: Date | null };
   /** When the jobs' dispatcher last finished a pass (`@fa/db` `newestDispatchBeat`); absent or null: no chip. */
   jobsBeat?: Date | null;
+  /** The leagues paused as a whole on their settings page (the offseason switch), with when each was paused. */
+  paused?: ReadonlyMap<string, Date>;
   now: Date;
 }
 
@@ -111,6 +113,14 @@ export function describeFreshness(input: FreshnessInput): Chip[] {
   for (const l of input.leagues) {
     const read = input.rosterReads.get(l.id);
     const plan = input.plans.get(l.id);
+    // A league paused as a whole reads nothing and plans nothing on purpose (audit BUG-033): one grey chip in place of
+    // its red ones, so a red chip still means something is wrong.
+    const pausedSince = input.paused?.get(l.id);
+    if (pausedSince) {
+      const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" }).format(pausedSince);
+      chips.push({ key: `paused:${l.id}`, leagueId: l.id, tone: "none", text: `${l.name} paused since ${day}`, title: "Paused as a whole on its settings page: nothing is booked, read or alerted for it until you Unpause there." });
+      continue;
+    }
     if (l.sport === "mlb") {
       chips.push(...baseballChips(l, input.deskReads?.get(l.id), input.lineupRuns?.get(l.id), now));
     } else if (l.platform === "yahoo") {

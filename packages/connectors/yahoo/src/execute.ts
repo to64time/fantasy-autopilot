@@ -133,9 +133,10 @@ function stopsThePass(e: unknown): boolean {
   return e instanceof LoginRequiredError || e instanceof ProviderUnavailableError || e instanceof LeaseLostError || e instanceof OutOfTimeError;
 }
 
-function weekOf(periodKey: string): number | undefined {
-  const m = periodKey.match(/-w(\d{2})$/);
-  return m ? Number(m[1]) : undefined;
+/** A row's season and week from its period key ("2026-w12"). */
+function seasonWeekOf(periodKey: string): { season: number; week: number } | undefined {
+  const m = periodKey.match(/^(\d{4})-w(\d{2})$/);
+  return m ? { season: Number(m[1]), week: Number(m[2]) } : undefined;
 }
 
 export async function executeSubmitted(db: Db, browser: YahooBrowser, input: ExecuteInput): Promise<ExecuteReport> {
@@ -206,11 +207,15 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       await stop("ladder", `${a.type} was approved in the ledger but the league's automation level for it is ${level ?? "unset"}, so it was not made (marked failed). Raise the level and approve it again, or make it on Yahoo by hand.`, "ladder forbids execution at this automation level");
       continue;
     }
-    const rowWeek = weekOf(a.periodKey);
-    if (input.currentWeek !== undefined && rowWeek !== undefined && rowWeek < input.currentWeek) {
+    // A row from an earlier season is over whatever its week (audit BUG-056 of Dec 27 2026: week 12 of 2026 against week 3
+    // of 2027 compared 12 < 3 and ran as week 12 of the new season); in this season, an earlier week is over.
+    const row = seasonWeekOf(a.periodKey);
+    const pastSeason = !!row && row.season < input.season;
+    if (row && (pastSeason || (input.currentWeek !== undefined && row.season === input.season && row.week < input.currentWeek))) {
       await input.beforeWrite?.();
-      const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: `approved for week ${rowWeek}, the executor is in week ${input.currentWeek}: not run` });
-      report.results.push({ actionId: a.id, type: a.type, outcome: "skipped", note: r.ok ? `expired: week ${rowWeek} is over` : `stale week ${rowWeek}, could not expire (${r.reason})` });
+      const over = pastSeason ? `the ${row.season} season is over` : `week ${row.week} is over`;
+      const r = await transition(db, { actionId: a.id, from: "submitted", to: "expired", actor, note: pastSeason ? `approved for ${a.periodKey}, the executor is in the ${input.season} season: not run` : `approved for week ${row.week}, the executor is in week ${input.currentWeek}: not run` });
+      report.results.push({ actionId: a.id, type: a.type, outcome: "skipped", note: r.ok ? `expired: ${over}` : `stale ${a.periodKey}, could not expire (${r.reason})` });
       continue;
     }
     // An approved lineup with a newer approved one for the same week (the Sunday plan, then a T-90 run, both approved
@@ -276,7 +281,7 @@ export async function executeSubmitted(db: Db, browser: YahooBrowser, input: Exe
       await stop("not-verified", `${a.type} was approved, but the Yahoo pages it posts to were never checked on a real page (no capture in real-page.test.ts), so it was not made (marked failed); make it on Yahoo by hand.`, `${a.type} is ${NOT_VERIFIED_REASON}`);
       continue;
     }
-    const week = weekOf(a.periodKey);
+    const week = row?.week;
     if (week === undefined) {
       skip(`period ${a.periodKey} has no week`);
       continue;
