@@ -1,4 +1,4 @@
-# Handoff — Sun Dec 27, 2026, about 12:45 PM PST
+# Handoff — Mon Dec 28, 2026, about 6:05 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -31,6 +31,9 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   his card "Merge now": Marte's extension off, Holliday about $14.4M from 2030) and the deadline plan on the Dec 24 model
   (PR 304) are live. Reject on a bid means "not at this price" (PR 305, audit U-07).
 - **A second tap** ("Yes, send it") before a message as Kyle, a bid, an offer or a drop goes out (PR 306, audit U-09).
+- **The Dec 27 audit is being fixed** (Kyle, Dec 28, 5:03 PM PST: "fix it all pleaase"; its section 5 questions take
+  the audit's recommended options, `docs/DECISIONS.md`): four threads, one pull request each. Gwinnett's in-season
+  batch 4 (14 findings) is **PR 317**, for his merge, which deploys itself (no migration).
 - **CI runs on every pull request again** (Kyle, Dec 27: the repo is public, so GitHub's standard runs are free): the
   typecheck and tests, not for markdown-only changes, a newer push cancelling the older run (`.github/workflows/ci.yml`).
   If the repo goes private again, a pull request's run is skipped at no cost. Sessions still run `pnpm check` before a
@@ -73,6 +76,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5).
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
+- PR 317 (Gwinnett in-season fixes, audit batch 4): his merge. Until the ruleset is accepted and a game-day page is
+  captured, the site now shows Gwinnett's lineups as "Approve (until ...)" (audit BUG-032).
 - Gwinnett: accept the baseball ruleset; Justin's answers (18 questions sent Dec 21), and with them the release of
   Woodruff, Cortes and Winker.
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).
@@ -85,6 +90,14 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
    workflow once, on Kyle's word; then check the first automatic run after a merge that changes the jobs.
 4. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and deploy it.
 5. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
-   pinned tests moved) and deploy before Mar 24; `inSeason.on` is already true and acts from Mar 25.
-6. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, the new Yahoo season needs its league
+   pinned tests moved; a two-way player then gets a hitter's rate, audit BUG-052) and deploy before Mar 24;
+   `inSeason.on` is already true and acts from Mar 25. Mar 17-23, once PR 317 is live: the spring mornings only say who
+   would come up (BUG-042); the first call-ups for his Approve come on Mar 24.
+6. Mar 25 2027 on, the first game day with a locked and an injured row: capture FODS's Lineup page into
+   `fixtures/baseball/fods/`, pass the reader's test on it and set `lineups.json` `gameDayCapture` (audits X-04,
+   BUG-039: the planner already holds a kept row's slot). Until then every Gwinnett lineup waits for his Approve.
+7. A session with the MLB data: `fa-mlb money --write-fixture fixtures/models/mlb-money-2027.json` on the same tables as
+   the values, so the money file records its inputs and `pnpm mlb:values` stops saying $157,555 against $157,683
+   (BUG-072).
+8. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, the new Yahoo season needs its league
    id, ruleset and schedule in `leagues/leagues.json` (a renewed Yahoo league usually gets a new id).

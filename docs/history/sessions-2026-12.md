@@ -33,7 +33,7 @@ entries as they were written.
   container.
 - Left: BUG-039's real game-day Lineup page (only from Mar 25 2027; `gameDayCapture` stays null); `fa-mlb money` once
   on the data (BUG-072); the TWP rows reach the day rates at the Mar 18 rebuild.
-- `pnpm check` passed here: typecheck, lint, 357 test files (3,719 passed, the 3 usual skips), the Python tests (279
+- PR 317, assigned to Kyle. `pnpm check` passed here: typecheck, lint, 357 test files (3,719 passed, the 3 usual skips), the Python tests (279
   passed, 1 skipped; `mlb/.venv` made with `uv sync --extra dev`), 6 min 14 s.
 
 ---
