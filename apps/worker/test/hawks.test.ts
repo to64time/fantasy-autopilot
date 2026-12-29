@@ -235,13 +235,22 @@ describe("the Hawks' day", () => {
     const roster = parseRosterInfo(rosterData);
     const day = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date: "2026-10-21", now: new Date("2026-10-21T16:00:00Z") });
     // Kyle's capture of period 2 (Oct 21): stamps of Oct 20 00:00 and Oct 21 00:00 Eastern.
-    expect(day.periodCheck).toEqual({ planned: "2026-10-21", startAt: "2026-10-20T04:00:00.000Z", endAt: "2026-10-21T04:00:00.000Z", startDay: "2026-10-20", endDay: "2026-10-21", contains: true });
+    expect(day.periodCheck).toEqual({ planned: "2026-10-21", startAt: "2026-10-20T04:00:00.000Z", endAt: "2026-10-21T04:00:00.000Z", startDay: "2026-10-20", endDay: "2026-10-21", periodDay: "2026-10-21", contains: true });
     expect(hawksPlanSnapshot(day).periodCheck).toEqual(day.periodCheck);
     // A late manual run planning tomorrow from today's period: on record as outside, and still planned.
     const tomorrow = planHawksDay({ ruleset, roster, sources: { ...src, ruleset }, date: "2026-10-22", now: new Date("2026-10-22T06:00:00Z") });
     expect(tomorrow.periodCheck).toMatchObject({ planned: "2026-10-22", contains: false });
     expect(tomorrow.players.length).toBe(day.players.length);
     expect(fantraxPeriodCheck({}, "2026-10-21")).toBeUndefined();
+    // The other direction (audit Dec 27 2026, BUG-057): a plan for today while Fantrax already shows tomorrow's period.
+    const oct21 = { periodStartMs: Date.parse("2026-10-20T04:00:00Z"), periodEndMs: Date.parse("2026-10-21T04:00:00Z") };
+    expect(fantraxPeriodCheck(oct21, "2026-10-20")).toMatchObject({ periodDay: "2026-10-21", contains: false });
+    expect(fantraxPeriodCheck(oct21, "2026-10-21")?.contains).toBe(true);
+    expect(fantraxPeriodCheck(oct21, "2026-10-22")?.contains).toBe(false);
+    // Across the Nov 1 daylight-saving change: the period for Nov 2 reads Nov 1 00:00 EDT to Nov 2 00:00 EST.
+    const nov2 = { periodStartMs: Date.parse("2026-11-01T04:00:00Z"), periodEndMs: Date.parse("2026-11-02T05:00:00Z") };
+    expect(fantraxPeriodCheck(nov2, "2026-11-02")).toMatchObject({ periodDay: "2026-11-02", contains: true });
+    expect(fantraxPeriodCheck(nov2, "2026-11-01")?.contains).toBe(false);
   });
 
   it("a player no ESPN name matches is said once by name and the alias file (audit D-02)", () => {

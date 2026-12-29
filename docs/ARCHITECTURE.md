@@ -2109,7 +2109,8 @@ injury data; X-08 is batch 4's.
   `fantraxReadShape` checks the game cells and lock marks (`FANTRAX_SHAPE_MIN_ROWS`, `FANTRAX_EARLY_LOCK_MS`) before the
   plan believes them; a doubtful read raises one `fantrax-shape` notice.
 - **Fantrax's period** (H-01): `fantraxPeriodCheck(roster, planned)` compares the period the roster page shows with the
-  day planned; it is logged and kept on the snapshot, and refuses nothing.
+  day planned; it is logged and kept on the snapshot, and refuses nothing. The stamps run a day behind the day they are
+  for (`FANTRAX_PERIOD_STAMP_LAG_MS`, the Oct 21 2026 capture), and `contains` is true only for that day (BUG-057).
 - **Another team's roster** (B-03): `lib/hawks-opponent.ts` `wrongTeamStop` ends the run before any plan when the plan
   read answered another team (one `fantrax-wrong-team` notice, closed by the next right read).
 - **A failed download** (R-08): `loadHawksSources(season, { fallback: { db } })` stands in the database's newest copy for
