@@ -8,9 +8,9 @@ Direction: his card of Dec 10 2026, "Compete for the NL East". Two parts:
    optioned, the 40-man after the offseason plan's tenders and signings, every roster limit at each step, prospect
    call-up timing and the qualifying-offer watch. Tables only: it moves nothing.
 2. **The call-ups** (the lineups autopilot, `apps/worker/src/lib/gwinnett.ts`, `@fa/planner/mlb-pickups`
-   `callUpIdeas`): each morning of the week before Opening Day and each season morning, a minor leaguer MLB has on an
-   active roster comes up for one who scores less, as a `roster_move` row for Kyle's Approve (his card Dec 11 2026,
-   "Lineups auto, pickups on Approve": every call-up waits for his tap).
+   `callUpIdeas`): each season morning, a minor leaguer MLB has on an active roster comes up for one who scores less, as
+   a `roster_move` row for Kyle's Approve (his card Dec 11 2026, "Lineups auto, pickups on Approve": every call-up waits
+   for his tap). The mornings of the week before Opening Day only say who would come up (audit BUG-042, below).
 
 The league's roster rules, each with its source, are in `leagues/baseball/spring-2027.json`.
 
@@ -72,7 +72,9 @@ seconds; the Stats API reads go through the policy-gated client and its cache). 
 ## The call-ups in the autopilot
 - **Where MLB has each player**: the Stats API's people with their roster entries (`@fa/ingest` `mlbPeopleUrl`,
   `parseMlbPeople`): an MLB club's entry decides (A = active roster, D10/D15/D60 = IL, MIN/RM = minors); else a farm or
-  winter club = minors; no entry or inactive = no club.
+  winter club = minors; no entry or inactive = no club. **In spring "A" is not the 26-man:** until clubs set their
+  Opening Day rosters it means on the 40-man and not optioned, and a non-roster invitee shows as no club or minors
+  (audit BUG-042).
 - **`callUpIdeas`**: a Gwinnett minor leaguer (40-man or not) MLB has on an active roster, best projected first, comes up
   for the Gwinnett active player of his side (hitter for hitter, pitcher for pitcher; a FODS starter for a FODS starter
   when the six are full) who scores least now: one MLB has in the minors or without a club scores nothing, so he goes
@@ -82,10 +84,16 @@ seconds; the Stats API reads go through the policy-gated client and its cache). 
   the idea has no steps), the 40-man for a minor leaguer off it (only with a spot open), the call-up. The executor
   makes each step from FODS's own form, confirmed from the roster page's re-read, and stops at the first FODS refuses.
 - **Spring mornings** (`spring.windowDays` 7: Mar 17-23): `daily-planner` books `gwinnett-lineup` at 8:30 AM PT as on a
-  season day; with no games it reads FODS's roster page, where MLB has each player and MLB's season dates, proposes the
-  call-ups, and tells Kyle once (exception `gwinnett-season-dates`) if MLB's Opening Day is no longer the config's
+  season day; with no games it reads FODS's roster page, where MLB has each player and MLB's season dates, and tells
+  Kyle once (exception `gwinnett-season-dates`) if MLB's Opening Day is no longer the config's
   (`leagues/baseball/lineups.json` `regularSeason`; the lockout of Dec 2026 can move it: then a chat moves the dates).
-  Snapshot `gwinnett-roster-check`. About 2 Browserless units a morning, 14 in all.
+  **No call-up is proposed before Opening Day** (audit BUG-042; its recommended reading, Kyle's "fix it all", Dec 28
+  2026): MLB's spring "A" is the 40-man, so a minor leaguer who looked up could be sent down a week later and the 3-day
+  hold kept him on Gwinnett's 26-man scoring nothing. The morning only says who would come up (`callUpIdeas` with
+  `spring`: "on his club's 40-man and not optioned"): one info push "Gwinnett: N would come up on Opening Day" when the
+  list differs from the last morning's, and `wouldCallUp` in the snapshot (`callUps` stays empty). The first season
+  morning proposes them, each for his Approve, on the rosters clubs have set. Snapshot `gwinnett-roster-check`. About 2
+  Browserless units a morning, 14 in all.
 - **Season mornings**: the people request rides in the schedule's connection (no unit more), for the players on the
   last read's Lineup page; the call-ups follow the IL moves, which they never touch.
 - Also fixed: an IL call-up of a minor leaguer off the 40-man is now two steps, the 40-man then the 26-man (FODS's

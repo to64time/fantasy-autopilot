@@ -14,6 +14,8 @@ export interface ModelStampInput {
   deadlinePrice?: number | undefined;
   /** `price_per_par` of the model's summary the tool has just read. */
   summaryPrice?: number | undefined;
+  /** `fixtures/models/mlb-money-<season>.json`, when it is there (audit BUG-072: priced $157,555 against $157,683). */
+  money?: { pricePerPar?: number; modelDate?: string } | undefined;
 }
 
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -38,7 +40,22 @@ export function modelStampProblems(i: ModelStampInput): string[] {
   if (i.summaryPrice !== undefined && price !== undefined && differ(i.summaryPrice, price)) {
     out.push(`the model's summary prices a point at ${usd(i.summaryPrice)} and the dynasty file at ${usd(price)}: run pnpm mlb:dynasty`);
   }
+  const money = i.money?.pricePerPar;
+  if (i.summaryPrice !== undefined && money !== undefined && differ(i.summaryPrice, money)) {
+    out.push(`the model's summary prices a point at ${usd(i.summaryPrice)} and the money plan's file at ${usd(money)}${i.money?.modelDate ? ` (its run of ${i.money.modelDate})` : ""}: run fa-mlb money on the same tables and commit its fixture`);
+  }
   return out;
+}
+
+/**
+ * The prospect board's run against the values run (audit BUG-023): one sentence when the two summaries price a point
+ * differently, or when the board's summary is missing; undefined when they agree.
+ */
+export function prospectPriceProblem(valuesPrice: number | undefined, prospectsPrice: number | undefined, prospectsSummary: string): string | undefined {
+  if (valuesPrice === undefined) return undefined;
+  if (prospectsPrice === undefined) return `the prospect board's summary (${prospectsSummary}) has no price per point, so its run cannot be checked against the values run's ${usd(valuesPrice)}`;
+  if (differ(valuesPrice, prospectsPrice)) return `the prospect board prices a point at ${usd(prospectsPrice)} (${prospectsSummary}) and the values run at ${usd(valuesPrice)}: they are two model runs`;
+  return undefined;
 }
 
 /** A JSON file's contents, or undefined when it is missing or unreadable (a check never stops a build). */

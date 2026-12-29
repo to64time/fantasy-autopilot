@@ -15,9 +15,9 @@
  *
  * The page and its script were read in Kyle's signed-in browser pane on Fri Dec 11 2026 (GET only; nothing was sent).
  */
-import { FODS_ORIGIN, type FodsBrowser, ForbiddenWriteError, guarded } from "./browser";
+import { FODS_ORIGIN, type FodsBrowser, ForbiddenWriteError, LoginRequiredError, guarded, isSignInPage } from "./browser";
 import { type BaseballRosterPage, type BaseballRosterPlayer, baseballUrls, parseBaseballRoster } from "./baseball";
-import { ReadOnlyFodsBrowserError } from "./remote-browser";
+import { FodsBrowserUnavailableError, ReadOnlyFodsBrowserError } from "./remote-browser";
 
 export const BASEBALL_ROSTER_MOVES = ["option", "26man", "40man", "il", "activate"] as const;
 export type BaseballRosterMove = (typeof BASEBALL_ROSTER_MOVES)[number];
@@ -119,7 +119,11 @@ export type BaseballMoveResult =
   | { outcome: "confirmed"; url: string; player: string; from: string; to: string; verifiedAt: Date }
   | { outcome: "failed"; posted: boolean; postedUnknown?: boolean; url: string; reason: string; detail?: unknown };
 
-/** Send one roster move for Gwinnett and confirm it from a re-read of the roster page. */
+/**
+ * Send one roster move for Gwinnett and confirm it from a re-read of the roster page. A FODS sign-in or a Browserless
+ * browser that did not open on the first read is thrown, not returned (audit BUG-012): nothing was posted, so the
+ * caller leaves the approved move for its next pass and says the sign-in once, instead of failing it.
+ */
 export async function moveBaseballPlayer(rawBrowser: FodsBrowser, input: BaseballMoveInput): Promise<BaseballMoveResult> {
   const browser = guarded(rawBrowser, ["baseball-roster-move"]);
   const url = baseballMoveUrl(input.move);
@@ -130,10 +134,12 @@ export async function moveBaseballPlayer(rawBrowser: FodsBrowser, input: Basebal
   let before: BaseballRosterPage;
   try {
     const got = await browser.get(rosterUrl);
+    if (isSignInPage(got)) throw new LoginRequiredError(got.finalUrl);
     if (got.status >= 400) throw new Error(`FODS answered ${got.status} for the roster page`);
     html = got.html;
     before = parseBaseballRoster(html);
   } catch (e) {
+    if (e instanceof LoginRequiredError || e instanceof FodsBrowserUnavailableError) throw e;
     return { outcome: "failed", posted: false, url, reason: (e as Error).message };
   }
   const problems = baseballMoveProblems(before, html, input);

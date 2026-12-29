@@ -137,6 +137,22 @@ describe("the draft room", () => {
     expect(blank).toMatchObject({ status: "open", layoutKnown: false, picks: [] });
   });
 
+  it("reads where a traded pick came from: its own column, or \"(from X)\" / \"via X\" by the holder (audit BUG-055)", () => {
+    const rows = [
+      { cells: { Round: "CB-A", "Pick in round": "1", Team: "Durham Bulls (from Toledo Mud Hens)", Player: "" } },
+      { cells: { Round: "CB-A", "Pick in round": "2", Team: "Iowa Cubs via Reno Aces", Player: "" } },
+      { cells: { Round: "CB-B", "Pick in round": "1", Team: "Memphis Redbirds", Player: "" } },
+    ];
+    const r = readDraftRoom(state({ tables: [{ headers: ["Round", "Pick in round", "Team", "Player"], rows }] }), o);
+    expect(r.picks.map((p) => [p.team, p.from])).toEqual([
+      ["Durham Bulls", "Toledo Mud Hens"],
+      ["Iowa Cubs", "Reno Aces"],
+      ["Memphis Redbirds", undefined],
+    ]);
+    const col = readDraftRoom(state({ tables: [{ headers: ["Round", "Pick in round", "Team", "Original Team", "Player"], rows: [{ cells: { Round: "CB-A", "Pick in round": "1", Team: "Durham Bulls", "Original Team": "Toledo Mud Hens", Player: "" } }] }] }), o);
+    expect(col.picks[0]).toMatchObject({ team: "Durham Bulls", from: "Toledo Mud Hens", cb: true });
+  });
+
   it("is done when it says so or lists every pick made, not when it lists only the picks so far", () => {
     expect(readDraftRoom(state({ text: "The draft is complete." }), o).status).toBe("done");
     const rows = (n: number, made: boolean) => Array.from({ length: n }, (_, i) => ({ cells: { "#": String(i + 1), Player: made ? `P${i + 1}` : "" } }));
@@ -452,6 +468,21 @@ describe("trades: another team's competitive-balance pick, both sides gaining", 
     expect(b.trades.ideas).toEqual([]);
     const own = buildDraftBoard({ now: NOW, config, file, room: { state: { ...room, picks: room.picks.map((p) => (p.overall === 3 ? { ...p, team: ME } : p)) }, readAt: NOW.toISOString(), source: "room" }, gwinnett, values });
     expect(own.trades.cbPicks).toEqual([]);
+  });
+
+  it("never offers for a competitive-balance pick already traded once: only the team it was given to may trade it (audit BUG-055)", () => {
+    const via = (from: string) => ({ ...room, picks: room.picks.map((p) => (p.overall === 3 ? { ...p, from } : p)) });
+    const traded = buildDraftBoard({ now: NOW, config, file, room: { state: via("Toledo Mud Hens"), readAt: NOW.toISOString(), source: "room" }, gwinnett, values });
+    expect(traded.trades.ideas).toEqual([]);
+    expect(traded.trades.cbPicks).toEqual([]);
+    expect(traded.trades.note).toMatch(/1 competitive-balance pick was traded once already \(No\. 3, Durham Bulls from Toledo Mud Hens\): no longer tradeable, so not offered/);
+    // Still with the team it was given to: offered as before, and Justin's list (draft.json) says the same.
+    expect(buildDraftBoard({ now: NOW, config, file, room: { state: via("Durham Bulls"), readAt: NOW.toISOString(), source: "room" }, gwinnett, values }).trades.ideas).toHaveLength(1);
+    const listed = (team: string) => buildDraftBoard({ now: NOW, config: { ...config, cbPicks: { ...config.cbPicks, awards: [{ overall: 3, team }] } }, file, room: { state: room, readAt: NOW.toISOString(), source: "room" }, gwinnett, values });
+    expect(listed("Toledo Mud Hens").trades.ideas).toEqual([]);
+    expect(listed("Durham Bulls").trades.ideas).toHaveLength(1);
+    // Nobody says where it came from: offered, with a line to check it before the Approve.
+    expect(board().trades.note).toMatch(/The room does not show where one of these picks came from: the CBA lets only the team a pick was given to trade it/);
   });
 
   it("goes to the trade agent first, a pick on the get side needing no roster read of theirs", () => {

@@ -6,6 +6,41 @@ entries as they were written.
 
 ---
 
+## Fix Gwinnett in-season bugs (the Dec 27 audit, batch 4) — Mon Dec 28, 2026, about 5:10-6:00 PM PST: the branch `claude/project-thread-i92zah`, from main 83292f1
+- Kyle: "fix it all pleaase" (5:03 PM PST), of the Dec 27 audit (`/mnt/project-files/audit/AUDIT-2026-12-27.md`). The
+  coordinator split the 8 batches into four threads; this one has batch 4 (14 findings) and takes the audit's
+  recommended option on each section 5 question (`docs/DECISIONS.md`, Dec 28).
+- Lineups (`@fa/planner/mlb-lineup`): BUG-039, a row the lineup cannot move at a starting slot holds the slot (the plan
+  fills what is left; a fast-check property test: no plan from a parsed page breaks FODS's counts; both new tests fail
+  with the fix taken out). BUG-011, a doubleheader counts each posted game on its own (`TeamDay.postedLineups`).
+  BUG-052, TWP counts as a hitter.
+- Roster moves: BUG-006, an IL call-up only of a player MLB has on an active roster. BUG-042, spring mornings preview
+  the call-ups (one push when the list changes, `wouldCallUp` in the snapshot) and propose none. BUG-012,
+  `moveBaseballPlayer` throws a sign-in or a browser that did not open on its first read, so the executor keeps the row
+  approved and raises the sign-in once; a stop after a step fails the row behind an exception. BUG-017, a newer
+  lineup (waiting or saved by itself) closes the day's older one still waiting. BUG-069, only a morning run's
+  heartbeat (its `kind`) keeps the planner from booking the late morning run. BUG-055, a competitive-balance pick traded
+  once already is never offered for (the room's "from"/"via", or `draft.json` `cbPicks.awards`); unknown origin is said.
+- Money and pushes: BUG-071, the trade agent's ceiling adds the tenders not on FODS's payroll and stands only on a desk
+  read of the last 30 hours (`pitchMoney`). BUG-031, the no-desk push is "no bids planned yet today", says the moves run
+  later today if the read comes in, and names an open FODS sign-in hold. BUG-032, the site shows "Approve (until the
+  ruleset is accepted and a game-day page is captured)" from the same rule as the worker (`@fa/autopilot`
+  `gwinnettLineupHolds`).
+- Files: BUG-023, `pnpm mlb:values` rebuilt on the Dec 24 board (1,115 rostered and 645 free-agent entries moved, e.g.
+  Yoel Tejeda $9.02M to $9.00M; no test pinned them) and now refuses a prospect board priced apart, keeping both prices.
+  BUG-072, the money run records its inputs (`report.model_inputs` in the summary and the fixture); the build tools say
+  when the money file is priced apart. The money fixture itself was not re-run: the MLB data lake is not in this
+  container.
+- Left: BUG-039's real game-day Lineup page (only from Mar 25 2027; `gameDayCapture` stays null); `fa-mlb money` once
+  on the data (BUG-072); the TWP rows reach the day rates at the Mar 18 rebuild.
+- PR 317, assigned to Kyle. `pnpm check` passed here: typecheck, lint, 357 test files (3,719 passed, the 3 usual skips), the Python tests (279
+  passed, 1 skipped; `mlb/.venv` made with `uv sync --extra dev`), 6 min 14 s.
+- 10:05 PM PST, on Kyle's card "Merge all the fixes": main (PRs 316 and 320) merged into the branch; one code conflict,
+  the import line of `lib/baseball-moves.ts` (BUG-027's sign-in stop and BUG-031's no-bids push both kept, one title
+  constant), and the handoff, log and decisions with both sides kept. Then merged once the checks passed.
+
+---
+
 ## The Dec 27 audit's fixes, batches 1, 5 and 8 — Mon Dec 28, 2026, about 5:10-6:15 PM PST: the thread "Fix the first audit bugs", the branch `claude/project-thread-ncri2p`, from main 83292f1
 - Kyle: "ok did all the fixes get done", then "fix it all pleaase". The coordinator split section 6's batches over four
   threads; this one has batch 1 (the urgent and high ones), 5 (safety rails) and 8 (jobs and build hygiene). Section 5

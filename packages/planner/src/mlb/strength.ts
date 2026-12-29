@@ -50,6 +50,11 @@ export interface MlbValuesFile {
   freeAgents?: Record<string, MlbValue>;
   /** The first 8 characters of every FODS id rostered at the run: those players are never matched by name. */
   known?: string[];
+  /**
+   * The price of a point above replacement in each input's own run (audit BUG-023): the values summary's and the prospect
+   * board's. The builder refuses inputs from two runs, so the two agree; kept so the file says which run it holds.
+   */
+  prices?: { values?: number; prospects?: number };
 }
 
 const MLB_VALUE_SHAPE = z.object({
@@ -70,6 +75,7 @@ const MLB_VALUES_SHAPE = z.object({
   players: z.record(z.string(), MLB_VALUE_SHAPE),
   freeAgents: z.record(z.string(), MLB_VALUE_SHAPE).optional(),
   known: z.array(z.string()).optional(),
+  prices: z.object({ values: z.number().positive().optional(), prospects: z.number().positive().optional() }).optional(),
 });
 
 /** The values file checked against its shape (audit H-17); `what` names it in the error. */
