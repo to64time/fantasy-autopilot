@@ -229,7 +229,7 @@ trade ideas"**, **"Every season, by weight"** and **"The league's going rate"**.
   through the check's `withheld`, so the version is judged on both readings.
 
 ## Counters for inquiries (Kyle, Dec 1 2026)
-When an owner's DM asks about one of Kyle's players without offering anything ("Interested in precious": the Knicks,
+When an owner's DM asks about one of Kyle's players without offering anything (the Knicks asking about Achiuwa,
 Dec 1 2026), the same engine builds the counters with that team alone (`inquiryCounters`): the sell's ask / expected /
 walk-away from the same returns and checks (the Stepien rule on their picks, withholding tried when salaries fail, his
 reactions on that idea); when no version leaves them even, the best one for him that costs them at most 1 a game;

@@ -316,7 +316,10 @@ When a change alters what a section below says, update the section in the same c
   an approved Hawks move waiting outside the hourly window (`lib/executor-sweep.ts`, R-11). `hawks-daily` retries a
   run skipped for Browserless after 5 minutes and raises `browser-unavailable` (`blocks: false`) from 9 AM PT, and
   `hawks-execute` does so for an approved save it could not send (`lib/hawks-skip.ts`, R-01). `claimHeldNotices` also
-  claims a ringing push that failed (`dueFailedRings`, R-18) and `postSlack` retries once on a network error. The lock
+  claims a ringing push that failed (`dueFailedRings`, R-18; never a `jobs-stopped` one, which `closeJobsStopped` moves
+  to the inbox when it closes: BUG-066) and `postSlack` retries once on a network error. Each pass also runs
+  `lib/app-phone.ts` `checkAppPhone` (BUG-028): with VAPID set and no active push subscription, one non-blocking
+  `push-app-no-phone` notice since that drop and one Slack push; closed once a phone signs up. The lock
   check runs in `withHeartbeat` and the watchdog watches it (R-19); T-90 and lock-check bookings carry a `ttl` to the
   kickoff (`ttlUntil`, R-21). `baseball-moves` counts mornings with the market unread
   (`lib/baseball-market-health.ts`, R-10).
@@ -1289,6 +1292,10 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `maxBid`, the season limit, two-way switches by the deadline, never a league-drafted player), the push.
 - `@fa/connector-fods` `gleague.ts`: the page parser, `placeGleagueBid`, `switchToTwoWay`; `browser.ts` write kinds;
   `remote-browser.ts` `postForm` (only with `writes`).
+- `apps/worker` `lib/hawks-nightly-fods.ts` `nightlyFodsReads` (in `hawks-cap`, BUG-026): the G-League page and the
+  free-agent pool, each on its own; a sign-in opens the FODS hold (`noteFodsSignIn`), any other failure one
+  `fods-nightly-read-failed` notice and push a Pacific day; both read closes it. The watchdog tells either kind older
+  than 36 hours in season (`NIGHTLY_FODS_READS`) unless one of `FODS_STOP_TOLD` is open.
 - `apps/worker` `lib/hawks-gleague.ts`: `readGleagueFa` (nightly in `hawks-cap`, `fods-gleague-fa`), `planGleagueRun`
   (hourly after `hawks-slack`, nightly after the read; `hawks-gleague-plan`, `hawks-gleague-pushed`; rows on the to-do),
   `executeGleagueSubmitted` (in `hawks-execute`, browser opened only when a row is approved).
@@ -1397,7 +1404,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `fa-offer`; the race room and any change to an existing offer refused.
 - `apps/worker` `lib/hawks-pickups.ts`: `readPickupPool` (nightly in `hawks-cap`, `fods-fa-pool`), `planPickupRun`
   (nightly at the end of `hawks-league`; each offer through `decideAndRecord` as `fa_offer`;
-  `hawks-pickups-plan`, `hawks-pickups-pushed`), `executePickupsSubmitted` (in `hawks-execute`). `lib/autopilot.ts`
+  `hawks-pickups-plan`, `hawks-pickups-pushed`; a pool too old to use raises one non-blocking `pickup-pool-stale` per
+  read and pushes once, unless a FODS stop was told already: BUG-026), `executePickupsSubmitted` (in `hawks-execute`). `lib/autopilot.ts`
   `decideAndRecord` takes an optional policy (tests).
 - `@fa/core` action type `fa_offer` (migration 0016); `leagues.json` `fa_offer: recommend` (the executor's gate),
   `autopilot.json` `fa_offer: approve` (whether a row is made). No `waive` kind (Kyle, Dec 7: "drop the waiver part").
@@ -1543,7 +1551,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `runBaseballDesk` (snapshots `baseball-desk-read`, `baseball-league-rosters` on roster days (`{readAt, leagueId,
   teams[], carried?}`: `carryMissedRosters` keeps a team whose page failed from the last read, marked `carriedFrom`),
   `baseball-desk`, all with league null; one push when something matters; closes `baseball-desk-failed`; prunes at 45 days, never the newest of a
-  kind), `baseballDeskFailed` (that exception, non-blocking, and one push while it lasts).
+  kind), `baseballDeskFailed` (that exception, non-blocking, and one push while it lasts; a sign-in also opens the FODS
+  hold, which a read that gets in closes: BUG-027).
 - `apps/worker` `trigger/baseball-desk.ts` (task `baseball-desk`, the Hawks' executor concurrency slot, 1 attempt, 600
   s, no schedule): started by `hawks-slack` with the key `baseball-desk-<Pacific date>` once `BROWSERLESS_TOKEN` is
   set; `push()` group `intel`, kind `baseball-desk`, league null, path `/baseball`.
@@ -1585,7 +1594,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `commitmentText` (each bid's and walk-away's whole commitment beside the AAV in every ask, audit D-28).
 - `apps/worker` `lib/baseball-moves.ts`: `startBaseballMovesIfDue` (today's desk read in, today's plan not saved, the
   offseason not over; the caller adds the global idempotency key `baseball-moves-<Pacific date>`, `-nodesk` added for a
-  start from 11 AM without today's read, so the read coming in later still starts the day's run), `runBaseballMoves`
+  start from 11 AM without today's read, so the read coming in later still starts the day's run; after a FODS sign-in
+  stop, `-sN`, and no start while the hold is open or after 6 stops a day: BUG-027), `runBaseballMoves`
   (the desk read ≤ 30 h old; `readOffseasonMarket` in the read-only browser; the `baseball-moves-plan` snapshot;
   `decideAndRecord` kinds `offseason_bid` / `restructure`; `recordIntent` `fa_bid` (payload `{player, fodsId, years,
   aav, points, maxAav, source: "offseason"}`) or `restructure`, awaiting approval for 30 h and armed for
@@ -1991,6 +2001,10 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   that writes) is refused twice over; a write the guard asks about runs as written, as the app's login. Catalog views
   and read-only `pg_` functions (`READ_CATALOG`) no longer ask; every other `pg_` name still does. A login that may
   not create such a role (a plain owner) skips it, and its lookups still run read-only (`packages/db/test/lookup-role.test.ts`).
+  Functions that run a query given as text (`RUNS_TEXT`: `query_to_xml*`, `ts_stat`, `ts_rewrite`, `crosstab*`,
+  `cursor_to_xml*`), `U&` / `UESCAPE` and a `--` comment ended by `\r` ask (BUG-024). `decideTool` answers the other
+  Supabase tools (settings matcher `mcp__.*[Ss]upabase.*__.*`, BUG-045): `apply_migration` denied, `get_`/`list_`/
+  `search_`/`query_` tools and `generate_typescript_types` no answer, every other tool "ask".
 - **The autopilot's limits** (`@fa/autopilot`): `autoMovesPerDay` counts today's `act` verdicts in the journal
   (`@fa/db` `autoActsSince`, fed by `decideAndRecord`), lineups and reads aside (`DAILY_CAP_EXEMPT`); a count or a
   G-League spend nobody read lifts the move to Approve. The G-League plan checks each bid against the file's limits
@@ -2109,7 +2123,8 @@ injury data; X-08 is batch 4's.
   `fantraxReadShape` checks the game cells and lock marks (`FANTRAX_SHAPE_MIN_ROWS`, `FANTRAX_EARLY_LOCK_MS`) before the
   plan believes them; a doubtful read raises one `fantrax-shape` notice.
 - **Fantrax's period** (H-01): `fantraxPeriodCheck(roster, planned)` compares the period the roster page shows with the
-  day planned; it is logged and kept on the snapshot, and refuses nothing.
+  day planned; it is logged and kept on the snapshot, and refuses nothing. The stamps run a day behind the day they are
+  for (`FANTRAX_PERIOD_STAMP_LAG_MS`, the Oct 21 2026 capture), and `contains` is true only for that day (BUG-057).
 - **Another team's roster** (B-03): `lib/hawks-opponent.ts` `wrongTeamStop` ends the run before any plan when the plan
   read answered another team (one `fantrax-wrong-team` notice, closed by the next right read).
 - **A failed download** (R-08): `loadHawksSources(season, { fallback: { db } })` stands in the database's newest copy for

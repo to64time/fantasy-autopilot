@@ -1711,7 +1711,7 @@
    "snapshot": "26c6144d-2fdc-4168-b6ba-d840b18d880c",
    "kind": "offer",
    "decider": 0,
-   "quote": "Memphis (DM, Nov 24 9:16 AM PST): \"Would you consider Fox For Kuzma Poole\"",
+   "quote": "Memphis (DM, Nov 24 9:16 AM PST; summarized): asked whether Kyle would take Fox for Kuzma and Poole",
    "sides": [
     {
      "team": "Memphis Grizzlies",
@@ -1791,7 +1791,7 @@
    "snapshot": "1858fb11-24dd-4f11-896b-f3043537421c",
    "kind": "offer",
    "decider": 0,
-   "quote": "Lakers (DM, Dec 2 3:59 PM PST): \"Deandre Jordan Svi Mykhailiuk 2033 2nd for Achiuwa(you cover half)\"",
+   "quote": "Lakers (DM, Dec 2 3:59 PM PST; summarized): offered Jordan, Mykhailiuk and a 2033 2nd for Achiuwa, with Kyle covering half",
    "sides": [
     {
      "team": "Los Angeles Lakers",
@@ -1879,7 +1879,7 @@
    "snapshot": "1858fb11-24dd-4f11-896b-f3043537421c",
    "kind": "offer",
    "decider": 0,
-   "quote": "Indiana (DM, Dec 2 11:10 PM PST): \"Offering two 2nd round picks and Vanderbilt (14M) for Kuzma (you take 50% salary).\"",
+   "quote": "Indiana (DM, Dec 2 11:10 PM PST; summarized): offered two 2nds and Vanderbilt ($14M) for Kuzma, with Kyle taking half the salary",
    "sides": [
     {
      "team": "Indiana Pacers",
@@ -1953,7 +1953,7 @@
    "snapshot": "f051831a-7279-4af6-b581-d52f8b4bbad9",
    "kind": "offer",
    "decider": 0,
-   "quote": "New Orleans (DM, Dec 3 5:37 PM PST): \"Harris and a 1st for zuby\"",
+   "quote": "New Orleans (DM, Dec 3 5:37 PM PST; summarized): offered Harris and a 1st for Ejiofor",
    "sides": [
     {
      "team": "New Orleans Pelicans",
@@ -2020,7 +2020,7 @@
    "snapshot": "f051831a-7279-4af6-b581-d52f8b4bbad9",
    "kind": "pass",
    "decider": 0,
-   "quote": "New Orleans (DM, Dec 3 6:58 PM PST), to Kyle's \"2 firsts\": \"Hes not even really worth a 1st and 2nd\"",
+   "quote": "New Orleans (DM, Dec 3 6:58 PM PST; summarized), to Kyle's \"2 firsts\": said he is worth less than a 1st and a 2nd",
    "sides": [
     {
      "team": "New Orleans Pelicans",
@@ -2073,7 +2073,7 @@
    "snapshot": "f051831a-7279-4af6-b581-d52f8b4bbad9",
    "kind": "pass",
    "decider": 0,
-   "quote": "New Orleans (DM, Dec 3 12:16 PM PST), to Gary Harris and a 2nd for Thybulle: \"I dont wanna give away all my picks\"",
+   "quote": "New Orleans (DM, Dec 3 12:16 PM PST; summarized), to Gary Harris and a 2nd for Thybulle: did not want to give up its picks",
    "sides": [
     {
      "team": "New Orleans Pelicans",
@@ -2140,7 +2140,7 @@
    "snapshot": "0ae226de-ced4-41ce-9fdc-9da42e93157a",
    "kind": "pass",
    "decider": 0,
-   "quote": "Minnesota (DM, Dec 6 11:58 AM PST): \"I'll pass. I value Grant's expiring contract and not super interested in Achiuwa or Trent.\"",
+   "quote": "Minnesota (DM, Dec 6 11:58 AM PST; summarized): passed, valuing Grant's expiring contract over Achiuwa or Trent",
    "sides": [
     {
      "team": "Minnesota Timberwolves",
@@ -2226,7 +2226,7 @@
    "snapshot": "0ae226de-ced4-41ce-9fdc-9da42e93157a",
    "kind": "pass",
    "decider": 0,
-   "quote": "Denver (DM, Dec 6 5:21 PM PST), to Achiuwa for Poeltl + the 2032 2nd: \"Meh Precious doesn't do much for me\"",
+   "quote": "Denver (DM, Dec 6 5:21 PM PST; summarized), to Achiuwa for Poeltl + the 2032 2nd: passed, not keen on Achiuwa",
    "sides": [
     {
      "team": "Denver Nuggets",
