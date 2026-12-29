@@ -21,6 +21,7 @@
  */
 import { z } from "zod";
 import { pointsToBeat } from "@fa/rules";
+import { localInstant } from "../waivers";
 import type { MarketEntry, OffseasonMovesPlan } from "./offseason-moves";
 import { nameKey } from "./offseason-moves";
 import type { BaseballRosterPage } from "./desk";
@@ -562,14 +563,13 @@ export function watchBids(input: BidWatchInput): BidWatch {
 
 /* ------------------------------------------------------------------ when the passes run ------------------------------------------------------------------ */
 
-/** A Pacific clock time ("12:30") on a Pacific day, as an instant. */
+/**
+ * A Pacific clock time ("12:30") on a Pacific day, as an instant. Read through Intl's parts, so the answer does not
+ * depend on the machine's own zone (audit Dec 27 2026, BUG-061: the old offset parsed a local string in the host's zone,
+ * and on a Pacific machine every pass time came out 7 or 8 hours early).
+ */
 export function pacificInstant(day: string, hhmm: string): Date {
-  const [h, m] = hhmm.split(":").map(Number) as [number, number];
-  // The day's offset: noon UTC on that day read in Pacific time (PST -8, PDT -7).
-  const probe = new Date(`${day}T12:00:00Z`);
-  const local = new Date(probe.toLocaleString("en-US", { timeZone: TZ }));
-  const offsetMin = Math.round((probe.getTime() - local.getTime()) / 60_000);
-  return new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), h, m) + offsetMin * 60_000);
+  return localInstant(day, hhmm, TZ);
 }
 
 export interface PassHistory {

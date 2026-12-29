@@ -83,8 +83,8 @@ export interface OfferReading {
   cue: boolean;
   /**
    * Readings with something on one side only, never an offer (Kyle, Dec 1 2026: "Counters for inquiries"): `mine`, the
-   * Hawks' players or picks alone ("Interested in precious": a want); `theirs`, the poster's alone ("I have bagley on a
-   * very similar deal"). Each as a version with the other side empty; at most `MAX_OFFER_VERSIONS` each.
+   * Hawks' players or picks alone (the Knicks' Dec 1 2026 ask about Achiuwa: a want); `theirs`, the poster's alone (the
+   * Bagley they put up next). Each as a version with the other side empty; at most `MAX_OFFER_VERSIONS` each.
    */
   oneSided?: { mine: OfferVersion[]; theirs: OfferVersion[] };
 }
@@ -526,8 +526,8 @@ export function readOffer(text: string, poster: OfferTeam, mine: OfferTeam, o: R
         const firstOnly = e.first && !e.last;
         if (firstOnly) {
           if (COMMON_WORD_FIRST_NAMES.has(key) || COMMON_WORD_SURNAMES.has(key) || notFirst.has(key)) continue;
-          // Lower case in a post with capitals: only right after an asking phrase ("Interested in precious": the Knicks'
-          // DM of Dec 1 2026), where an everyday word is not what is asked about.
+          // Lower case in a post with capitals: only right after an asking phrase (the Knicks' DM of Dec 1 2026 named
+          // Achiuwa that way), where an everyday word is not what is asked about.
           if (caseSignal && !t.capital && !afterAsk(toks, i)) continue;
           if (GREETINGS.has(toks[i - 1]?.key ?? "") && sameLine(i - 1, i)) continue;
           if (i === 0 && /^\s*,/.test(block.slice(t.end))) continue; // "Kyle, would you…": he is talking to someone

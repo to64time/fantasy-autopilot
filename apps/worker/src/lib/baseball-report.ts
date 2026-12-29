@@ -30,7 +30,7 @@ const readRepo: Read = (path) => readFileSync(repoFile(path), "utf8");
 export function gwinnettReportConfig(read: Read = readRepo): GwinnettReportConfig {
   const report = JSON.parse(read("leagues/baseball/report.json")) as Omit<GwinnettReportConfig, "myTeam" | "league">;
   const desk = JSON.parse(read("leagues/baseball/desk.json")) as { myTeam: { id: string; name: string }; league: string };
-  return { myTeam: desk.myTeam, league: desk.league, divisions: report.divisions, playoffs: report.playoffs, ...(report.goal ? { goal: report.goal } : {}), money: report.money, deadlineDays: report.deadlineDays, lineupThinPar: report.lineupThinPar };
+  return { myTeam: desk.myTeam, league: desk.league, divisions: report.divisions, ...(report.teamIds ? { teamIds: report.teamIds } : {}), playoffs: report.playoffs, ...(report.goal ? { goal: report.goal } : {}), money: report.money, deadlineDays: report.deadlineDays, lineupThinPar: report.lineupThinPar };
 }
 
 /**

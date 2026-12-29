@@ -165,10 +165,16 @@ part for what you change). The session log: `docs/history/` (never required read
 - **Supabase SQL: reads run without asking, every time; anything that can change the live database asks Kyle first,
   each time** (Kyle, Oct 29 2026: "do this automatically and not ask me ... every single time"; Dec 21 2026, on the
   audit's S-01, "Should I ask you each time before running a command directly on it?": "1. yes"). The repo's
-  `.claude/settings.json` runs `.claude/hooks/sql-guard.mjs` before every `mcp__Supabase__execute_sql`, read when a
+  `.claude/settings.json` runs `.claude/hooks/sql-guard.mjs` before every Supabase tool call, read when a
   session starts on this repo: one read-only statement is allowed with no prompt (never ask Kyle before a query), the
   daily GM session's hand-off statement (`gmSubmitSql`, by its exact shape) too, and every other statement shows him
-  the prompt; there is no allow rule, so a session where the hook cannot run asks for every statement. A read the hook
+  the prompt; there is no allow rule, so a session where the hook cannot run asks for every statement. The same hook
+  runs before every other Supabase tool (audit Dec 27 2026, BUG-045): `apply_migration` is refused (schema goes through
+  the repo's migrations and Set up database, so drizzle's journal stays right), a tool that only reads (`list_*`,
+  `get_*`, `search_*`, `query_*`) is left alone, and every other one (a branch merge or reset, a restore, a pause, a
+  notebook run, an edge function or its secret) asks Kyle. Statements given to the lookup as text are seen too: a
+  function that runs a query from text (`query_to_xml`, `ts_stat`, `ts_rewrite`, `crosstab`), a `U&` name or a `--`
+  comment ended by a carriage return asks (BUG-024). A read the hook
   allows runs as a **lookup** (Kyle, Dec 21 2026, "do all 4": "a read-only login for lookups and a time limit on slow
   commands"): rewritten into a read-only transaction, as the read-only role `fa_lookup` (migration 0021), stopped after
   30 seconds; a longer one is narrowed, never re-run as a write. The app's own login has limits too (60 s a statement,
@@ -345,6 +351,10 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
     run (the Actions list, `gh api`, free) and says in the thread if it failed. **By hand** (Actions → Deploy jobs → Run
     workflow, which deploys main as it is now; never Re-run) only to put main live with nothing new merged: after Set
     up database, after a refused or failed run once the cause is fixed, after a change to Trigger.dev's own settings.
+  - **A merge of more than 300 files** (audit Dec 27 2026, BUG-075): GitHub reads only the first 300 changed files
+    against `paths`, so a big merge whose job files come later starts no run, and nothing else tells. After such a merge
+    that changes the jobs, the session checks that a Deploy jobs run for its commit started; if none did, it starts one
+    by hand (Run workflow), the one case where a merge needs that.
   - **A merge with a migration:** its automatic run stops at the migration check ("The database is behind by …"), by
     design (never jobs on an older schema). Then Set up database, on Kyle's OK each time (Where sessions run → Supabase SQL), and
     Run workflow.
