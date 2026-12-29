@@ -455,6 +455,9 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
         teamId: day.teamId,
         // The moved players and their tip-offs: the executor refuses a move once the game has started (docs/fantrax-survey.md: lock at tip-off).
         moves: day.plan.moves.map((m) => ({ playerId: m.playerId, name: m.name, tipoff: day.players.find((p) => p.id === m.playerId)?.tipoff?.toISOString() })),
+        // Planned with Fantrax's lock marks not believed (audit D-10): the save does not believe them either, and
+        // Fantrax's preview decides (audit BUG-038). Only then, so a normal day's row keeps its key.
+        ...(day.lockMarksIgnored ? { lockMarks: "ignored" as const } : {}),
       },
       actor: "planner:hawks",
       explanation: { moves: day.plan.moves, expected: day.plan.expected, currentExpected: day.plan.currentExpected, text: day.text, sourcesAsOf: day.sourcesAsOf, reason: opts.reason },

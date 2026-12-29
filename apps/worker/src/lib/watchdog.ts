@@ -25,15 +25,18 @@
  *     and the cloud saves later and spends Browserless units), with the code the loop last said it runs;
  *   - a PC loop whose newest version record says its executor code is behind main (audit X-01: the PC ran Dec 6 code
  *     for sixteen days);
+ *   - an approved Hawks or Gwinnett lineup (`submitted`) the executor has not run SUBMITTED_STALE_MS after its approval
+ *     (from 9 AM PT, when the executor's passes start), rung before the first moved player's tip-off when there is
+ *     still time (audit BUG-046: a pass the platform kills writes no exception, no push and no heartbeat);
  * Each gap is a non-blocking `job-missed` exception (on the to-do; never holds a league) and one warning push when it
  * is new; the exception's message carries the day or the slot, so the same gap is told once, also after Kyle clears it
  * (one cleared in the last three days counts). Exceptions of this kind older than three days are closed, so the to-do
  * does not fill with history.
  */
-import { type Db, type ExecutorVersion, exceptions, executorLeases, latestExecutorVersion, openPostgres, ownLeaguePause, raiseException, resolveException, snapshots } from "@fa/db";
+import { type Db, type ExecutorVersion, actions, exceptions, executorLeases, histories, latestExecutorVersion, openPostgres, ownLeaguePause, raiseException, resolveException, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { localInstant, localParts } from "@fa/planner";
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 
 export const HEARTBEAT_KIND = "job-heartbeat";
 export const JOB_MISSED = "job-missed";
@@ -88,6 +91,11 @@ export const SWEEP_MAX_AGE_MS = 30 * 3_600_000;
 export const ROSTER_IMPORT_MAX_AGE_MS = 24 * 3_600_000;
 /** An NBA league is in season when a Hawks plan run finished within this long. */
 export const IN_SEASON_MS = 48 * 3_600_000;
+/** An approved lineup the executor has not run this long after its approval is a gap (audit BUG-046). */
+export const SUBMITTED_STALE_MS = 30 * 60_000;
+/** The leagues whose approved lineups the cloud executor (`hawks-execute`) runs, and when its passes start (Pacific). */
+export const EXECUTOR_LINEUPS: Readonly<Record<string, string>> = { hawks: "Hawks", gwinnett: "Gwinnett" };
+export const EXECUTOR_PASSES_FROM = "09:00";
 /** Watchdog exceptions older than this are closed. */
 export const CLOSE_AFTER_MS = 3 * 86_400_000;
 
@@ -116,6 +124,18 @@ export interface HeartbeatPayload {
   told?: boolean;
   /** When the task's own start rule says its next run is due by (ISO): later than that with no newer heartbeat is a gap. */
   nextBy?: string;
+  /** The planner's: runs whose time had passed when it ran and that it did not book in their place (audit BUG-060). */
+  missed?: Array<{ league: string; task: string; reason: string }>;
+}
+
+/** Whether a task left a heartbeat today (the Pacific day, `tz`), for one league when given. */
+export async function ranToday(db: Db, task: string, now: Date, tz: string, leagueId?: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: snapshots.id })
+    .from(snapshots)
+    .where(and(eq(snapshots.kind, HEARTBEAT_KIND), eq(snapshots.source, `worker:${task}`), eq(snapshots.periodKey, localParts(now, tz).date), ...(leagueId ? [eq(snapshots.leagueId, leagueId)] : [])))
+    .limit(1);
+  return !!row;
 }
 
 /** Record that a job finished. Never throws: a heartbeat lost is a false alarm at worst. */
@@ -304,6 +324,7 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
       ...(due ? { dueBy: due } : {}),
     });
   }
+  gaps.push(...(await stuckLineupGaps(db, now, tz)));
   // The PC loop itself (audit R-07, X-01), for the same leagues.
   const bookedToday = new Set(planner.flatMap((p) => p.payload.booked ?? []).filter((b) => b.task === "plan-and-alert" || b.task === "lineup-lock-check").map((b) => b.league));
   for (const leagueId of watched) {
@@ -317,6 +338,43 @@ export async function watchdogGaps(db: Db, now: Date, tz: string): Promise<Gap[]
     if (behind) gaps.push(behind);
   }
   return gaps;
+}
+
+/**
+ * Approved lineups the executor has not run (audit BUG-046): `hawks-execute` and `hawks-execute-now` run every approved
+ * Hawks and Gwinnett lineup within minutes. A row still `submitted` SUBMITTED_STALE_MS after its approval (counted from
+ * 9 AM PT for one approved earlier) means the passes are failing where nothing is written, a timeout or a crash. One gap
+ * per row (the message names it); it rings at once, or before the first moved player's tip-off.
+ */
+export async function stuckLineupGaps(db: Db, now: Date, tz: string): Promise<Gap[]> {
+  const rows = await db
+    .select({ id: actions.id, leagueId: actions.leagueId, periodKey: actions.periodKey, payload: actions.payload })
+    .from(actions)
+    .where(and(eq(actions.status, "submitted"), eq(actions.type, "set_lineup"), inArray(actions.leagueId, Object.keys(EXECUTOR_LINEUPS))));
+  if (!rows.length) return [];
+  const hist = await histories(db, rows.map((r) => r.id));
+  return rows.flatMap((r) => {
+    const approvedAt = (hist.get(r.id) ?? []).filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted").at(-1)?.at;
+    const gap = approvedAt ? stuckLineupGap({ ...r, approvedAt }, now, tz) : undefined;
+    return gap ? [gap] : [];
+  });
+}
+
+/** One approved lineup's gap, if it is one (`stuckLineupGaps`). Pure. */
+export function stuckLineupGap(r: { id: string; leagueId: string; periodKey: string; payload: unknown; approvedAt: Date }, now: Date, tz: string): Gap | undefined {
+  const opens = localInstant(localParts(now, tz).date, EXECUTOR_PASSES_FROM, tz).getTime();
+  const from = Math.max(r.approvedAt.getTime(), opens);
+  if (now.getTime() - from < SUBMITTED_STALE_MS) return undefined;
+  const tips = ((r.payload as { moves?: Array<{ tipoff?: string }> }).moves ?? []).map((m) => Date.parse(m.tipoff ?? "")).filter((t) => Number.isFinite(t) && t > now.getTime());
+  const label = EXECUTOR_LINEUPS[r.leagueId] ?? r.leagueId;
+  return {
+    leagueId: r.leagueId,
+    title: `${label}: an approved lineup is not saved`,
+    // Named by the row and its approval, never the minutes waited: the same row is one gap, told once.
+    message: `The ${label} lineup for ${r.periodKey.slice(-10)} (${r.id}), approved at ${clock(r.approvedAt, tz)} PT, was not run by the executor within ${SUBMITTED_STALE_MS / 60_000} minutes, so it has not been saved yet.`,
+    detail: `${tips.length ? `The first moved player's game tips off at ${clock(new Date(Math.min(...tips)), tz)} PT. ` : ""}The executor passes may be failing with no word (a timeout or a crash): set the lineup yourself if it matters, and a chat on this repo should look at the hawks-execute runs on Trigger.dev.`,
+    dueBy: now,
+  };
 }
 
 /** No executor pass for this long on a game day: the PC loop is off (it passes every few minutes). */

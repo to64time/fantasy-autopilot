@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { clearPause, deliveryFor, exceptions, executorLeases, leagues, openExceptions, pause, recordExecutorVersion, resolveException, snapshots } from "@fa/db";
+import { clearPause, deliveryFor, exceptions, executorLeases, leagues, openExceptions, pause, recordExecutorVersion, recordIntent, resolveException, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { type BookedRun, type Gap, JOB_MISSED, outcomeOf, pcLoopBehindGap, pcLoopQuietGap, recordHeartbeat, runWatchdog, watchdogGaps } from "../src/lib/watchdog";
+import { type BookedRun, type Gap, JOB_MISSED, outcomeOf, pcLoopBehindGap, pcLoopQuietGap, recordHeartbeat, runWatchdog, stuckLineupGap, stuckLineupGaps, watchdogGaps } from "../src/lib/watchdog";
 
 // Thu Nov 19 2026, PST (UTC−8).
 const tz = "America/Los_Angeles";
@@ -363,5 +363,36 @@ describe("the PC loop's own gaps (audit R-07, X-01)", () => {
     expect(pcLoopBehindGap({ leagueId: "hypeseason", version: { ...v, behindExecutor: undefined }, now: pt("09:00"), tz })).toBeUndefined();
     expect(pcLoopBehindGap({ leagueId: "hypeseason", version: { ...v, at: pt("06:00", "2026-11-17") }, now: pt("09:00"), tz })).toBeUndefined();
     expect(pcLoopBehindGap({ leagueId: "hypeseason", version: undefined, now: pt("09:00"), tz })).toBeUndefined();
+  });
+});
+
+describe("approved lineups the executor never ran (audit BUG-046)", () => {
+  const day = "2026-12-29";
+  const row = (id: string, approvedAt: Date) => ({ id, leagueId: "hawks", periodKey: `2027-${day}`, payload: { moves: [{ playerId: "p", name: "P", tipoff: pt("16:00", day).toISOString() }] }, approvedAt });
+  it("is a gap 30 minutes after its approval (from 9 AM PT), rung at once with the first tip-off named, the same gap all day", () => {
+    expect(stuckLineupGap(row("a", pt("09:10", day)), pt("09:35", day), tz)).toBeUndefined();
+    const g = stuckLineupGap(row("a", pt("09:10", day)), pt("09:45", day), tz)!;
+    expect(g).toMatchObject({ leagueId: "hawks", title: "Hawks: an approved lineup is not saved", message: "The Hawks lineup for 2026-12-29 (a), approved at 9:10 AM PT, was not run by the executor within 30 minutes, so it has not been saved yet.", dueBy: pt("09:45", day) });
+    expect(g.detail).toMatch(/^The first moved player's game tips off at 4:00 PM PT\./);
+    expect(stuckLineupGap(row("a", pt("09:10", day)), pt("13:00", day), tz)!.message).toBe(g.message);
+    // Approved before the passes start: counted from 9:00.
+    expect(stuckLineupGap(row("b", pt("08:00", day)), pt("09:20", day), tz)).toBeUndefined();
+    expect(stuckLineupGap(row("b", pt("08:00", day)), pt("09:31", day), tz)?.message).toMatch(/\(b\), approved at 8:00 AM PT/);
+  });
+  it("reads the approved Hawks lineups from the ledger; a row that ran says nothing", async () => {
+    const { db, close } = await openMemoryDb();
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+      const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: day }, type: "set_lineup", payload: { lineup: [] }, actor: "planner:hawks" });
+      await transition(db, { actionId: rec.action.id, from: "proposed", to: "submitted", actor: "policy:auto" });
+      // Late tomorrow evening (Pacific): far past 9 AM and the approval, whatever the clock says now.
+      const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: tz });
+      const later = pt("23:00", tomorrow);
+      expect((await stuckLineupGaps(db, later, tz)).map((g) => g.message)).toEqual([expect.stringContaining(`(${rec.action.id}), approved at`)]);
+      await transition(db, { actionId: rec.action.id, from: "submitted", to: "confirmed", actor: "executor:fantrax", platformRef: "re-read" });
+      expect(await stuckLineupGaps(db, later, tz)).toEqual([]);
+    } finally {
+      await close();
+    }
   });
 });

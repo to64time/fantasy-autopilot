@@ -147,7 +147,8 @@ export const scansDispatch = schedules.task({
           recovered: (r) => {
             const alert = composeAlert({
               title: "The planner recovered",
-              body: `The 4 AM planner ran again by itself (${r.tries} ${r.tries === 1 ? "try" : "tries"}) and finished clean: ${r.booked} run(s) booked for the rest of today. Nothing for you to do.`,
+              // Runs whose time had passed and that nothing replaced are named (audit BUG-060), never "nothing to do".
+              body: `The 4 AM planner ran again by itself (${r.tries} ${r.tries === 1 ? "try" : "tries"}) and finished clean: ${r.booked} run(s) booked for the rest of today. ${r.missed?.length ? `Already past and not run today: ${r.missed.join(", ")}. Check those lineups yourself.` : "Nothing for you to do."}`,
               mode: "info",
               platformUrl: `${env.approvalBaseUrl()}/system`,
               approvalBaseUrl: env.approvalBaseUrl(),
