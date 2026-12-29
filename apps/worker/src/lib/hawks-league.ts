@@ -309,6 +309,11 @@ export interface SweepDeps {
   espnNews?: { fetchJsons: (urls: string[]) => Promise<Array<{ url: string; json?: unknown; error?: string }>>; notify: (p: { title: string; body: string; path: string }) => Promise<void> };
   /** The tank tracker's push (Kyle, Dec 10 2026). Left out, its alerts are kept on the snapshot and not sent. */
   tankNotify?: (p: { title: string; body: string }) => Promise<unknown>;
+  /**
+   * Whether this sweep drafts the night's trade pitches (default true). A same-day refresh passes false: its job is fresh
+   * data, and the night's three pitches are the day's (audit BUG-021, Kyle's answer: option a, "never draft pitches").
+   */
+  pitches?: boolean;
 }
 
 /** More rosters than this failing in one sweep, and the night's map is not saved (last night's stays the newest). */
@@ -641,6 +646,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
         // The deadline plan (Kyle, Dec 6 2026: the week-by-week sell plan to Jan 15): its board, and its due targets
         // ahead of the brainstorm's ideas. A failure here never costs the brainstorm's pitches.
         let deadline: DeadlinePitches | undefined;
+        // Why tonight drafts no pitch at all (a same-day refresh, or a sell list that cannot be read).
+        let noPitches: string | undefined = deps.pitches === false ? "a same-day refresh drafts none: the night's sweep does" : undefined;
         // The open conversations, as the deadline board reads them: the brainstorm's pitches skip those teams too (audit D-26).
         const rowsNow = talkNow ? talkRows(talkNow, await offerCloses(db), deps.now) : [];
         const { busyTeams } = offerState(rowsNow, deps.now);
@@ -654,8 +661,17 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           brainstormNote += `; deadline plan: ${board.daysLeft} days left, ${board.players.filter((p) => p.status === "sold").length} of ${board.players.length} sold, ${board.due.length} due`;
         } catch (e) {
           brainstormNote += `; deadline plan failed: ${(e as Error).message}`;
+          // The plan's sell list stays the plan's even when its board failed (audit BUG-063): its players are left out
+          // of the brainstorm's pitches by name; a plan file that cannot be read at all means no brainstorm pitch tonight.
+          try {
+            deadline = { due: [], players: new Set(deadlinePlanConfig().sell.map((x) => nbaNameKey(x.name))) };
+          } catch (e2) {
+            deadline = undefined;
+            noPitches = `the deadline plan could not be read (${(e2 as Error).message}), so its sell list is not known`;
+          }
         }
-        brainstormNote += `; ${await journalPitches(db, snap, deps.now, { ...(talkNow ? { talk: talkNow } : {}), owners: slackConfig().owners, busyTeams }, undefined, deadline)}`;
+        if (noPitches) brainstormNote += `; trade agent: no pitch tonight (${noPitches})`;
+        else brainstormNote += `; ${await journalPitches(db, snap, deps.now, { ...(talkNow ? { talk: talkNow } : {}), owners: slackConfig().owners, busyTeams }, undefined, deadline)}`;
       } catch (e) {
         brainstormNote += `; trade agent failed: ${(e as Error).message}`;
       }

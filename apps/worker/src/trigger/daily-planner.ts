@@ -12,7 +12,7 @@
 import { idempotencyKeys, logger, schedules, tasks } from "@trigger.dev/sdk";
 import { type FileLadder, checkLadderDrift, clearNoticesBefore, noticeSeasonStart, openPostgres, ownLeaguePause } from "@fa/db";
 import { SOURCES, easternDay, fetchText, gamesOn, parseCsv, parseGames, parseNbaSchedule, timedGames, untimedGamesSoon } from "@fa/ingest";
-import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, lockCheckBookings, noGameAheadError, pausedSeasonReminder, ttlUntil, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
+import { FINAL_LOCK_CHECK_LEAD_MINUTES, LOCK_CHECK_LEAD_MINUTES, cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksMissedPlanTimes, hawksPlanBookings, lockCheckBookings, noGameAheadError, pausedSeasonReminder, ttlUntil, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../lib/bookings";
 import { cloudMode, cloudPermits } from "../lib/cloud-browser";
 import { latestRosters } from "../lib/context";
 import { env, mlbSeasonAt, repoFile } from "../lib/env";
@@ -20,7 +20,7 @@ import { deliverOnce, push } from "../lib/push";
 import { requireRuleset } from "@fa/rules";
 import { readFileSync } from "node:fs";
 import { loadJobLeagues, planLeague } from "../lib/registry";
-import { type BookedRun, recordHeartbeat } from "../lib/watchdog";
+import { type BookedRun, type HeartbeatPayload, ranToday, recordHeartbeat } from "../lib/watchdog";
 import { planAndAlert } from "./plan-and-alert";
 import type { hawksDaily } from "./hawks-daily";
 import type { gwinnettLineup } from "./gwinnett-lineup";
@@ -44,6 +44,7 @@ export const dailyPlanner = schedules.task({
     const now = new Date();
     const booked: BookedRun[] = [];
     const errors: Array<{ league?: string; message: string }> = [];
+    const missed: NonNullable<HeartbeatPayload["missed"]> = [];
     const { db, close } = openPostgres(env.databaseUrl());
     try {
       // The league registry (lib/registry.ts); leagues.json while the registry is not seeded or the database is unreadable.
@@ -118,12 +119,17 @@ export const dailyPlanner = schedules.task({
       for (const league of leagueList) {
         if (league.sport !== "nba") continue;
         try {
-          for (const b of hawksPlanBookings(now, env.timezone(), league.id)) {
+          // A planner first run after 9:00 (a Trigger.dev outage through the morning) books the 9:00 run at once when
+          // no Hawks plan ran today, under the 9:00 key, so it is never booked twice (audit BUG-060); a time past and not
+          // replaced is named in the heartbeat, and the "recovered" push says so.
+          const late = !(await ranToday(db, "hawks-daily", now, env.timezone(), league.id));
+          for (const b of hawksPlanBookings(now, env.timezone(), league.id, { late })) {
             const idempotencyKey = await idempotencyKeys.create(b.idempotencyKey, { scope: "global" });
             // By id, with the type only: the planner never loads the Hawks' code.
-            await tasks.trigger<typeof hawksDaily>("hawks-daily", { reason: b.reason }, { delay: b.at, idempotencyKey });
+            await tasks.trigger<typeof hawksDaily>("hawks-daily", { reason: b.reason }, { ...(b.at.getTime() > now.getTime() ? { delay: b.at } : {}), idempotencyKey });
             booked.push({ league: league.id, task: "hawks-daily", at: b.at.toISOString(), reason: b.reason });
           }
+          missed.push(...hawksMissedPlanTimes(now, env.timezone(), { late }).map((reason) => ({ league: league.id, task: "hawks-daily", reason })));
         } catch (e) {
           logger.error("hawks plan runs not booked", { league: league.id, error: (e as Error).message });
           errors.push({ league: league.id, message: `the Hawks' plan runs were not booked: ${(e as Error).message}` });
@@ -284,7 +290,7 @@ export const dailyPlanner = schedules.task({
         }
       }
       // The watchdog's record of what was booked (lib/watchdog.ts): a run missing from it, or a run that never finishes, is told.
-      await recordHeartbeat(db, { task: "daily-planner", now, tz: env.timezone(), booked, errors, ...(pausedLeagues.length ? { paused: pausedLeagues } : {}), outcome: errors.length ? "booked with errors" : "booked" }, { warn: (m, d) => logger.warn(m, d) });
+      await recordHeartbeat(db, { task: "daily-planner", now, tz: env.timezone(), booked, errors, ...(missed.length ? { missed } : {}), ...(pausedLeagues.length ? { paused: pausedLeagues } : {}), outcome: errors.length ? "booked with errors" : "booked" }, { warn: (m, d) => logger.warn(m, d) });
       // Bookings are idempotent, so a run with errors is retried by the platform (2 attempts); the watchdog reads only the
       // newest heartbeat's errors, so an error a retry fixed is never told.
       if (errors.length) throw new Error(`daily-planner: ${errors.length} booking error(s): ${errors.map((e) => e.message).join("; ")}`);

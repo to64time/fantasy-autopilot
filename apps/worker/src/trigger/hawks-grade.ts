@@ -13,7 +13,7 @@ import { and, desc, eq, gte, inArray, like } from "drizzle-orm";
 import { env } from "../lib/env";
 import { hawksConfig } from "../lib/hawks";
 import { type HawksPlanForGrade, boxOfDay, gradeHawksDay } from "../lib/hawks-grade";
-import { HAWKS_LEAGUE_ID } from "./hawks-daily";
+import { HAWKS_LEAGUE_ID, notifyHawks } from "./hawks-daily";
 
 export interface HawksGradeReport {
   graded: string[];
@@ -22,6 +22,8 @@ export interface HawksGradeReport {
   gradedWithout: string[];
   /** Lineup rows of days already over that were still open, now expired (`expirePastLineups`). */
   expired: string[];
+  /** Of those, the ones approved (`submitted`) that the executor never ran: one push each (audit BUG-046). */
+  neverRan: Array<{ id: string; day: string }>;
 }
 
 /** A day waits this many days for a team whose game the schedule does not show final (postponed), then is graded without it. */
@@ -40,27 +42,39 @@ const OPEN_LINEUP: ActionStatus[] = ["proposed", "awaiting_approval", "alerted",
  * browser, no box scores), so it runs whether or not a day can be graded yet. Only `set_lineup`: the contract
  * reminders' rows close in `contractReminders`.
  */
-export async function expirePastLineups(db: Db, now: Date): Promise<string[]> {
+export async function expirePastLineups(db: Db, now: Date): Promise<{ expired: string[]; neverRan: Array<{ id: string; day: string }> }> {
   const today = easternDay(now);
   const rows = await db
     .select({ id: actions.id, status: actions.status, periodKey: actions.periodKey })
     .from(actions)
     .where(and(eq(actions.leagueId, HAWKS_LEAGUE_ID), eq(actions.type, "set_lineup"), inArray(actions.status, OPEN_LINEUP)));
   const expired: string[] = [];
+  const neverRan: Array<{ id: string; day: string }> = [];
   for (const r of rows) {
     const day = r.periodKey.slice(-10);
     if (day >= today) continue;
-    const t = await transition(db, { actionId: r.id, from: r.status, to: "expired", actor: "policy", note: `day over: lineup for ${day}, it is ${today}` });
-    if (t.ok) expired.push(r.id);
+    const t = await transition(db, { actionId: r.id, from: r.status, to: "expired", actor: "policy", note: `day over: lineup for ${day}, it is ${today}${r.status === "submitted" ? " (approved, never run by the executor)" : ""}` });
+    if (!t.ok) continue;
+    expired.push(r.id);
+    if (r.status === "submitted") neverRan.push({ id: r.id, day });
   }
-  return expired;
+  return { expired, neverRan };
+}
+
+/** The push for an approved lineup the executor never ran, sent once when its day's row expires (audit BUG-046). */
+export function neverRanPush(r: { id: string; day: string }): { title: string; body: string; actionId: string } {
+  return {
+    title: `Hawks ${r.day}: an approved lineup was never saved`,
+    body: `Your lineup for ${r.day} stayed approved all day and the executor never ran it, so it expired this morning. The system sent nothing to Fantrax for it. Its passes may have been failing with no word (a timeout or a crash): a chat on this repo should look at the hawks-execute runs on Trigger.dev.`,
+    actionId: r.id,
+  };
 }
 
 /** The grading pass on an open database, with the sources injected (the job loads them; tests hand them over). */
 export async function gradeHawksDays(db: Db, deps: { ruleset: Ruleset; now: Date; sources: () => Promise<{ schedule: NbaGame[]; box: NbaPlayerGame[] }> }): Promise<HawksGradeReport> {
   const { now, ruleset } = deps;
-  const expired = await expirePastLineups(db, now);
-  if (expired.length) logger.info("hawks lineups expired (day over)", { expired });
+  const { expired, neverRan } = await expirePastLineups(db, now);
+  if (expired.length) logger.info("hawks lineups expired (day over)", { expired, neverRan });
   const since = new Date(now.getTime() - 10 * 86_400_000);
   const plans = await db.select().from(snapshots).where(and(eq(snapshots.leagueId, HAWKS_LEAGUE_ID), eq(snapshots.kind, "hawks-plan"), gte(snapshots.fetchedAt, since))).orderBy(desc(snapshots.fetchedAt));
   const grades = await db.select({ periodKey: snapshots.periodKey }).from(snapshots).where(and(eq(snapshots.leagueId, HAWKS_LEAGUE_ID), eq(snapshots.kind, "hawks-grade"), gte(snapshots.fetchedAt, since)));
@@ -74,7 +88,7 @@ export async function gradeHawksDays(db: Db, deps: { ruleset: Ruleset; now: Date
     if (!latestPerDay.has(key)) latestPerDay.set(key, p.payload as HawksPlanForGrade);
     firstPerDay.set(key, p.payload as HawksPlanForGrade); // newest first: the last set is the day's first plan
   }
-  const report: HawksGradeReport = { graded: [], waiting: [], gradedWithout: [], expired };
+  const report: HawksGradeReport = { graded: [], waiting: [], gradedWithout: [], expired, neverRan };
   if (!latestPerDay.size) return report;
   const { schedule, box } = await deps.sources();
   for (const [date, plan] of [...latestPerDay.entries()].sort()) {
@@ -121,7 +135,7 @@ export async function runHawksGrade(opts: { now?: Date } = {}): Promise<HawksGra
   const { ruleset } = hawksConfig();
   const { db, close } = openPostgres(env.databaseUrl());
   try {
-    return await gradeHawksDays(db, {
+    const report = await gradeHawksDays(db, {
       ruleset,
       now,
       sources: async () => {
@@ -131,6 +145,11 @@ export async function runHawksGrade(opts: { now?: Date } = {}): Promise<HawksGra
         return { schedule, box };
       },
     });
+    for (const r of report.neverRan) {
+      const p = neverRanPush(r);
+      await notifyHawks(db, { group: "warning", kind: "lineup-never-ran", title: p.title, body: p.body, mode: "info", actionId: p.actionId }).catch((e: unknown) => logger.warn("never-ran push failed", { actionId: r.id, error: (e as Error).message }));
+    }
+    return report;
   } finally {
     await close();
   }

@@ -18,7 +18,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { autopilotPolicy, decideAndRecord } from "./autopilot";
 import type { HawksLeagueSnapshot } from "./hawks-league";
 import { inquiryInput } from "./hawks-inquiries";
-import { type PitchPayload, PITCH_PUSHED, recordPitch } from "./pitch-send";
+import { type PitchPayload, PITCH_PUSHED, recordPitch, talkSeenThrough } from "./pitch-send";
 import { latestFinish, tradeTankCost } from "./hawks-tank";
 import { type TankCost, tankGuardFacts } from "@fa/planner/nba-tank";
 import type { FinishSnapshot } from "@fa/planner/nba-finish-odds";
@@ -137,6 +137,8 @@ export async function draftCounterReplies(db: Db, deps: CounterRunDeps): Promise
   const drafted: string[] = [];
   const notes: string[] = [];
   let finish: FinishSnapshot | undefined;
+  // The replies are drafted from this talk: a post in the DM after its newest one is not seen (audit BUG-016).
+  const seenThrough = talkSeenThrough(deps.talk);
   for (const d of todo) {
     const team = d.row.thread.teamName;
     try {
@@ -176,7 +178,7 @@ export async function draftCounterReplies(db: Db, deps: CounterRunDeps): Promise
       }
       const payload: PitchPayload = { channel: "slack-dm", to: d.to, teamId: d.row.thread.teamId, team, text: draft.message, ideaKey: `reply:${d.offer.id}`, give: draft.giveNames, get: draft.getNames, replyTo: d.offer.id, reply: draft.reply };
       // Every reply waits for Kyle's tap, whatever the tier says ("for your one tap"): `act` and `veto` are asked too.
-      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "counter-autopilot", explanation: [...draft.why, ...(tank ? [tank.line] : [])].join(" "), ...(tank ? { tank } : {}), ...(draft.condition ? { condition: draft.condition } : {}) });
+      const rec = await recordPitch(db, { payload, day: pacificDay(deps.now), outcome: "ask", now: deps.now, actor: "counter-autopilot", explanation: [...draft.why, ...(tank ? [tank.line] : [])].join(" "), ...(seenThrough ? { seenThrough } : {}), ...(tank ? { tank } : {}), ...(draft.condition ? { condition: draft.condition } : {}) });
       if (verdictOf.journalId) await recordDecisionResult(db, verdictOf.journalId, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       if (!rec.created) continue;
       const push = counterPush(d, draft, deps.teams, tank);

@@ -1,4 +1,4 @@
-# Handoff — Mon Dec 28, 2026, about 6:15 PM PST
+# Handoff — Mon Dec 28, 2026, about 10:50 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -7,9 +7,9 @@ here is in `docs/history/` (the long handoff this replaced: `docs/history/handof
 snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step 1).
 
 ## Live now
-- **Jobs:** Trigger.dev production from main `83292f1` (PR 315, the Gwinnett report's renamed team), deployed by itself
-  Dec 27, 8:18 PM PST (Deploy jobs run 52223104675, on the merge); before it main `88dff11` (PR 311) the same way at
-  1:10 PM PST, and 20261227.1 from main `8bafa20` (PRs 308, 310, 312, 309) by hand at 1:00 PM PST.
+- **Jobs:** main `edea714` (PR 319), 20261229.3, deployed by itself Dec 28, 10:39 PM PST (Deploy jobs run 52465882702,
+  passed), after PRs 316, 320 and 317 deployed the same way one at a time that evening. PR 318 deploys itself on its
+  merge, the last of the Dec 27 audit's. Before them: `83292f1` (PR 315, Dec 27, 8:18 PM PST).
 - **Deploys start by themselves** (PR 309, Dec 27): a merge to `main` that changes what the jobs run starts Deploy jobs
   on GitHub, free while the repo is public; markdown, tests and the site start nothing. The PC deploy (SETUP §2;
   `C:\Users\Stack\fa-deploy`) is the fallback.
@@ -20,17 +20,22 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   about 9:47 AM PST Dec 24 (the new "loop is not running" notice told Kyle) and passes again.
 - **The Dec 22 audit** (`AUDIT.md`, 114 findings, its "Fix status" table is the source of truth): every batch is merged
   (PRs 291 to 297); what is left waits on Kyle's answers or on real site data.
-- **The Dec 27 audit** (77 findings, BUG-001 to 077; kept in the project files, not in this public repo) is being fixed
-  on Kyle's "fix it all pleaase" (Dec 28, 5:03 PM PST), each section 5 question on the audit's recommended option
-  (`docs/DECISIONS.md`, Dec 28). In review: PR 316 (BUG-035, the Undo Done test), PR 317 (batch 4, Gwinnett in season)
-  and the pull request for batches 6 and 7 (the Hawks' 2027 offseason, then HypeSeason's next season); batches 2 and 3
-  (Hawks trades and lineups) have their own thread.
+- **The Dec 27 audit** (77 findings, BUG-001 to BUG-077; in the project files, `audit/AUDIT-2026-12-27.md`, not in git):
+  fixing started Dec 28 on Kyle's "fix it all pleaase", section 6's batches split over four threads; a section 5
+  question he has not answered is built on the audit's recommended option. Batches 1, 5 and 8: PR 316 (the test that
+  broke Tue Dec 29, 10 AM PST; merged Dec 28, 9:55 PM PST) and the pull request after it, merged on his card "Merge all
+  the fixes" (Dec 28, 9:54 PM PST) once its checks pass; then the other threads' PRs 317, 319 and 318, one at a time.
+  Batch 4 (Gwinnett in season, 14 findings) is PR 317, merged next on that card; it deploys itself (no migration). Since
+  it, the site shows Gwinnett's lineups as "Approve (until the ruleset is accepted and a game-day page is captured)"
+  (BUG-032). Batches 2 and 3 are PR 319. Batches 6 and 7 (the Hawks' 2027 offseason, HypeSeason's next season, 25
+  findings) are PR 318, merged last; no migration.
 - **HypeSeason is off for the offseason** since Dec 27, 10:51 AM PST (Kyle: "my fantasy football season hypeseason is
   over"; his card "Pause it now"): a pause of everything in the league on `/l/hypeseason/settings`. It already stops the
   plan runs' asks, the lock checks and every Yahoo move. The rest (no bookings, no cloud reads, no PC-loop Yahoo reads,
   a quiet Tuesday grade, no Sunday-report section, no watchdog checks) is PR 310, live in the cloud since 20261227.1; the
   PC loop takes its part when `restart-loop.cmd` runs. **Unpause** there turns it back on, after the new NFL season
-  checklist (`docs/RULES-IN-DETAIL.md` → HypeSeason; batch 7's pull request writes it and makes the code follow it).
+  checklist (`docs/RULES-IN-DETAIL.md` → HypeSeason, PR 318); an Unpause after 4 AM books that day's runs, scans stay
+  off while it is paused, and the site's strip shows one grey "paused since" chip for it.
 - **Hawks:** lineups on auto, tanking on purpose; G League and pickups on Approve; the trade push for Kuzma and the block
   runs to **Jan 15** (`docs/DEADLINE-PLAN.md`); pitches wait on his tap.
 - **The baseball model:** batches 1 and 2 are merged (PRs 300 and 302, his cards "Merge it, keep the bid list" and "Merge,
@@ -60,7 +65,9 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   11:39 PM; until the next good one, swap and protected-pick ideas stop and a pick already tied up in another deal can be
   suggested as if it were free.
 - **The site's own "jobs have stopped" push is off** until `CRON_SECRET` is on Vercel (SETUP §18); the chip on each page
-  works without it.
+  works without it. It also needs a phone: **the app has had no phone signed up since Dec 17, 9:22 AM PST** (Apple
+  dropped the iPhone's subscription), so every push goes by Slack only. Once the batch 1 fixes are live, a to-do item
+  "The app has no phone signed up" stays open (one Slack push) until a phone signs up again (SETUP §14 and §18).
 - **Never run against Trigger.dev yet:** the 4 AM planner's restart and the run expiry (audit R-04, R-21).
 - **ATMFL's three Yahoo scheduled tasks are paused** (they set lineups outside the ledger); resume only on his word.
 - **Hawks market values** (MV-c): tested, not used; score it when 10 more trades are in the feed
@@ -68,12 +75,11 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - Yahoo's trade pages are refused until real pages are captured (next season).
 
 ## Waiting on Kyle
-- The Dec 27 audit's pull requests: his merge (each merge that changes the jobs deploys itself; none has a migration).
-- HypeSeason's PC part (PR 310's, and batch 7's: the season from the date, the league id from the database, no crosswalk
-  needed while paused): `restart-loop.cmd` on his PC once batch 7 is merged, or the loop's scheduled task turned off for
-  the offseason.
+- Turn notifications on again in the app on his iPhone (SETUP §14): the site's alarm and the ringing pushes need it.
+- HypeSeason's PC part (PR 310's and PR 318's: the season from the date, the league id from the database, no crosswalk
+  needed while paused): `restart-loop.cmd` on his PC, or the loop's scheduled task turned off for the offseason.
 - `CRON_SECRET` on Vercel: he pastes the value himself.
-- The Dec 27 audit's section 5 questions: answered by the recommended options unless he picks another.
+- The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5).
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
 - Gwinnett: accept the baseball ruleset; Justin's answers (18 questions sent Dec 21), and with them the release of
   Woodruff, Cortes and Winker.
@@ -83,16 +89,33 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 1. FODS: a sign-in more than a day after the last one gets in and `browser_sessions` (`fods`) renews itself; after the
    first good nightly read `fods-pick-ledger` has a `page`, and about 9:30 AM PST the morning after it
    `baseball-moves-plan` has bids.
-2. The Jan 15 deadline: the Hawks' pitches and answers. Dec 31: the last day for extensions.
-3. After each merge that changes the jobs: check that its Deploy jobs run passed (Actions, `gh api`, free). A merge with
-   a migration stops at the migration check: Set up database on Kyle's OK, then Run workflow.
-4. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and merge it (the merge
+2. The Jan 15 deadline: the Hawks' pitches and answers (once batch 2 is live, none is sent after Jan 15, 9 PM PT). Dec
+   31: the last day for extensions.
+3. After each merge that changes the jobs: check that its Deploy jobs run passed (Actions, `gh api`, free); after a merge
+   of more than 300 files, that one started at all (BUG-075). A merge with a migration stops at the migration check:
+   Set up database on Kyle's OK, then Run workflow.
+4. After the batch 1, 5 and 8 merge: the first nightly FODS read (10:40 PM PST) leaves no `fods-nightly-read-failed`
+   item, the Sunday reports leave a heartbeat (Jan 3), and "The app has no phone signed up" opens or, once he signs the
+   iPhone up again, closes. Sessions opened after it load the Supabase guard for every Supabase tool.
+5. After the batch 2 and 3 merge: the first Hawks 9 AM run's push (a lineup Fantrax already had says "already set"); a
+   `hawks-execute` heartbeat each pass; the nightly G-League read still reads (a `GleaguePageChangedError` means FODS
+   renamed something: add its words to `parseGleagueFaPage`; no "PERIOD CLOSED" page is captured yet). Since PR 318 the
+   matchup's `matchupPlayers` also takes injury tags only since the roster read and a Fantrax "no game" day (BUG-007).
+6. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and merge it (the merge
    deploys it).
-5. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
-   pinned tests moved) and merge before Mar 24 (the merge deploys); `inSeason.on` is already true and acts from Mar 25.
-6. Jul 1 2027: the Hawks' jobs plan season 2028 on an empty schedule and box scores and last season's rosters until its
+7. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
+   pinned tests moved; a two-way player then gets a hitter's rate, audit BUG-052) and merge before Mar 24 (the merge
+   deploys); `inSeason.on` is already true and acts from Mar 25. Mar 17-23: the spring mornings only say who would come
+   up (BUG-042); the first call-ups for his Approve come on Mar 24.
+8. Mar 25 2027 on, the first game day with a locked and an injured row: capture FODS's Lineup page into
+   `fixtures/baseball/fods/`, pass the reader's test on it and set `lineups.json` `gameDayCapture` (audits X-04,
+   BUG-039: the planner already holds a kept row's slot). Until then every Gwinnett lineup waits for his Approve.
+9. A session with the MLB data: `fa-mlb money --write-fixture fixtures/models/mlb-money-2027.json` on the same tables as
+   the values, so the money file records its inputs and `pnpm mlb:values` stops saying $157,555 against $157,683
+   (BUG-072).
+10. Jul 1 2027: the Hawks' jobs plan season 2028 on an empty schedule and box scores and last season's rosters until its
    files exist (audit BUG-047); check the first summer night's plan, trade ideas and contracts board.
-7. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, a chat on this repo runs the **new
-   NFL season checklist** (`docs/RULES-IN-DETAIL.md` → HypeSeason): the new Yahoo league id (`platformLeagueId`), ruleset,
-   schedule and team names, the season's crosswalk, `SEASON` on Trigger.dev and a PC loop restart. Not yet run end to
-   end on a real new season.
+11. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, a chat on this repo runs the **new
+   NFL season checklist** (`docs/RULES-IN-DETAIL.md` → HypeSeason): the new Yahoo league id (`platformLeagueId`),
+   ruleset, schedule and team names, the season's crosswalk, `SEASON` on Trigger.dev and a PC loop restart. Not yet run
+   end to end on a real new season.

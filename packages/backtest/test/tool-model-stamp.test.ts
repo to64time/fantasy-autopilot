@@ -3,7 +3,8 @@
  * the deadline plan's price must come from one model run, and the tools say so when they do not.
  */
 import { describe, expect, it } from "vitest";
-import { modelStampProblems, readJsonIfThere } from "../../../tools/lib/model-stamp";
+import { readFileSync } from "node:fs";
+import { modelStampProblems, prospectPriceProblem, readJsonIfThere } from "../../../tools/lib/model-stamp";
 
 describe("modelStampProblems", () => {
   it("is quiet when the files agree, or are not there to compare", () => {
@@ -40,5 +41,24 @@ describe("readJsonIfThere", () => {
         throw new Error("ENOENT");
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("one model run in the values file (audits BUG-023, BUG-072)", () => {
+  it("refuses a prospect board from another run than the values, and names a money file priced apart", () => {
+    expect(prospectPriceProblem(157683, 157683.2, "/x/summary.json")).toBeUndefined();
+    expect(prospectPriceProblem(157683, 158018, "/x/summary.json")).toBe("the prospect board prices a point at $158,018 (/x/summary.json) and the values run at $157,683: they are two model runs");
+    expect(prospectPriceProblem(157683, undefined, "/x/summary.json")).toMatch(/has no price per point/);
+    expect(prospectPriceProblem(undefined, 158018, "/x/summary.json")).toBeUndefined();
+    expect(modelStampProblems({ summaryPrice: 157683, money: { pricePerPar: 157555, modelDate: "2026-12-24" } })).toEqual([
+      "the model's summary prices a point at $157,683 and the money plan's file at $157,555 (its run of 2026-12-24): run fa-mlb money on the same tables and commit its fixture",
+    ]);
+    expect(modelStampProblems({ summaryPrice: 157683, money: { pricePerPar: 157683 } })).toEqual([]);
+  });
+
+  it("the committed values file holds one run: its two prices agree", () => {
+    const file = JSON.parse(readFileSync(new URL("../../../fixtures/models/mlb-values-2027.json", import.meta.url), "utf8")) as { prices?: { values?: number; prospects?: number } };
+    expect(file.prices?.values).toBeDefined();
+    expect(prospectPriceProblem(file.prices!.values, file.prices!.prospects, "fixtures/models/mlb-values-2027.json")).toBeUndefined();
   });
 });

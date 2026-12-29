@@ -218,6 +218,10 @@ describe("the picks", () => {
     expect(why(adds, { protect, money: { payroll2027: 250_000_000, heldBids: 10_000_000 } })).toMatch(/would take 2027 payroll to \$265\.0M with the open bids, over the \$264\.0M ceiling/);
     expect(why(adds, { protect, money: {} })).toMatch(/2027 payroll is not known/);
     expect(why(adds, { protect })).toMatch(/2027 payroll is not known/);
+    // The tenders FODS does not carry yet count as the bids count them (audit BUG-071); a stale read is said.
+    expect(why(adds, { protect, money: { payroll2027: 250_000_000, heldBids: 8_000_000, tenders: 2_000_000 } })).toMatch(/would take 2027 payroll to \$265\.0M with the open bids and \$2\.0M of tenders not on FODS's payroll yet, over the \$264\.0M ceiling/);
+    expect(why(adds, { protect, money: { payroll2027: 250_000_000, heldBids: 8_000_000, tenders: 1_000_000 } })).toBeUndefined();
+    expect(why(adds, { protect, money: { heldBids: 0, payrollNote: "the desk's last read of it is 2 days old" } })).toBe("adds 2027 salary, and Gwinnett's 2027 payroll is not known (the desk's last read of it is 2 days old): not pitched until it is");
     // A deal that sheds or keeps salary is not held by the ceiling.
     expect(why(offer({ key: "a", team: "Durham", salary2027M: -7.4 }), { protect, money: { payroll2027: 270_000_000 } })).toBeUndefined();
     expect(why(offer({ key: "a", team: "Durham", salary2027M: null }), { protect })).toBeUndefined();

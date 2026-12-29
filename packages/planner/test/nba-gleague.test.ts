@@ -14,6 +14,7 @@ import {
   gleaguePlanPush,
   lastBidDay,
   nameKey,
+  neverDropped,
   parseGleagueMessage,
   planGleague,
   targetRefusal,
@@ -158,13 +159,25 @@ describe("the plan", () => {
     expect(targetRefusal(c("Tobi Lawal", 327, { onFodsList: false, nbaGames: { games: 8, complete: true } }), pol)).toBeUndefined();
   });
 
+  it("refuses a player a fresh FODS search did not find, though his NBA games are counted (audit BUG-003)", () => {
+    const pol = DEFAULT_GLEAGUE_POLICY;
+    const now = new Date("2026-12-28T20:00:00Z");
+    const signed = c("Joe Prospect", 330, { onFodsList: false, fodsSearchedAt: "2026-12-28T07:00:00Z", nbaGames: { games: 12, complete: true } });
+    expect(targetRefusal(signed, pol, now)).toMatch(/^not on FODS's G-League free-agent page when searched \(2026-12-28T07:00:00Z\)/);
+    expect(plan({ candidates: [signed], now }).bids).toEqual([]);
+    // A search older than 26 hours says nothing any more: his counted games stand, as before.
+    expect(targetRefusal({ ...signed, fodsSearchedAt: "2026-12-27T07:00:00Z" }, pol, now)).toBeUndefined();
+    // Found on the page: a target.
+    expect(targetRefusal({ ...signed, onFodsList: true }, pol, now)).toBeUndefined();
+  });
+
   it("does not plan a player whose bid already waits for Kyle", () => {
     const p = plan({ candidates: [c("Adama Bal", 397), c("Nick Smith", 374)], pending: new Set([nameKey("Adama Bal")]) });
     expect(p.bids.map((b) => b.player)).toEqual(["Nick Smith"]);
   });
 
   it("switches G-League signings to two-way by the deadline, never a league-drafted player", () => {
-    const r = roster({ players: [...roster().players, { id: "7f559d1d-0890-4042-8e28-d909b034f6ee", name: "Ulrich Chomche", tags: [], unit: "g-league" }] });
+    const r = roster({ players: [...roster().players, { id: "7f559d1d-0890-4042-8e28-d909b034f6ee", name: "Ulrich Chomche", tags: [], salaried: false, unit: "g-league" }] });
     const p = plan({ roster: r, candidates: [c("Ulrich Chomche", 200)] });
     expect(p.twoWays.map((t) => t.player)).toEqual(["Ulrich Chomche"]);
     expect(p.notes.join(" ")).toMatch(/2 two-way slots wait.*bid by about 2026-12-28/);
@@ -329,10 +342,10 @@ describe("swaps (Kyle, Dec 7: \"if you find better players and win the bid auto 
       ...roster().players,
       { id: "906977fc-50a7-471f-aff5-a2787f0103c3", name: "Zuby Ejiofor", tags: ["UP/DOWN ELIG"], unit: "g-league" },
       { id: "5182e738-ccff-47b3-b09d-7d7a8534f836", name: "Darryn Peterson", tags: ["UP/DOWN ELIG"], unit: "g-league" },
-      { id: "8b89f3a7-72bd-45f0-9c0c-54dfa431744f", name: "Kennedy Chandler", tags: [], unit: "g-league" },
-      { id: "f52c3110-44e1-4e6a-9ca8-31345d4704d4", name: "Trentyn Flowers", tags: [], unit: "g-league" },
-      { id: "48f3634e-ca20-4d47-9b8a-ed22c50876ce", name: "Lachlan Olbrich", tags: [], unit: "g-league" },
-      { id: "0282e74e-3ee7-46b7-a93d-f2e6c1310ac1", name: "Tyler Smith", tags: [], unit: "g-league" },
+      { id: "8b89f3a7-72bd-45f0-9c0c-54dfa431744f", name: "Kennedy Chandler", tags: [], salaried: false, unit: "g-league" },
+      { id: "f52c3110-44e1-4e6a-9ca8-31345d4704d4", name: "Trentyn Flowers", tags: [], salaried: false, unit: "g-league" },
+      { id: "48f3634e-ca20-4d47-9b8a-ed22c50876ce", name: "Lachlan Olbrich", tags: [], salaried: false, unit: "g-league" },
+      { id: "0282e74e-3ee7-46b7-a93d-f2e6c1310ac1", name: "Tyler Smith", tags: [], salaried: false, unit: "g-league" },
     ],
   });
   // Scores (value × youth): Chandler 482, T. Smith 397, Olbrich 393, Flowers 360 (the weakest); Ishchenko lowest of all.
@@ -393,6 +406,18 @@ describe("swaps (Kyle, Dec 7: \"if you find better players and win the bid auto 
     expect(push?.body).toMatch(/goes to FODS by itself/);
   });
 
+  it("counts a win off the budget only when it came after the budget's own read (audit BUG-009)", () => {
+    const spent = (roster: GleagueRoster) => plan({ roster, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN }).money.spent;
+    // Budget read with My Team (Dec 7 night), Nunez won after: his $4,000 comes off.
+    expect(spent(FULL)).toBe(11_000);
+    // FODS's G-League page read after the win (My Team's read failed that night): the page's budget has him already.
+    expect(spent({ ...FULL, budgetReadAt: "2026-12-09T03:00:00.000Z" })).toBe(7_000);
+    // My Team read after the win (he is on it), the page before it: the page's budget does not have him yet.
+    const onMyTeam = { ...FULL, readAt: "2026-12-09T03:30:00.000Z", gLeague: { used: 11, max: 10 }, players: [...FULL.players, { id: "nunez", name: "Juan Nunez", tags: [], salaried: false, unit: "g-league" as const }] };
+    expect(spent({ ...onMyTeam, budgetReadAt: "2026-12-08T07:40:00.000Z" })).toBe(11_000);
+    expect(spent(onMyTeam)).toBe(7_000);
+  });
+
   it("a drop on its way is never followed by a second one", () => {
     const p = plan({ roster: FULL, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN, dropping: new Set([nameKey("Trentyn Flowers")]) });
     expect(p.drops).toBeUndefined();
@@ -414,7 +439,7 @@ describe("swaps (Kyle, Dec 7: \"if you find better players and win the bid auto 
     const before = plan({ roster: FULL, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN, pending: new Set([nameKey("Trentyn Flowers")]) });
     expect(before.drops?.map((d) => d.player)).toEqual(["Lachlan Olbrich"]);
     // My Team read again after the failure, Flowers still on it: he is still the weakest, and the one tried again.
-    const reread = { ...FULL, readAt: new Date(AFTER.getTime() - 10 * 60_000).toISOString(), gLeague: { used: 11, max: 10 }, players: [...FULL.players, { id: "nunez", name: "Juan Nunez", tags: [], unit: "g-league" as const }] };
+    const reread = { ...FULL, readAt: new Date(AFTER.getTime() - 10 * 60_000).toISOString(), gLeague: { used: 11, max: 10 }, players: [...FULL.players, { id: "nunez", name: "Juan Nunez", tags: [], salaried: false, unit: "g-league" as const }] };
     // (Nunez, on My Team now, is valued over Flowers here so that Flowers stays the weakest bid signing.)
     const known = new Map([...KNOWN, [nameKey("Juan Nunez"), { value: 400, age: 22 }]]);
     const again = plan({ roster: reread, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: known, pending: new Set([nameKey("Trentyn Flowers")]), dropFailed: new Map([[nameKey("Trentyn Flowers"), failedAt]]) });
@@ -428,12 +453,31 @@ describe("swaps (Kyle, Dec 7: \"if you find better players and win the bid auto 
     expect(p.drops?.map((d) => d.player)).toEqual(["Trentyn Flowers"]);
     expect(p.notes.join(" ")).toMatch(/My Team was last read from the cap table, which does not show a rookie deal: Noa Essengue, Narcisse Ngoy, Malique Lewis, Vsevolod Ishchenko, Zuby Ejiofor, Darryn Peterson are never dropped or switched/);
     expect(p.notes.join(" ")).not.toMatch(/Swaps wait for a value/);
-    // Read as tags, "GL" made the rookies bid signings: the plan waited on their values with a note that was not true.
+    // Read as tags, "GL" once made the rookies bid signings (the plan waited on their values with a note that was not
+    // true). Since audit BUG-040 a contract not known to be salary-free is never in the pool, tags or not.
     const asTags = { ...standIn, players: standIn.players.map(({ tagsKnown: _k, ...rest }) => rest) };
-    expect(plan({ roster: asTags, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN }).notes.join(" ")).toMatch(/Swaps wait for a value on Noa Essengue/);
+    const asTagsPlan = plan({ roster: asTags, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN });
+    expect(asTagsPlan.notes.join(" ")).not.toMatch(/Swaps wait for a value on Noa Essengue/);
+    expect(asTagsPlan.drops?.map((d) => d.player)).toEqual(["Trentyn Flowers"]);
     // No two-way switch either, with two-way slots allowed.
     const tw = plan({ roster: { ...standIn, gLeague: { used: 10, max: 10 } }, candidates: [], policy: { ...POLICY, twoWays: 3 }, now: AT, knownValues: KNOWN });
     expect(tw.twoWays.map((t) => t.player)).toEqual(["Kennedy Chandler", "Lachlan Olbrich", "Tyler Smith"]);
+  });
+
+  it("never drops a rookie deal past its UP/DOWN window, a contract of unknown salary or an untouchable name (audit BUG-040)", () => {
+    // Flowers as a drafted rookie whose 2-year window ended: FODS shows no badge, his contract still carries a salary.
+    const pastWindow = { ...FULL, players: FULL.players.map((p) => (p.name === "Trentyn Flowers" ? { ...p, salaried: true } : p)) };
+    const r = plan({ roster: pastWindow, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN });
+    expect(r.drops?.map((d) => d.player)).toEqual(["Lachlan Olbrich"]);
+    // A read that shows no contract years cannot rule a rookie deal out.
+    const unknown = { ...FULL, players: FULL.players.map((p) => (p.name === "Trentyn Flowers" ? (({ salaried: _s, ...rest }) => rest)(p) : p)) };
+    expect(plan({ roster: unknown, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN }).drops?.map((d) => d.player)).toEqual(["Lachlan Olbrich"]);
+    // The autopilot's untouchable list (leagues/autopilot.json) holds too.
+    const held = plan({ roster: pastWindow, board: gleagueBoard(WON, AFTER), candidates: TARGETS, policy: POLICY, now: AFTER, knownValues: KNOWN, untouchable: ["Lachlan Olbrich"] });
+    expect(held.drops?.map((d) => d.player)).toEqual(["Tyler Smith"]);
+    expect(neverDropped({ name: "Trentyn Flowers", tags: [], salaried: true })).toBe(true);
+    expect(neverDropped({ name: "Zuby Ejiofor", tags: [] }, ["Zuby Ejiofor"])).toBe(true);
+    expect(neverDropped({ name: "Trentyn Flowers", tags: [], salaried: false })).toBe(false);
   });
 
   it("waits for a value on every signing before it drops or swaps anyone", () => {

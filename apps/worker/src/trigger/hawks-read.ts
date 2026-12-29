@@ -25,6 +25,7 @@ import { HAWKS_LEAGUE, HAWKS_READ, type ReadDeps, armReadToken, openFods, readRe
 import { readGleagueFa } from "../lib/hawks-gleague";
 import { fodsSessionState } from "../lib/fods-session";
 import { readPickupPool } from "../lib/hawks-pickups";
+import { nightlyFodsReads } from "../lib/hawks-nightly-fods";
 import { runGleaguePlan, runPickupPlan } from "./hawks-slack";
 import { HAWKS_EXECUTE_NOW, notifyHawks } from "./hawks-daily";
 import { runGmIntake } from "../lib/gm-session";
@@ -54,7 +55,8 @@ async function readDeps(db: Db): Promise<ReadDeps> {
     refresh: {
       sweep: async (now) => {
         const season = env.nbaSeason();
-        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset, fallback: { db } }), watchList: refreshWatchList, tankNotify: tankPushTo(db) });
+        // No pitches from a refresh (audit BUG-021): the night's sweep drafts the day's three.
+        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset, fallback: { db } }), watchList: refreshWatchList, tankNotify: tankPushTo(db), pitches: false });
         const trades = await finishSweep(db, { now: new Date(), sweptAt: new Date(r.snapshot.generatedAt), by: "refresh", rosters: r.snapshot.values, myTeamId: r.snapshot.myTeamId, notify: tradePush(db) });
         return `league refreshed: ${r.text}; ${trades}`;
       },
@@ -119,28 +121,24 @@ export const hawksCap = schedules.task({
       const r = await runReadRequest(db, request.id, await readDeps(db));
       logger.info("hawks cap read", { status: r.status, note: r.note });
       // G-League free agency (Kyle, Dec 6 2026): FODS's page and the best targets' searches (reads only, about one
-      // Browserless unit), then the plan on Kyle's to-do. Never fails the salary read.
-      let gleague = "";
-      try {
-        // Read again after the salary read: a login it had refused is on hold now, never typed a second time (R-05).
-        const fods = openFods({ state: await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) }) });
-        try {
+      // Browserless unit), then the plan on Kyle's to-do; the pickups (Kyle, Dec 7 2026: "Auto NBA waivers"): FODS's
+      // free-agent pool and My Offers, in the same connection. Never fails the salary read. A stop is told (audit
+      // BUG-026: a sign-in opens the hold, any other failure one exception and one push a day).
+      // Opened after the salary read: a login it had refused is on hold now, never typed a second time (R-05).
+      const gleague = await nightlyFodsReads(db, {
+        now: new Date(),
+        open: async () => openFods({ state: await fodsSessionState(db, { warn: (m, d) => logger.warn(m, d ?? {}) }) }),
+        readGleague: async (fods) => {
           const g = await readGleagueFa(db, fods, { now: new Date() });
-          gleague = `${g.page.live.length} live auction(s), ${Object.keys(g.searched).length} target(s) searched`;
-          // The pickups (Kyle, Dec 7 2026: "Auto NBA waivers"): FODS's free-agent pool and My Offers, in the same
-          // connection (two page loads). Its failure never costs the G-League read.
-          try {
-            const pool = await readPickupPool(db, fods, { now: new Date() });
-            gleague += `; pool ${pool.pool.length}, my offers ${pool.offers.length}`;
-          } catch (e) {
-            gleague += `; pickup pool read failed: ${(e as Error).message.slice(0, 120)}`;
-          }
-        } finally {
-          await fods.close();
-        }
-      } catch (e) {
-        gleague = `read failed: ${(e as Error).message.slice(0, 200)}`;
-      }
+          return `${g.page.live.length} live auction(s), ${Object.keys(g.searched).length} target(s) searched`;
+        },
+        readPool: async (fods) => {
+          const pool = await readPickupPool(db, fods, { now: new Date() });
+          return `pool ${pool.pool.length}, my offers ${pool.offers.length}`;
+        },
+        notify: (title, body, about) => notifyHawks(db, { group: "warning", kind: about?.kind ?? "fods-login-required", path: about?.path ?? "/exceptions", title, body, mode: "info" }),
+        warn: (m, d) => logger.warn(m, d),
+      });
       logger.info("hawks g-league read", { gleague, plan: await runGleaguePlan(db, "nightly") });
       // The league map runs after it (the salary read failing or not: the map stands on Fantrax), once per night.
       try {

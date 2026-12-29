@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseBaseballLineupPage } from "@fa/connector-fods";
+import fc from "fast-check";
+import { type BaseballLineupPage, baseballLineupProblems, baseballSlotCaps, parseBaseballLineupPage } from "@fa/connector-fods";
 import { type MlbRosterEvent, parseMlbSchedule, playableGames, teamDays, type TeamDay } from "@fa/ingest";
 import { loadRuleset } from "@fa/rules";
 import {
@@ -31,6 +32,14 @@ describe("day rates from the projection model's values", () => {
     expect(dayRateFromValues({ name: "DL Hall", role: "RP", slot: "RP", pts: "105.0", ip: "59.5", gs: "4.4" })?.rp).toEqual({ perApp: 1.76, appRate: 0.367 });
     expect(dayRateFromValues({ name: "No Time", role: "P", pts: "0", ip: "" })).toBeUndefined();
     expect(dayRateFromValues({ name: "No PA", role: "H", pts: "12", pa: "" })).toBeUndefined();
+  });
+
+  it("a two-way player counts as a hitter only, on his batting points per PA (audit BUG-052)", () => {
+    const twp = dayRateFromValues({ name: "Two Way", role: "TWP", slot: "UT+RP(starts)", pts: "756.3", pa: "623", ip: "50", gs: "10", pts_per_pa: "1.0" });
+    expect(twp).toMatchObject({ role: "H", hit: { perStart: 4.2, startRate: 0.916 } });
+    expect(twp?.sp).toBeUndefined();
+    // Without the per-PA column his season points hold his pitching too: no rate rather than a wrong one.
+    expect(dayRateFromValues({ name: "Two Way", role: "TWP", slot: "UT+RP(starts)", pts: "756.3", pa: "623", ip: "50", gs: "10" })).toBeUndefined();
   });
 
   it("writes and reads the compact file; a name held by two players is not a key", () => {
@@ -86,6 +95,20 @@ describe("a player's day", () => {
     expect(projectPlayerDay(row("Ketel Marte"), marte, day({ lineup: new Set([1]), lineupsPosted: true, postedGames: 1 }))).toMatchObject({ value: 0, why: "not in the posted lineup" });
     // A doubleheader with one order posted: the posted start, and his share of the second game.
     expect(projectPlayerDay(row("Ketel Marte"), marte, day({ games: 2, lineup: new Set([606466]), postedGames: 1 })).value).toBeCloseTo(3.43 * 1.835, 1);
+  });
+
+  it("a doubleheader counts each posted order on its own: in game 1's only is one start (audit BUG-011)", () => {
+    const both = { games: 2, lineupsPosted: true, postedGames: 2 };
+    // Both orders posted, he is in game 1's only: one start, not two.
+    expect(projectPlayerDay(row("Ketel Marte"), marte, day({ ...both, lineup: new Set([606466, 1]), postedLineups: [new Set([606466]), new Set([1])] }))).toMatchObject({ value: 3.43, why: "doubleheader, in 1 of the 2 posted lineups" });
+    // In both: two starts.
+    expect(projectPlayerDay(row("Ketel Marte"), marte, day({ ...both, lineup: new Set([606466]), postedLineups: [new Set([606466]), new Set([606466])] }))).toMatchObject({ value: 6.86, why: "in the posted lineup (doubleheader)" });
+    // Game 1's order alone posted, he is in it: the start, and his share of game 2 (as before).
+    expect(projectPlayerDay(row("Ketel Marte"), marte, day({ games: 2, postedGames: 1, lineup: new Set([606466]), postedLineups: [new Set([606466])] })).value).toBeCloseTo(3.43 * 1.835, 1);
+    // MLB's split doubleheader of Jul 18 2026: each club's two orders are kept apart.
+    const dh = [...clubs.values()].find((d) => d.games === 2 && d.postedGames === 2)!;
+    expect(dh.postedLineups).toHaveLength(2);
+    expect(new Set([...dh.postedLineups![0]!, ...dh.postedLineups![1]!])).toEqual(dh.lineup);
   });
 
   it("a starter scores only on a day he starts; unannounced, a fifth of a start", () => {
@@ -172,6 +195,51 @@ describe("Gwinnett's lineup on a game day (FODS's page, Jul 18 2026's games)", (
 
   it("always fills a slot: the catcher whose club was rained out still starts when no catcher plays", () => {
     expect(slotOf("Max Muncy")).toBe("C"); // LAD postponed, Stephenson not in Cincinnati's order: 0 either way
+  });
+
+  it("a row FODS will not let the form move keeps its starting slot, and the plan fills one fewer there (audit BUG-039)", () => {
+    const at = (name: string, over: Partial<LineupPageRow>) => ({ ...page, rows: page.rows.map((r): LineupPageRow => (r.name === name ? { ...r, ...over } : r)) });
+    const caps = baseballSlotCaps(page as unknown as BaseballLineupPage, ruleset);
+    const problems = (p: LineupPage, plan: ReturnType<typeof planBaseballLineup>) => baseballLineupProblems(p as unknown as BaseballLineupPage, plan.lineup.map((a) => ({ playerId: a.id, slot: a.slot })), caps);
+    // An injury mark on a catcher at C, and a select the form does not send with an outfielder at OF.
+    const injured = at("Max Muncy", { slot: "C", il: true });
+    const a = planBaseballLineup({ page: injured, ruleset, rates, clubs });
+    expect(a.lineup.filter((x) => x.slot === "C")).toHaveLength(0);
+    expect(problems(injured, a)).toEqual([]);
+    expect(a.notes.join(" ")).toMatch(/Kept where FODS has them \(the lineup cannot move them\): Max Muncy at C \(injured\)/);
+    const outfielder = page.rows.find((r) => r.options.includes("OF") && !r.minors)!;
+    const unsent = at(outfielder.name, { slot: "OF", sent: false });
+    const b = planBaseballLineup({ page: unsent, ruleset, rates, clubs });
+    expect(b.lineup.filter((x) => x.slot === "OF")).toHaveLength(2);
+    expect(problems(unsent, b)).toEqual([]);
+    expect(b.notes.join(" ")).toMatch(/at OF \(not in the form\)/);
+    // The caps the plan reports stay the page's and the CBA's (the pitching plan reads them).
+    expect(b.caps.OF).toBe(3);
+  });
+
+  it("no plan from a parsed page fails the save's own check, whatever rows are locked, injured or not in the form (audit BUG-039)", () => {
+    const caps = baseballSlotCaps(page as unknown as BaseballLineupPage, ruleset);
+    const starting = new Set(ruleset.roster.starters.map((s) => s.slot));
+    // Each row at one of its slots (mostly the bench, as a morning's page is), and now and then locked, injured or not
+    // in the form.
+    const rare = fc.integer({ min: 0, max: 7 }).map((n) => n === 0);
+    const slotArb = (r: LineupPageRow) => fc.oneof({ arbitrary: fc.constant(r.slot), weight: 3 }, { arbitrary: fc.constantFrom(...r.options), weight: 2 });
+    const rowArb = (r: LineupPageRow) =>
+      r.minors
+        ? fc.constant(r)
+        : fc.record({ slot: slotArb(r), locked: rare, il: rare, unsent: rare }).map((x): LineupPageRow => ({ ...r, slot: x.slot, locked: x.locked, il: x.il || x.slot === "IL", sent: !x.unsent }));
+    fc.assert(
+      fc.property(fc.tuple(...page.rows.map(rowArb)), (rows) => {
+        const p: LineupPage = { ...page, rows };
+        // A page whose fixed rows (locked, injured, not in the form) already overfill a slot cannot be saved by any plan.
+        const fixed = new Map<string, number>();
+        for (const r of rows) if (starting.has(r.slot) && (r.locked || r.il || !r.sent || r.minors)) fixed.set(r.slot, (fixed.get(r.slot) ?? 0) + 1);
+        fc.pre([...fixed].every(([slot, n]) => n <= (caps[slot] ?? Infinity)));
+        const plan = planBaseballLineup({ page: p, ruleset, rates, clubs });
+        expect(baseballLineupProblems(p as unknown as BaseballLineupPage, plan.lineup.map((a) => ({ playerId: a.id, slot: a.slot })), caps)).toEqual([]);
+      }),
+      { numRuns: 80, seed: 39 },
+    );
   });
 
   it("keeps a row past first pitch where it is", () => {

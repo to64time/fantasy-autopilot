@@ -386,6 +386,11 @@ export interface HawksDayPlan {
   lockCheck: HawksLockCheck;
   /** What this run did not believe in Fantrax's read (`fantraxReadShape`, audit D-10); absent when all looked right. */
   fantraxProblems?: string[];
+  /**
+   * This run did not believe Fantrax's lock marks (`fantraxReadShape` `locks`): each player locks at his game's
+   * tip-off. The lineup row carries it, so the save does not believe them either (audit BUG-038).
+   */
+  lockMarksIgnored?: true;
   /** Fantrax's displayed period against the planned day (`fantraxPeriodCheck`, audit H-01): on record, refuses nothing yet. */
   periodCheck?: FantraxPeriodCheck;
   /**
@@ -970,6 +975,15 @@ export interface HawksTeamValues {
 }
 
 /**
+ * A player's NBA team today: Fantrax's (it follows a real trade the day it happens), else ESPN's roster file's (which
+ * can lag by days). Every count of his games uses it: the game, P(plays), rest of season, trade values and the G-League
+ * projections (audit D-02, BUG-037; the matchup odds take the same team in the BUG-007 fix).
+ */
+export function nbaTeamToday(p: { nbaTeam?: string | null }, espn: { team?: NbaTeam } | undefined): NbaTeam | undefined {
+  return normalizeNbaTeam(p.nbaTeam) ?? espn?.team;
+}
+
+/**
  * Another team's rest-of-season values (a trade partner's), computed exactly as the Hawks' own in `planHawksDay`: the
  * same id matching, the same newest-wins injury report (ESPN against the tag on this read; no tag history for them),
  * the same projection. The site grades a trade from this and the latest plan's `ros`, as `pnpm hawks:trade` does.
@@ -985,11 +999,12 @@ export function hawksTeamValues(input: { roster: FantraxRoster; sources: HawksSo
   for (const p of roster.players) {
     const m = resolved.get(p.scorerId)!;
     const espn = m.athleteId ? sources.espnRosters.find((r) => r.athleteId === m.athleteId) : undefined;
-    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status, ...(espn?.team ? { nbaTeam: espn.team } : {}) });
+    const team = nbaTeamToday(p, espn);
+    players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status, ...(team ? { nbaTeam: team } : {}) });
     if (p.status === "minors") continue;
     if (!m.athleteId) unmatched.push(p.name);
     const report = newestInjury(espnInjury(sources, m.athleteId), p.tag, undefined);
-    inputs.push(rosInput(p, m.athleteId, espn?.team, report.injury, sources, date, input.fit));
+    inputs.push(rosInput(p, m.athleteId, team, report.injury, sources, date, input.fit));
   }
   const name = roster.teams.find((t) => t.id === roster.teamId)?.name ?? roster.teamId;
   const dynasty = hawksDynasty(roster.players.map((p) => ({ id: p.scorerId, name: p.name, athleteId: resolved.get(p.scorerId)?.athleteId })), sources, input.dynastyFit, input.aliases, input.guard);
@@ -1018,11 +1033,11 @@ export function stashProjections(input: { roster: FantraxRoster; sources: HawksS
   for (const p of minors) {
     const m = resolved.get(p.scorerId)!;
     if (!m.athleteId) continue;
-    const espn = sources.espnRosters.find((r) => r.athleteId === m.athleteId);
-    if (!espn?.team) continue;
+    const team = nbaTeamToday(p, sources.espnRosters.find((r) => r.athleteId === m.athleteId));
+    if (!team) continue;
     const report = newestInjury(espnInjury(sources, m.athleteId), p.tag, undefined);
     // Projected as a main-roster player would be: the status is the forecast's, not the G-League unit's.
-    inputs.push(rosInput({ ...p, status: "reserve" }, m.athleteId, espn.team, report.injury, sources, date, input.fit));
+    inputs.push(rosInput({ ...p, status: "reserve" }, m.athleteId, team, report.injury, sources, date, input.fit));
   }
   if (!inputs.length) return [];
   const ros = nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: inputs });
@@ -1088,9 +1103,18 @@ export interface FantraxPeriodCheck {
   endAt: string;
   startDay: string;
   endDay: string;
-  /** The planned day lies within the stamps' Eastern days (ends included). */
+  /** The Eastern day the period is for, under `FANTRAX_PERIOD_STAMP_LAG_MS`. */
+  periodDay: string;
+  /** The planned day is the period's own: its midday lies in the stamps moved on by the lag, the end left out. */
   contains: boolean;
 }
+
+/**
+ * How far Fantrax's period stamps run behind the day they are for, as Kyle's Oct 21 2026 capture showed: the period for
+ * Eastern day D reads D-1 00:00 to D 00:00 Eastern. One named convention (audit Dec 27 2026, BUG-057): the check used
+ * the stamps' own days with both ends in, so a plan for D-1 also read as contained.
+ */
+export const FANTRAX_PERIOD_STAMP_LAG_MS = 86_400_000;
 
 /**
  * Fantrax's displayed lineup period (`displayedStartDate` / `displayedEndDate`) against the planned day (audit H-01: the
@@ -1105,7 +1129,12 @@ export function fantraxPeriodCheck(roster: Pick<FantraxRoster, "periodStartMs" |
   const end = new Date(roster.periodEndMs);
   const startDay = easternDay(start);
   const endDay = easternDay(end);
-  return { planned, startAt: start.toISOString(), endAt: end.toISOString(), startDay, endDay, contains: startDay <= planned && planned <= endDay };
+  const lag = FANTRAX_PERIOD_STAMP_LAG_MS;
+  // Midday on each side, so a daylight-saving hour moves neither day.
+  const periodDay = easternDay(new Date((roster.periodStartMs + roster.periodEndMs) / 2 + lag));
+  const midday = Date.parse(`${planned}T12:00:00-05:00`);
+  const contains = roster.periodStartMs + lag <= midday && midday < roster.periodEndMs + lag;
+  return { planned, startAt: start.toISOString(), endAt: end.toISOString(), startDay, endDay, periodDay, contains };
 }
 
 /** Pure: the day's plan from a roster and the sources. */
@@ -1131,7 +1160,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
       // else ESPN's (audit D-02: a traded player's new team's games went uncounted until the file caught up). Either way
       // the game and its tip-off come from ESPN's schedule, which drops a postponed game: that stays the veto.
       const fantraxTeam = normalizeNbaTeam(p.nbaTeam);
-      const team = fantraxTeam ?? espn?.team;
+      const team = nbaTeamToday(p, espn);
       return { p, m, espn, fantraxTeam, team, espnTipoff: team ? day.teams.get(team) : undefined, platformSaysGame: p.opponent.trim() !== "" };
     });
   // Fantrax's game cells and lock marks are believed only when they look like Fantrax's (audit D-10): a changed roster
@@ -1156,7 +1185,8 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
       depthRank: m.athleteId ? sources.depth.byAthlete.get(m.athleteId)?.rank : undefined,
       fit: input.fit,
       context: team ? contexts?.get(team) : undefined,
-      appearances: input.fit && m.athleteId ? nbaAppearances(sources.history.get(m.athleteId) ?? [], espn?.team, sources.schedule, date, boxThroughFor(sources, date), appearanceFlagsOf(input.fit.params)) : undefined,
+      // The same team as the game's (audit BUG-037): with ESPN's stale team, each old-team game after a trade read as a miss.
+      appearances: input.fit && m.athleteId ? nbaAppearances(sources.history.get(m.athleteId) ?? [], team, sources.schedule, date, boxThroughFor(sources, date), appearanceFlagsOf(input.fit.params)) : undefined,
       season: nbaSeasonOfDay(date),
     });
     // On IR with no injury report on either site, and in a game today or lately (audit D-12): said, never moved.
@@ -1180,7 +1210,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
     if (started && !p.locked) note += " [game started: locked by the schedule]";
     const rowLocked = shape.locks && p.locked;
     players.push({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status === "ir" ? "IL" : undefined, locked: rowLocked || started, currentSlot: current.currentSlot, expected: e.expected, note, tipoff: tipKnown, athleteId: m.athleteId, pPlay: e.availability, perGame: e.perGame, ...(e.projection?.minutes !== undefined ? { minutes: e.projection.minutes } : {}) });
-    rosInputs.push(rosInput(p, m.athleteId, espn?.team, report.injury, sources, date, input.fit));
+    rosInputs.push(rosInput(p, m.athleteId, team, report.injury, sources, date, input.fit));
   }
   const ros = input.fit ? nbaRestOfSeason({ ruleset, fit: input.fit, schedule: sources.schedule, date, players: rosInputs }) : [];
   const plan = planDailyLineup(ruleset, players);
@@ -1189,7 +1219,7 @@ export function planHawksDay(input: HawksPlanInput): HawksDayPlan {
   const fantraxLocked = new Map(roster.players.map((p) => [p.scorerId, p.locked]));
   const lockCheck = hawksLockCheck(players.map((p) => ({ id: p.id, name: p.name, tipoff: p.tipoff, fantraxLocked: fantraxLocked.get(p.id) ?? false })), input.now ?? new Date(0));
   const dynasty = hawksDynasty(roster.players.map((p) => ({ id: p.scorerId, name: p.name, athleteId: resolved.get(p.scorerId)?.athleteId })), sources, input.dynastyFit, input.aliases);
-  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, ...(dynasty ? { dynasty } : {}), lockCheck, ...(shape.problems.length ? { fantraxProblems: shape.problems } : {}), text: "", sourcesAsOf: asOf };
+  const out: HawksDayPlan = { date, fantraxPeriod: roster.period, teamId: roster.teamId, record: roster.record, rank: roster.rank, teams: roster.teams, roster: roster.players.map((p) => ({ id: p.scorerId, name: p.name, positions: p.positions, status: p.status })), players, plan, games: day.games, unmatched, model, ros, ...(dynasty ? { dynasty } : {}), lockCheck, ...(shape.problems.length ? { fantraxProblems: shape.problems } : {}), ...(shape.locks ? {} : { lockMarksIgnored: true as const }), text: "", sourcesAsOf: asOf };
   const periodCheck = fantraxPeriodCheck(roster, date);
   if (periodCheck) out.periodCheck = periodCheck;
   const countOnly = rosterCountOnly(ruleset, plan.lineup, plan.violations);

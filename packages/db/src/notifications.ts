@@ -9,9 +9,10 @@
  * The channels (ntfy, the Slack DM) stay the caller's (`send`); this package only records and decides.
  */
 import { randomUUID } from "node:crypto";
-import { getTableColumns, and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { getTableColumns, and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "./client";
 import { raiseException, resolveException } from "./exceptions";
+import { JOBS_STOPPED_KIND } from "./jobs-alive";
 import { editLeagueSettings, SettingsError } from "./site-settings";
 import { type LeagueSettings, NOTICE_GROUPS, NOTICE_RINGS, type NoticeDelivery, type NoticeGroup, type NoticeRing, type Notification, actions, exceptions, leagues, notifications } from "./schema";
 
@@ -319,6 +320,9 @@ export async function dueFailedRings(db: Db, now: Date = new Date()): Promise<No
     .where(
       and(
         eq(notifications.delivery, "ring"),
+        // The site's "jobs have stopped" (audit BUG-066): the sweep runs on those jobs, so by the time it could ring
+        // that push, it is false.
+        ne(notifications.kind, JOBS_STOPPED_KIND),
         isNull(notifications.sentAt),
         isNotNull(notifications.error),
         or(isNull(notifications.heldUntil), lte(notifications.heldUntil, now)),

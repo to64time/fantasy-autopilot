@@ -233,3 +233,19 @@ def test_ceiling_follows_kyles_budget_over_max():
     assert P.ceilings({"ceiling": {"season": 2027, "2027": 250e6}}, {"budget": {"overMax": 30e6}}, base) == {2027: 250e6}
     assert P.ceilings(plan, {}, base) == {}
     assert P.ceilings(PLAN, INPUTS, base)[2027] == INPUTS["money"]["taxLine"]["2027"] + INPUTS["budget"]["overMax"]
+
+
+def test_summary_and_fixture_record_the_runs_projection_inputs():
+    """Audit BUG-072: the money run's record names the rate models, the later aging and the replacement source as the
+    values summary does, so two runs priced apart show which input differed."""
+    from fa_mlb.report import Run, model_inputs
+
+    proj = SimpleNamespace(pt_model="pt-aa-v1", rate_models=["hitter-v1", "pitcher-v1"], later_aging="aging-v1")
+    run = Run(variant="rule", season=2027, players=[SimpleNamespace(proj=proj), SimpleNamespace(proj=None)], repl=None,
+              price={"per_par": 157683.4}, link={}, teams=[], repl_source="replacement-2027.json (realized 2026, 2025)")
+    assert model_inputs(run) == {"playing_time": "pt-aa-v1", "rate_models": ["hitter-v1", "pitcher-v1"],
+                                 "later_aging": "aging-v1",
+                                 "replacement_source": "replacement-2027.json (realized 2026, 2025)"}
+    bare = Run(variant="rule", season=2027, players=[], repl=None, price={}, link={}, teams=[])
+    assert model_inputs(bare) == {"playing_time": "marcel", "rate_models": [], "later_aging": "flat",
+                                  "replacement_source": "projections"}

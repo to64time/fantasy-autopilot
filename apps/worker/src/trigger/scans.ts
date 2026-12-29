@@ -20,6 +20,7 @@ import { databaseDown, push, pushDirect, releaseHeld, sendEverywhere } from "../
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
 import { recordHeartbeat, runWatchdog } from "../lib/watchdog";
+import { APP_NO_PHONE, checkAppPhone } from "../lib/app-phone";
 import { PLANNER_TASK, healPlanner, rebookUnpaused } from "../lib/planner-retry";
 import { executorSweep, waitingMoves } from "../lib/executor-sweep";
 import { EXECUTE_NOW_PRIORITY, HAWKS_EXECUTE_NOW } from "./hawks-daily";
@@ -148,7 +149,8 @@ export const scansDispatch = schedules.task({
           recovered: (r) => {
             const alert = composeAlert({
               title: "The planner recovered",
-              body: `The 4 AM planner ran again by itself (${r.tries} ${r.tries === 1 ? "try" : "tries"}) and finished clean: ${r.booked} run(s) booked for the rest of today. Nothing for you to do.`,
+              // Runs whose time had passed and that nothing replaced are named (audit BUG-060), never "nothing to do".
+              body: `The 4 AM planner ran again by itself (${r.tries} ${r.tries === 1 ? "try" : "tries"}) and finished clean: ${r.booked} run(s) booked for the rest of today. ${r.missed?.length ? `Already past and not run today: ${r.missed.join(", ")}. Check those lineups yourself.` : "Nothing for you to do."}`,
               mode: "info",
               platformUrl: `${env.approvalBaseUrl()}/system`,
               approvalBaseUrl: env.approvalBaseUrl(),
@@ -177,6 +179,20 @@ export const scansDispatch = schedules.task({
         if (rebooked) logger.info("league unpaused since the planner: started it again for today's runs", rebooked);
       } catch (e) {
         logger.warn("unpaused leagues not re-booked", { error: (e as Error).message });
+      }
+      // The app with no phone signed up (audit BUG-028): one item on the to-do and one push (Slack) while it lasts,
+      // since the site's "jobs have stopped" alarm rings the app's phones only. Never fails the pass.
+      try {
+        await checkAppPhone(db, {
+          vapidSet: !!env.vapid(),
+          warn: (m, d) => logger.warn(m, d),
+          notify: (p) => {
+            const alert = composeAlert({ title: p.title, body: p.body, mode: "info", platformUrl: `${env.approvalBaseUrl()}/devices`, approvalBaseUrl: env.approvalBaseUrl(), secret: env.approvalSecret(), expiresAt: new Date(now.getTime() + 86_400_000), ntfyTopic: env.ntfyTopic(), tags: ["warning"] });
+            return push(db, { leagueId: null, group: "warning", kind: APP_NO_PHONE, path: "/devices" }, alert, { warn: (m, d) => logger.warn(m, d) });
+          },
+        });
+      } catch (e) {
+        logger.warn("app phones not checked", { error: (e as Error).message });
       }
       // The Browserless meter (audit R-05; `@fa/db` browserless-use.ts): one notice and one push when the month's use,
       // by the jobs' own count, passes 70%, and one at 90%. Never fails the pass.

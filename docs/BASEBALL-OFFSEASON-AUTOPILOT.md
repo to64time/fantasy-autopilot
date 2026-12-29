@@ -39,7 +39,9 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   once a day, about 9-9:30 AM PT, and not at all after `activeUntil`. Today's read counts only with Gwinnett's roster
   and its 2027 Total Payroll (audit R-02; the desk tries the roster again within its morning retry hours). From 11 AM
   PT it starts without it, on the newest read with the roster still inside the 30 hours, and the plan's `deskNote` and
-  the log say so (audit R-12); with none it plans nothing and pushes once "Gwinnett: no bids planned today". Such a
+  the log say so (audit R-12); with none it plans nothing and pushes once "Gwinnett: no bids planned yet today" (audit BUG-031: it names an open FODS sign-in hold as the cause and
+  how to clear it, and says the moves run later today if the desk's read comes in, its last try in the 11 AM hour PT,
+  where it used to say "tomorrow morning" alone). Such a
   start has its own key (`baseball-moves-<date>-nodesk`), so a desk read that comes in later the same day still starts
   the day's run (Dec 27 2026: the 11:10 AM start found no read, FODS's hold cleared at 10:46 and the desk read at 11:43,
   and the day's key was spent).

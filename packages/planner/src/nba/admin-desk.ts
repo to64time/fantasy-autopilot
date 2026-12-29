@@ -9,7 +9,7 @@
  */
 import type { CalendarSource, HawksCalendar } from "./calendar";
 import { upcomingDeadlines } from "./calendar";
-import type { TalkPost } from "./league-talk";
+import type { TalkPost, TeamTalk } from "./league-talk";
 
 export type QuestionStatus = "open" | "asked" | "answered" | "settled" | "dropped";
 export const QUESTION_STATUSES: readonly QuestionStatus[] = ["open", "asked", "answered", "settled", "dropped"];
@@ -303,9 +303,27 @@ export function deskBoard(input: {
   };
 }
 
-/** Kyle's DM with the commissioner, from the league talk: the newest one-to-one DM with his team. */
-export function commissionerDm(posts: ReadonlyArray<Pick<TalkPost, "channel" | "withTeamName" | "at">>, desk: Pick<AdminDesk, "commissioner">): string | undefined {
+/**
+ * Kyle's DM with the commissioner, from the league talk: the newest one-to-one DM with his team, never one with a
+ * deactivated member named for it (`goneIds`), with the member's Slack name when the league talk has it, so the push
+ * says who it goes to (audit BUG-054, the same rule as a pitch's route).
+ */
+export function commissionerRoute(
+  posts: ReadonlyArray<Pick<TalkPost, "channel" | "withTeamName" | "at"> & { withUserId?: string }>,
+  desk: Pick<AdminDesk, "commissioner">,
+  teams: ReadonlyArray<Pick<TeamTalk, "name"> & Partial<Pick<TeamTalk, "goneIds" | "ownerNames">>> = [],
+): { to: string; toUser?: string; toName?: string } | undefined {
   const team = desk.commissioner.team.toLowerCase();
-  const dms = posts.filter((p) => p.channel.kind === "dm" && /^D[A-Z0-9]{6,12}$/.test(p.channel.id) && (p.withTeamName ?? "").toLowerCase() === team);
-  return [...dms].sort((a, b) => b.at.localeCompare(a.at))[0]?.channel.id;
+  const talk = teams.find((t) => t.name.toLowerCase() === team);
+  const gone = new Set(talk?.goneIds ?? []);
+  const dms = posts.filter((p) => p.channel.kind === "dm" && /^D[A-Z0-9]{6,12}$/.test(p.channel.id) && (p.withTeamName ?? "").toLowerCase() === team && !(p.withUserId && gone.has(p.withUserId)));
+  const dm = [...dms].sort((a, b) => b.at.localeCompare(a.at))[0];
+  if (!dm) return undefined;
+  const name = dm.withUserId ? talk?.ownerNames?.[dm.withUserId] : undefined;
+  return { to: dm.channel.id, ...(dm.withUserId ? { toUser: dm.withUserId } : {}), ...(name ? { toName: name } : {}) };
+}
+
+/** Kyle's DM with the commissioner: `commissionerRoute`'s channel. */
+export function commissionerDm(posts: Parameters<typeof commissionerRoute>[0], desk: Pick<AdminDesk, "commissioner">, teams?: Parameters<typeof commissionerRoute>[2]): string | undefined {
+  return commissionerRoute(posts, desk, teams)?.to;
 }

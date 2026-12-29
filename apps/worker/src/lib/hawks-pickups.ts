@@ -15,11 +15,12 @@
  * Never a call-up, never a commissioner control, never the race room (the write gate refuses all three).
  */
 import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
+import { FODS_STOP_TOLD, JOB_MISSED } from "./watchdog";
 import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { type FaOfferResult, type FodsBrowser, type FodsFreeAgent, HAWKS_TEAM_ID, LoginRequiredError, type MyOfferRow, CLOSED_OFFER, MY_OFFERS_URL, freeAgentsUrl, isFodsId, isSignInPage, parseFreeAgentsPage, parseMyOffers, submitFaOffer } from "@fa/connector-fods";
 import type { Policy } from "@fa/autopilot";
 import { executionPolicy, isKyleActor, mayRunSubmitted } from "@fa/core";
-import { type Action, type Db, actions, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, actions, exceptions, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
 import { DEFAULT_PICKUP_POLICY, type PickupCandidate, type PickupPlan, type PickupPolicy, type PickupRoster, nameKey, pacificDay, pickupPlanPush, planPickups } from "@fa/planner";
@@ -206,6 +207,32 @@ export interface PickupRunResult {
   pushed: number;
 }
 
+/** The pickups' notice that they stopped on an old pool read (audit Dec 27 2026, BUG-026). Never blocks. */
+export const PICKUP_POOL_STALE = "pickup-pool-stale";
+
+/**
+ * The pool read is too old to plan on: one non-blocking exception and one push for each pool read it stops on (the
+ * exception names the read's time), so Kyle hears that the pickups stopped instead of nothing. Not when that stop was
+ * told already (FODS's sign-in hold, the nightly read's failure, the watchdog's gap). The next fresh read closes it.
+ */
+async function stalePoolNotice(db: Db, deps: Pick<PickupRunDeps, "notify" | "warn">, readAt: Date): Promise<number> {
+  try {
+    // Told already: FODS's sign-in hold, the nightly read's own failure, or the watchdog's stale-pool gap.
+    const told = await db
+      .select({ kind: exceptions.kind, message: exceptions.message })
+      .from(exceptions)
+      .where(and(inArray(exceptions.kind, [...FODS_STOP_TOLD, JOB_MISSED]), eq(exceptions.status, "open")));
+    if (told.some((x) => x.kind !== JOB_MISSED || x.message.includes(`(${PICKUP_POOL_KIND})`))) return 0;
+    const raised = await raiseException(db, { leagueId: HAWKS, kind: PICKUP_POOL_STALE, message: `Pickups stopped: FODS's free-agent pool was last read ${pacificTime(readAt)}, over ${POOL_MAX_AGE_MS / 3_600_000} hours ago, so no offer is planned until a nightly read works.`, blocks: false });
+    if (!raised.created) return 0;
+    await deps.notify({ title: "Hawks pickups: stopped on an old pool read", body: `FODS's free-agent pool was last read ${pacificTime(readAt)}. No pickup offer is planned on a read that old; the nightly read tries again, and the first one that works starts them again. Lineups are not affected.`, path: "/exceptions" });
+    return 1;
+  } catch (e) {
+    deps.warn?.("pickups: the stale-pool notice was not sent", { error: (e as Error).message });
+    return 0;
+  }
+}
+
 /** The nightly pickups: the plan, each offer through the autopilot, one push for what needs Kyle. */
 export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<PickupRunResult> {
   const { now } = deps;
@@ -213,7 +240,11 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
   const ap = deps.autopilot ?? autopilotPolicy();
   const verdicts: PickupRunResult["verdicts"] = [];
   const pool = await latest<PickupPoolSnapshot>(db, PICKUP_POOL_KIND);
-  if (!pool || now.getTime() - pool.fetchedAt.getTime() > POOL_MAX_AGE_MS) return { skipped: "no fresh read of FODS's free-agent pool (the nightly read)", verdicts, recorded: [], pushed: 0 };
+  if (!pool || now.getTime() - pool.fetchedAt.getTime() > POOL_MAX_AGE_MS) {
+    const pushed = pool ? await stalePoolNotice(db, deps, pool.fetchedAt) : 0;
+    return { skipped: "no fresh read of FODS's free-agent pool (the nightly read)", verdicts, recorded: [], pushed };
+  }
+  await resolveOpenExceptions(db, HAWKS, PICKUP_POOL_STALE, "FODS's free-agent pool was read again").catch(() => 0);
   const fa = (await latest<FreeAgentsSnapshot>(db, "hawks-free-agents"))?.payload;
   const myTeamRead = await latest<{ page?: MyTeamPage }>(db, "fods-my-team");
   const myTeam = myTeamRead?.payload.page;
@@ -299,24 +330,28 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
   const statusLines = offerStatusLines(pool.payload.offers, done);
   const staleId = stale ? `stale:${myTeamRead!.fetchedAt.toISOString()}` : undefined;
   const staleNew = staleId && !done.has(staleId) ? staleId : undefined;
-  const ids = [...statusLines.map((l) => l.id), ...(staleNew ? [staleNew] : [])];
-  try {
-    if (shown) {
-      await deps.notify({ ...shown, path: "/" });
+  // Each push in its own try, and an id saved only once its own push went (audit BUG-013): a plan push that threw no
+  // longer marks the "offers answered" and stale notices as sent when they were never tried.
+  const sent: string[] = [];
+  const attempt = async (what: string, p: Parameters<typeof deps.notify>[0], ids: readonly string[] = []) => {
+    try {
+      await deps.notify(p);
       pushed++;
+      sent.push(...ids);
+    } catch (e) {
+      deps.warn?.(`pickups: the ${what} push failed; ${ids.length ? "it is tried again next run" : "the rows wait on the to-do"}`, { error: (e as Error).message });
     }
-    if (statusLines.length) {
-      await deps.notify({ title: `Hawks pickups: ${statusLines.length} offer${statusLines.length > 1 ? "s" : ""} answered`, body: statusLines.map((l) => `• ${l.text}`).join("\n") });
-      pushed++;
-    }
-    if (staleNew && staleNote) {
-      await deps.notify({ title: "Hawks pickups: no offers until My Team is read", body: staleNote });
-      pushed++;
-    }
-  } catch (e) {
-    deps.warn?.("pickups: a push failed; the rows wait on the to-do", { error: (e as Error).message });
+  };
+  if (shown) await attempt("plan", { ...shown, path: "/" });
+  if (statusLines.length) {
+    await attempt(
+      "offers answered",
+      { title: `Hawks pickups: ${statusLines.length} offer${statusLines.length > 1 ? "s" : ""} answered`, body: statusLines.map((l) => `• ${l.text}`).join("\n") },
+      statusLines.map((l) => l.id),
+    );
   }
-  if (ids.length) await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: PICKUP_PUSHED_KIND, periodKey: plan.date, fetchedAt: now, payload: { ids: [...done, ...ids].slice(-300) } });
+  if (staleNew && staleNote) await attempt("stale My Team", { title: "Hawks pickups: no offers until My Team is read", body: staleNote }, [staleNew]);
+  if (sent.length) await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: PICKUP_PUSHED_KIND, periodKey: plan.date, fetchedAt: now, payload: { ids: [...done, ...sent].slice(-300) } });
   return { plan, verdicts, recorded, pushed };
 }
 
