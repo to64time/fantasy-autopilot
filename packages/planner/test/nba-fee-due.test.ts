@@ -151,6 +151,17 @@ describe("feePaid", () => {
     // The read of the same night, before the trade's fee was owed, says nothing about it.
     expect(feePaid(due, { ...dec1, needBilling: false }, cap)).toBe(false);
   });
+
+  it("Need Billing NO on a later read that does not show the trade yet is not paid (audit BUG-065)", () => {
+    // FODS read after the feed post but before it recorded the trade: the old payroll, paid up to it.
+    const lagging = after({ payroll: due.payrollBefore, paidUpTo: due.payrollBefore, needBilling: false });
+    expect(due.payrollAfter).toBeGreaterThan(due.payrollBefore);
+    expect(feePaid(due, lagging, cap)).toBe(false);
+    // The read that shows the trade's payroll (a little off is fine) and Need Billing NO: paid.
+    expect(feePaid(due, after({ payroll: due.payrollAfter - 10_000, needBilling: false }), cap)).toBe(true);
+    // The audit's repro: a $5.55M rise, FODS still at the old payroll.
+    expect(feePaid({ at: "2027-01-05T18:00:00Z", payrollBefore: 199_446_757, payrollAfter: 205e6 }, { at: "2027-01-05T19:00:00Z", payroll: 199_446_757, paidUpTo: 199_446_757, needBilling: false }, cap)).toBe(false);
+  });
 });
 
 describe("the to-do and the pushes", () => {

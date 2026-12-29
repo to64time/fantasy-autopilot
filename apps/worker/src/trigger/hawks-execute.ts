@@ -347,7 +347,7 @@ async function runHawksExecute(reason: string, continued = 0): Promise<HawksExec
       logger.warn("hawks execute: the sweep of lapsed asks failed", { error: (e as Error).message });
     }
     // By-hand reminders nobody answered in a week clear themselves (Kyle, Dec 21 2026), every league's; contract
-    // deadlines and fee rows keep their own rule (`BY_HAND_KEPT`). Never fails the pass.
+    // deadlines and fee rows keep their own rule (`BY_HAND_KEPT_PAYLOAD_KEYS`); a drafted signing clears like the rest. Never fails the pass.
     try {
       const stale = await expireStaleByHand(db, new Date());
       if (stale.length) logger.info("expired by-hand reminders older than a week", { reason, expired: stale });

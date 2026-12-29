@@ -5,6 +5,7 @@
 import { parquetRead, parquetReadObjects } from "hyparquet";
 import { compressors } from "hyparquet-compressors";
 import type { Row } from "../csv";
+import { HttpStatusError } from "../fetch";
 import { assertTermsChecked, redactUrl } from "../sources";
 
 const fileOf = (bytes: Uint8Array | ArrayBuffer): ArrayBuffer =>
@@ -67,19 +68,42 @@ export async function parseParquet(bytes: Uint8Array | ArrayBuffer): Promise<Row
   });
 }
 
-/** GET a binary file (parquet) with the same user agent and timeout as fetchText. */
-export async function fetchBytes(url: string, opts: { timeoutMs?: number } = {}): Promise<{ url: string; bytes: Uint8Array; fetchedAt: Date }> {
+/**
+ * GET a binary file (parquet) with the same user agent, timeout and single retry as fetchText: a network error, a 5xx
+ * or a 429 is tried once more after a short wait (audit BUG-014 of Dec 27: one 503 on the daily injury or depth file
+ * ended the nightly sweep); any other status throws `HttpStatusError` (a 404 is a file not there).
+ */
+export async function fetchBytes(url: string, opts: { timeoutMs?: number; retryDelayMs?: number } = {}): Promise<{ url: string; bytes: Uint8Array; fetchedAt: Date }> {
   assertTermsChecked(url);
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 120_000);
+  const shown = redactUrl(url);
+  const once = async (): Promise<{ url: string; bytes: Uint8Array; fetchedAt: Date }> => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 120_000);
+    try {
+      let res: Response;
+      try {
+        res = await fetch(url, { headers: { "user-agent": "fantasy-autopilot/0.1 (personal, non-commercial)" }, signal: ctrl.signal, redirect: "follow" });
+      } catch (e) {
+        throw new RetryableBytesError(`GET ${shown} failed: ${(e as Error).message}`);
+      }
+      if (res.status >= 500 || res.status === 429) throw new RetryableBytesError(`GET ${shown} -> ${res.status} ${res.statusText}`);
+      if (!res.ok) throw new HttpStatusError(`GET ${shown} -> ${res.status} ${res.statusText}`, res.status);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      // An empty 200 is never a parquet file (audit R-26).
+      if (!bytes.length) throw new Error(`GET ${shown} -> ${res.status}, but the body is empty: not used`);
+      return { url, bytes, fetchedAt: new Date() };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   try {
-    const res = await fetch(url, { headers: { "user-agent": "fantasy-autopilot/0.1 (personal, non-commercial)" }, signal: ctrl.signal, redirect: "follow" });
-    if (!res.ok) throw new Error(`GET ${redactUrl(url)} -> ${res.status} ${res.statusText}`);
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    // An empty 200 is never a parquet file (audit R-26).
-    if (!bytes.length) throw new Error(`GET ${redactUrl(url)} -> ${res.status}, but the body is empty: not used`);
-    return { url, bytes, fetchedAt: new Date() };
-  } finally {
-    clearTimeout(timer);
+    return await once();
+  } catch (e) {
+    if (!(e instanceof RetryableBytesError)) throw e;
+    await new Promise<void>((resolve) => setTimeout(resolve, opts.retryDelayMs ?? 1_500));
+    return await once();
   }
 }
+
+/** A binary download that may be tried once more (as fetchText's): the network failed, or a 5xx or 429. */
+class RetryableBytesError extends Error {}

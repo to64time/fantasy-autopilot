@@ -220,8 +220,18 @@ const LINEUP_RUN_KIND = "gwinnett-lineup";
 export async function freshness(leagueId?: string, now: Date = new Date()): Promise<Chip[]> {
   const d = db();
   const leagueRows = (await allLeagues()).filter((l) => !leagueId || l.id === leagueId);
-  const yahoo = leagueRows.some((l) => l.platform === "yahoo");
-  const probes = leagueRows.flatMap((l) =>
+  // A league paused as a whole (its own pause, never the global Stop) shows one grey chip instead (audit BUG-033). A
+  // failed read shows the chips as before.
+  const pausedRows = await d
+    .select({ leagueId: pauses.leagueId, createdAt: pauses.createdAt })
+    .from(pauses)
+    .where(and(isNull(pauses.clearedAt), isNull(pauses.actionType), sql`${pauses.leagueId} is not null`))
+    .catch(() => []);
+  const paused = new Map<string, Date>();
+  for (const p of pausedRows) if (p.leagueId && (!paused.has(p.leagueId) || paused.get(p.leagueId)!.getTime() > p.createdAt.getTime())) paused.set(p.leagueId, p.createdAt);
+  const live = leagueRows.filter((l) => !paused.has(l.id));
+  const yahoo = live.some((l) => l.platform === "yahoo");
+  const probes = live.flatMap((l) =>
     l.sport === "mlb"
       ? [{ league: l.id, kind: DESK_READ_KIND, at: newestFetchedAt(null, DESK_READ_KIND) }, { league: l.id, kind: LINEUP_RUN_KIND, at: newestFetchedAt(l.id, LINEUP_RUN_KIND) }]
       : [...ROSTER_KINDS, ...PLAN_KINDS].map((kind) => ({ league: l.id, kind, at: newestFetchedAt(l.id, kind) })),
@@ -242,7 +252,7 @@ export async function freshness(leagueId?: string, now: Date = new Date()): Prom
     });
     return m;
   };
-  return describeFreshness({ leagues: leagueRows, rosterReads: at(ROSTER_KINDS), plans: at(PLAN_KINDS), deskReads: at([DESK_READ_KIND]), lineupRuns: at([LINEUP_RUN_KIND]), leases, cloud: cloudRows[0], jobsBeat, now });
+  return describeFreshness({ leagues: leagueRows, rosterReads: at(ROSTER_KINDS), plans: at(PLAN_KINDS), deskReads: at([DESK_READ_KIND]), lineupRuns: at([LINEUP_RUN_KIND]), leases, cloud: cloudRows[0], jobsBeat, paused, now });
 }
 
 /** My roster in the newest Yahoo roster read (`roster-import`): who the preferences form can protect. */

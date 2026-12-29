@@ -12,7 +12,7 @@
  */
 import { logger, schedules, task } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
-import { holdState } from "@fa/connector-yahoo";
+import { holdState, scheduleWeek } from "@fa/connector-yahoo";
 import { type BrowserSession, type Db, actions, isPaused, leagues, loadBrowserSession, openExceptions, openPostgres, ownLeaguePause } from "@fa/db";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
@@ -74,6 +74,8 @@ export const yahooCloud = task({
         ruleset: requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8"))),
         index: indexFromCrosswalkFile(repoFile(crosswalkRelativePath(env.season()))),
         teams: Array.from({ length: env.yahooTeams() }, (_, i) => i + 1),
+        // A new season with no plan yet reads the schedule's upcoming week (audit BUG-067): nflverse, not Yahoo.
+        scheduleWeek: () => scheduleWeek(env.season(), new Date(), { cacheDir: env.rawDir() }),
         notify: async (title, body, signal, about) => {
           const notice = { leagueId: league.id, group: about?.group ?? ("warning" as const), kind: about?.kind ?? "yahoo-cloud", path: about?.group === "outcome" ? `/l/${league.id}/activity` : "/exceptions" };
           await push(db, notice, { ntfy: { topic: env.ntfyTopic(), title, body, priority: 4, tags: ["warning"] } }, { fetch: (url, init) => fetch(url, { ...init, signal }), warn: (m, d) => logger.warn(m, d), ...(about?.noticeId ? { noticeId: about.noticeId } : {}) });

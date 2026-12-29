@@ -4,7 +4,7 @@
  * as far as ESPN knows. `status` is Out / Day-To-Day; `detail_fantasy_status` is OUT / GTD / OFS (out for season).
  * The history (daily since Sep 8 2026) is the training set for an NBA injury-persistence fit later.
  */
-import { type Row, num } from "../csv";
+import { type Row, num, requireColumns, requireSomeRows } from "../csv";
 import { ESPN_TEAM_IDS, type NbaTeam, normalizeNbaTeam } from "./teams";
 
 export type NbaInjuryStatus = "OUT" | "GTD" | "OFS" | "unknown";
@@ -35,9 +35,18 @@ function day(v: unknown): string | undefined {
   return m ? m[0] : undefined;
 }
 
+/**
+ * The columns a row cannot be read without (audit BUG-070 of Dec 27 2026: a renamed `as_of_date` or `athlete_id` emptied
+ * the file with no error, and an empty daily file blinds the partial-live-list guard). A status in either spelling.
+ */
+export const NBA_INJURY_COLUMNS = ["as_of_date", "athlete_id", ["detail_fantasy_status", "status"]] as const;
+
+/** Throws `SourceShapeError` when a column above is missing, or rows came in and none could be read. */
 export function parseNbaInjuries(rows: Iterable<Row>): NbaInjuryRow[] {
   const out: NbaInjuryRow[] = [];
+  let seen = 0;
   for (const r of rows) {
+    if (seen++ === 0) requireColumns("the NBA injury file (sportsdataverse)", r, NBA_INJURY_COLUMNS);
     const asOf = day(r.as_of_date);
     const athleteId = r.athlete_id;
     if (!asOf || !athleteId) continue;
@@ -55,6 +64,7 @@ export function parseNbaInjuries(rows: Iterable<Row>): NbaInjuryRow[] {
       comment: r.short_comment || undefined,
     });
   }
+  requireSomeRows("the NBA injury file (sportsdataverse)", seen, out.length);
   return out;
 }
 

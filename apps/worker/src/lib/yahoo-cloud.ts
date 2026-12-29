@@ -16,7 +16,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { type Db, type SessionCheck, leagues, loadBrowserSession, recordSessionCheck, saveRefreshedSession } from "@fa/db";
-import { type ExecuteReport, type PassContext, type PassResult, PageUnavailableError, ProviderUnavailableError, TabYahooBrowser, type YahooBrowser, isSignInPage, lostSignInCookies, moveSummaries, openSession, outcomePushes, planWeek, readPass, runPass, sealSession, teamPageUrl } from "@fa/connector-yahoo";
+import { type ExecuteReport, type PassContext, type PassResult, PageUnavailableError, ProviderUnavailableError, TabYahooBrowser, type YahooBrowser, isSignInPage, lostSignInCookies, moveSummaries, openSession, outcomePushes, passWeek, readPass, runPass, sealSession, teamPageUrl } from "@fa/connector-yahoo";
 import type { PlayerIndex } from "@fa/players";
 import type { Ruleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
@@ -39,6 +39,8 @@ export interface CloudPassInput {
   ruleset: Ruleset;
   index: PlayerIndex;
   teams: number[];
+  /** The schedule's upcoming week, for a season with no plan yet (`PassContext.scheduleWeek`, audit BUG-067). */
+  scheduleWeek?: () => Promise<number | undefined>;
   /** No move starts after this (the task's platform time limit, with room for a move to finish). */
   deadline?: Date;
   /**
@@ -183,10 +185,11 @@ export async function cloudPass(input: CloudPassInput): Promise<CloudPassResult>
       const ctx: PassContext = {
         db, browser: cloudPages(browser, signIn), leagueId: input.leagueId, ref, season: input.season, ruleset: input.ruleset, index: input.index, teams: input.teams, holder: input.holder,
         actor: "executor:yahoo-cloud", loginBlocks: false, ready: () => session.fresh(), deadline: input.deadline, log: input.log, error: input.error,
+        ...(input.scheduleWeek ? { scheduleWeek: input.scheduleWeek } : {}),
       };
       if (input.mode === "read") {
-        const week = input.week ?? (await planWeek(db, input.leagueId, input.season));
-        if (!week) return { outcome: "skipped", reason: "no week given and no plan recorded yet" };
+        const week = input.week ?? (await passWeek(ctx));
+        if (!week) return { outcome: "skipped", reason: "no week given, no plan recorded this season and no game ahead on the schedule" };
         pass = await readPass(ctx, week);
       } else {
         pass = await runPass(ctx, { week: input.week, reimportHours: 6, report, onMovesDone: tellAboutMoves });

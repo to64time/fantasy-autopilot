@@ -981,7 +981,8 @@ function buyerTeam(input: BrainstormInput, team: BrainstormTeam): BuyerTeam {
   const cap = input.cap;
   const owned = team.picks.filter((p) => p.pick).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
   const start = cap ? Number(cap.season.slice(0, 4)) : 0;
-  const before = cap?.picks.stepien ? new Set(stepienGaps(cap, owned).map((g) => g[0])) : undefined;
+  // The day's horizon (audit BUG-058): from June 1 of the next draft's year, a draft later.
+  const before = cap?.picks.stepien ? new Set(stepienGaps(cap, owned, input.date).map((g) => g[0])) : undefined;
   const picks = team.picks
     .filter((p) => p.pick)
     .map((p) => {
@@ -990,7 +991,7 @@ function buyerTeam(input: BrainstormInput, team: BrainstormTeam): BuyerTeam {
       if (cap && k.year > start + cap.picks.yearsOut) locked = "too-far";
       else if (cap && before && k.round === 1) {
         const after = owned.filter((o) => !(o.year === k.year && o.round === k.round && o.from === k.from));
-        if (stepienGaps(cap, after).some((g) => !before.has(g[0]))) locked = "stepien";
+        if (stepienGaps(cap, after, input.date).some((g) => !before.has(g[0]))) locked = "stepien";
       }
       return { id: p.id, name: p.name, year: k.year, round: k.round, ...(locked ? { locked } : {}) };
     })

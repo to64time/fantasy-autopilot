@@ -171,6 +171,8 @@ export const dailyPlanner = schedules.task({
       // lock check or cloud read is booked, and its schedule is not read for it. From August on Kyle hears once a season
       // that it is still paused, so a new season does not start with nothing booked and nothing said.
       const nflLeagues: typeof leagueList = [];
+      // Kept in the heartbeat: an Unpause later today starts the planner again for the day's runs (lib/planner-retry.ts).
+      const pausedLeagues: string[] = [];
       for (const l of leagueList) {
         if (l.sport !== "nfl") continue;
         let off: Awaited<ReturnType<typeof ownLeaguePause>>;
@@ -183,6 +185,7 @@ export const dailyPlanner = schedules.task({
           nflLeagues.push(l);
           continue;
         }
+        pausedLeagues.push(l.id);
         logger.info("league paused: no NFL runs booked", { league: l.id, reason: off.reason, since: off.createdAt.toISOString() });
         const reminder = pausedSeasonReminder(l.id, off, now, env.timezone());
         if (reminder) await deliverOnce(db, { leagueId: l.id, key: reminder.key, message: reminder.message }, (m) => push(db, { leagueId: l.id, group: "intel", kind: "season-paused", path: `/l/${l.id}/settings` }, { ntfy: { topic: env.ntfyTopic(), title: m.title, body: m.body, priority: m.priority, tags: m.tags } }, { warn: (w, d) => logger.warn(w, d) })).catch((e: unknown) => logger.warn("still-paused push not sent", { league: l.id, error: (e as Error).message }));
@@ -281,7 +284,7 @@ export const dailyPlanner = schedules.task({
         }
       }
       // The watchdog's record of what was booked (lib/watchdog.ts): a run missing from it, or a run that never finishes, is told.
-      await recordHeartbeat(db, { task: "daily-planner", now, tz: env.timezone(), booked, errors, outcome: errors.length ? "booked with errors" : "booked" }, { warn: (m, d) => logger.warn(m, d) });
+      await recordHeartbeat(db, { task: "daily-planner", now, tz: env.timezone(), booked, errors, ...(pausedLeagues.length ? { paused: pausedLeagues } : {}), outcome: errors.length ? "booked with errors" : "booked" }, { warn: (m, d) => logger.warn(m, d) });
       // Bookings are idempotent, so a run with errors is retried by the platform (2 attempts); the watchdog reads only the
       // newest heartbeat's errors, so an error a retry fixed is never told.
       if (errors.length) throw new Error(`daily-planner: ${errors.length} booking error(s): ${errors.map((e) => e.message).join("; ")}`);

@@ -1384,3 +1384,19 @@ Kept verbatim so nothing of the old wording is lost.
   this repo's runs are free while it is public and asks no session to stop. Replaces, while the repo is public, Dec 10's
   "no CI on pull requests". `.github/workflows/ci.yml`; CLAUDE.md → Hard rules 8 and Commands → CI;
   `docs/RULES-IN-DETAIL.md` → Commands → CI.
+
+**Dec 28** (Mon, 5:03 PM PST; the project chat, carried to the thread "Fix Hawks offseason and HypeSeason bugs")
+- "fix it all pleaase", of the Dec 27 audit (77 findings). The coordinator told him each of its section 5 questions goes
+  with the audit's recommended option unless he says otherwise; he has not answered one by one. For batches 6 (the
+  Hawks' 2027 offseason) and 7 (HypeSeason's next season) that is three, each easy to change:
+  - BUG-047 (question 11, option a): **from July 1 the Hawks' jobs plan the new season**, with an empty schedule, box
+    scores, injury file and depth charts while none of its games has tipped off and its files are not out, and last
+    season's rosters standing in; the plan's text says so. `apps/worker/src/lib/hawks.ts` `loadHawksSources`.
+  - BUG-044 (question 9, option a): **a newer plan's HypeSeason lineup closes the week's older lineup still waiting on
+    him**, as the Hawks and the NFL auto path already do; never one he built or answered himself, never an approved one.
+    `docs/RULES-IN-DETAIL.md` → HypeSeason.
+  - BUG-068 (question 14, option a): **an Unpause after 4 AM books that day's runs**: within 15 minutes the planner runs
+    again for a league it skipped as paused that morning. `docs/RULES-IN-DETAIL.md` → HypeSeason.
+- Settled from the CBA without him (the audit's note): the sign-and-trade check's "over the first apron" means above
+  $209,015,000 (the Salary Bands table starts Tax Apron #1 at $209,015,001), so a payroll of exactly that is under it
+  (BUG-010).

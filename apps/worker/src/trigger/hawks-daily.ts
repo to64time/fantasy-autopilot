@@ -342,7 +342,7 @@ export async function runHawksDaily(opts: { reason: string; date?: string } = { 
           continue;
         }
         try {
-          odds.push(hawksMatchup(roster, o.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod, ...(o.rosterNote ? { rosterNote: o.rosterNote } : {}) }));
+          odds.push(hawksMatchup(roster, o.roster, sources, fit, date, { crosswalk, aliases, period: matchupPeriod, now, tagSince: tags?.since, tagsFrom: tags?.from, ...(o.rosterNote ? { rosterNote: o.rosterNote } : {}) }));
         } catch (e) {
           logger.warn("hawks matchup skipped", { opponentId: o.id, error: (e as Error).message });
         }

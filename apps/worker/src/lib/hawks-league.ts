@@ -318,7 +318,11 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const date = easternDay(deps.now);
   const { ruleset, fit, crosswalk, aliases, dynastyFit } = hawksConfig();
   const calendar = parseHawksCalendar(JSON.parse(readFileSync(repoFile("leagues/hawks/calendar.json"), "utf8")));
-  // Every Fantrax read in one Browserless connection, closed before the downloads (Browserless bills by the 30 s).
+  // The NBA files first (audit BUG-014 of Dec 27): one that fails ends the sweep before a Browserless unit is spent
+  // (with the database's copies standing in where the caller gave one), never after every Fantrax read.
+  const sources = await deps.sources();
+  sources.ruleset = ruleset;
+  // Every Fantrax read in one Browserless connection, closed before the rest (Browserless bills by the 30 s).
   const rosters: FantraxRoster[] = [];
   const failures: HawksLeagueSnapshot["failures"] = [];
   let standings: StandingsRow[] | undefined;
@@ -369,8 +373,6 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   if (poolFirst !== undefined && !(await rawPoolKeptSince(db, new Date(deps.now.getTime() - 7 * 86_400_000)))) {
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "fantrax-players", periodKey: date, fetchedAt: deps.now, payload: { verified: false, read: pool?.length ?? 0, truncated: poolCut !== undefined, response: trimPlayerPool(poolFirst) } });
   }
-  const sources = await deps.sources();
-  sources.ruleset = ruleset;
   // ESPN's headline news for Kyle's players (one Browserless connection), before the board reads it.
   let espnNote: string | undefined;
   if (deps.espnNews) {
@@ -443,7 +445,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     // The league's size from Fantrax's team list: a night with rosters that failed gives a map marked partial (audit BUG-131).
     leagueSize: rosters[0]!.teams.length,
     pickValues: (p, ownerRank) => pickWindowValues(dynastyFit, p, currentSeason, ownerRank),
-    ...(ruleset.cap ? { stepien: (picks) => stepienGaps(ruleset.cap!, picks) } : {}),
+    // The day's horizon (audit BUG-058): from June 1 of the next draft's year, a draft later.
+    ...(ruleset.cap ? { stepien: (picks) => stepienGaps(ruleset.cap!, picks, date) } : {}),
   });
 
   // The Capologist's check from the latest FODS read, when there is one; else every idea is "salaries unchecked".

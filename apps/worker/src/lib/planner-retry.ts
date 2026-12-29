@@ -24,6 +24,8 @@ export interface PlannerBeat {
   at: Date;
   outcome?: string;
   errors?: HeartbeatPayload["errors"];
+  /** The NFL leagues that run booked nothing for, each paused as a whole. */
+  paused?: string[];
 }
 
 export type PlannerRetry =
@@ -59,7 +61,7 @@ export async function plannerBeats(db: Db, now: Date, tz: string): Promise<{ bea
     .where(and(eq(snapshots.kind, HEARTBEAT_KIND), inArray(snapshots.source, [`worker:${PLANNER_TASK}`, `worker:${PLANNER_RETRY_TASK}`]), eq(snapshots.periodKey, localParts(now, tz).date)));
   const beats = rows.map((r) => {
     const p = r.payload as HeartbeatPayload;
-    return { task: p.task, at: r.at, ...(p.outcome ? { outcome: p.outcome } : {}), ...(p.errors ? { errors: p.errors } : {}), booked: p.booked?.length ?? 0 };
+    return { task: p.task, at: r.at, ...(p.outcome ? { outcome: p.outcome } : {}), ...(p.errors ? { errors: p.errors } : {}), ...(p.paused?.length ? { paused: p.paused } : {}), booked: p.booked?.length ?? 0 };
   });
   const newest = beats.filter((b) => b.task === PLANNER_TASK).sort((a, b) => b.at.getTime() - a.at.getTime())[0];
   return { beats, bookedByNewest: newest?.booked ?? 0 };
@@ -84,4 +86,38 @@ export async function healPlanner(
     await deps.recovered(verdict.recovered);
   }
   return verdict;
+}
+
+/**
+ * Unpause mid-day books the day's runs (audit BUG-068, Kyle's answer by the audit's option (a), Dec 28 2026): the 4 AM
+ * planner books nothing for an NFL league paused as a whole, and an Unpause after it used to take effect only the next
+ * day. Pure over today's planner heartbeats: the leagues the newest planner run skipped as paused that are no longer
+ * paused, and the key that starts the planner once for them (a re-run books nothing twice and skips what is past). The
+ * re-run's own heartbeat no longer lists them, so the day is booked once.
+ */
+export function unpausedSincePlanner(beats: readonly PlannerBeat[], stillPaused: ReadonlySet<string>, now: Date, tz: string): { leagues: string[]; idempotencyKey: string } | undefined {
+  const newest = beats.filter((b) => b.task === PLANNER_TASK).sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+  const leagues = (newest?.paused ?? []).filter((id) => !stillPaused.has(id));
+  if (!newest || !leagues.length) return undefined;
+  return { leagues, idempotencyKey: `${PLANNER_TASK}-unpaused|${localParts(now, tz).date}|${newest.at.toISOString()}` };
+}
+
+/**
+ * One dispatcher pass: start the planner again when a league it skipped as paused today was unpaused since. `paused`
+ * says whether a league is still paused as a whole (`ownLeaguePause`); `start` triggers with the key, so two passes
+ * start it once. Records no retry heartbeat: this is not a failure, and the run's own heartbeat closes it.
+ */
+export async function rebookUnpaused(
+  db: Db,
+  deps: { now: Date; tz: string; paused: (leagueId: string) => Promise<boolean>; start: (idempotencyKey: string) => Promise<void> },
+): Promise<{ leagues: string[] } | undefined> {
+  const { beats } = await plannerBeats(db, deps.now, deps.tz);
+  const skipped = [...new Set(beats.filter((b) => b.task === PLANNER_TASK).flatMap((b) => b.paused ?? []))];
+  if (!skipped.length) return undefined;
+  const still = new Set<string>();
+  for (const id of skipped) if (await deps.paused(id)) still.add(id);
+  const due = unpausedSincePlanner(beats, still, deps.now, deps.tz);
+  if (!due) return undefined;
+  await deps.start(due.idempotencyKey);
+  return { leagues: due.leagues };
 }

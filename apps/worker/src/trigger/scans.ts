@@ -4,11 +4,12 @@
  * league, which builds a fresh plan from the latest roster read and the free feeds (no Yahoo visit, nothing in the
  * ledger), stores what each scan finds and pushes the new findings. 8 of the free plan's 10 schedules. Each pass also
  * sends the pushes the quiet hours held once 7 AM has come (`releaseHeld`), the fallback for the 7 AM `notify-release` run,
- * and runs the watchdog (`lib/watchdog.ts`: a booked run that did not finish is told), and starts Gwinnett's draft day
- * board when it is due (`lib/baseball-draft.ts`).
+ * and runs the watchdog (`lib/watchdog.ts`: a booked run that did not finish is told), starts the planner again for an
+ * NFL league unpaused after 4 AM (`lib/planner-retry.ts`), and starts Gwinnett's draft day board when it is due
+ * (`lib/baseball-draft.ts`).
  */
 import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
-import { BROWSERLESS_BUDGET_KIND, DISPATCH_TASK, browserlessMonth, browserlessWarning, closeJobsStopped, openPostgres, raiseException, readRegistry, stalePendingReads } from "@fa/db";
+import { BROWSERLESS_BUDGET_KIND, DISPATCH_TASK, browserlessMonth, browserlessWarning, closeJobsStopped, openPostgres, ownLeaguePause, raiseException, readRegistry, stalePendingReads } from "@fa/db";
 import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, timedGames } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { planWeek } from "@fa/planner";
@@ -19,7 +20,7 @@ import { databaseDown, push, pushDirect, releaseHeld, sendEverywhere } from "../
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
 import { recordHeartbeat, runWatchdog } from "../lib/watchdog";
-import { PLANNER_TASK, healPlanner } from "../lib/planner-retry";
+import { PLANNER_TASK, healPlanner, rebookUnpaused } from "../lib/planner-retry";
 import { executorSweep, waitingMoves } from "../lib/executor-sweep";
 import { EXECUTE_NOW_PRIORITY, HAWKS_EXECUTE_NOW } from "./hawks-daily";
 import { BASEBALL_DRAFT_TASK, startBaseballDraftIfDue } from "../lib/baseball-draft";
@@ -162,6 +163,20 @@ export const scansDispatch = schedules.task({
         if (healed.retry) logger.warn("started the planner again", { attempt: healed.attempt, why: healed.why });
       } catch (e) {
         logger.warn("planner self-heal not run", { error: (e as Error).message });
+      }
+      // An NFL league unpaused after the 4 AM planner skipped it (audit BUG-068): the planner runs again for today's runs.
+      try {
+        const rebooked = await rebookUnpaused(db, {
+          now,
+          tz: env.timezone(),
+          paused: async (leagueId) => !!(await ownLeaguePause(db, leagueId)),
+          start: async (key) => {
+            await tasks.trigger(PLANNER_TASK, {}, { idempotencyKey: await idempotencyKeys.create(key, { scope: "global" }) });
+          },
+        });
+        if (rebooked) logger.info("league unpaused since the planner: started it again for today's runs", rebooked);
+      } catch (e) {
+        logger.warn("unpaused leagues not re-booked", { error: (e as Error).message });
       }
       // The Browserless meter (audit R-05; `@fa/db` browserless-use.ts): one notice and one push when the month's use,
       // by the jobs' own count, passes 70%, and one at 90%. Never fails the pass.

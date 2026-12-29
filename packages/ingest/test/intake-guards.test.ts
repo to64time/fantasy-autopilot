@@ -7,16 +7,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  HttpStatusError,
   SOURCES,
   SourceShapeError,
   assertTermsChecked,
   bodyProblem,
   fetchBytes,
   fetchText,
+  isNotFound,
   kickoffOf,
   parseCsv,
   parseGames,
   parseInjuries,
+  parseNbaDepthCharts,
+  parseNbaInjuries,
   parseNbaPlayerBox,
   parseNbaSchedule,
   redactUrl,
@@ -99,7 +103,11 @@ describe("fetchText: what counts as the source's data (R-26)", () => {
     }
     calls = 0;
     answers = [new Response("x", { status: 404 })];
-    await expect(fetchText(schedule(), opts({ maxAgeMs: 0 }))).rejects.toThrow(/-> 404/);
+    const missing = await fetchText(schedule(), opts({ maxAgeMs: 0 })).catch((e: unknown) => e);
+    expect(missing).toBeInstanceOf(HttpStatusError);
+    expect((missing as Error).message).toMatch(/-> 404/);
+    // A 404 is told apart (a new season's file not published yet, audit BUG-047); a 5xx after the retry is not one.
+    expect(isNotFound(missing)).toBe(true);
     expect(calls).toBe(1);
     calls = 0;
     answers = [new Response("", { status: 200 })];
@@ -110,6 +118,26 @@ describe("fetchText: what counts as the source's data (R-26)", () => {
     answers = [new Response("x", { status: 500 }), new Response("x", { status: 502 })];
     await expect(fetchText(schedule(), opts({ maxAgeMs: 0 }))).rejects.toThrow(/-> 502/);
     expect(calls).toBe(2);
+  });
+
+  it("fetchBytes retries once on a network error, a 5xx or a 429, as fetchText does, and keeps a 404's status (audit BUG-014)", async () => {
+    const parquet = SOURCES.sdvNbaInjuries.url({ season: 2027 });
+    const bytes = new Uint8Array([80, 65, 82, 49]);
+    for (const first of [new Error("socket hang up"), new Response("x", { status: 503 }), new Response("slow down", { status: 429 })]) {
+      calls = 0;
+      answers = [first, new Response(bytes, { status: 200 })];
+      expect((await fetchBytes(parquet, { retryDelayMs: 0 })).bytes).toEqual(bytes);
+      expect(calls).toBe(2);
+    }
+    calls = 0;
+    answers = [new Response("x", { status: 500 }), new Response("x", { status: 502 })];
+    await expect(fetchBytes(parquet, { retryDelayMs: 0 })).rejects.toThrow(/-> 502/);
+    expect(calls).toBe(2);
+    calls = 0;
+    answers = [new Response("x", { status: 404 })];
+    const missing = await fetchBytes(parquet, { retryDelayMs: 0 }).catch((e: unknown) => e);
+    expect(isNotFound(missing)).toBe(true);
+    expect(calls).toBe(1);
   });
 
   it("falls back to the cached copy inside the stale limit, marked stale with its own time; never past it", async () => {
@@ -257,6 +285,18 @@ describe("files that do not have their parser's shape (R-28)", () => {
     expect(() => parseGames(parseCsv(`${GAMES_HEAD}\nx,twenty,REG,1,2026-09-09,13:00,NE,SEA\n`))).toThrow(/1 row, none of them readable/);
     expect(() => parseInjuries(parseCsv(`${INJ_HEAD}\n2026,one,00-1,NE,QB,A,Out,\n`))).toThrow(SourceShapeError);
     expect(() => parseNbaSchedule(parseCsv("id,date,home_id,away_id\n1,not a date,1,2\n"))).toThrow(SourceShapeError);
+  });
+  it("the NBA injury and depth files check their columns and rows too (audit BUG-070: a rename emptied them silently)", () => {
+    expect(() => parseNbaInjuries([{ asof_date: "2026-12-28", athlete_id: "1", status: "Out" }])).toThrow(/NBA injury file.*missing column as_of_date/);
+    expect(() => parseNbaInjuries([{ as_of_date: "2026-12-28", player_id: "1", status: "Out" }])).toThrow(/missing column athlete_id/);
+    expect(() => parseNbaInjuries([{ as_of_date: "2026-12-28", athlete_id: "1", injury_status: "Out" }])).toThrow(/missing column detail_fantasy_status or status/);
+    expect(() => parseNbaInjuries([{ as_of_date: "not a day", athlete_id: "1", status: "Out" }])).toThrow(/1 row, none of them readable/);
+    expect(parseNbaInjuries([{ as_of_date: "2026-12-28", athlete_id: "1", status: "Out" }])).toMatchObject([{ asOf: "2026-12-28", athleteId: "1", fantasyStatus: "OUT" }]);
+    expect(() => parseNbaDepthCharts([{ as_of_date: "2026-12-28", athlete_id: "1", rank: "1" }])).toThrow(/NBA depth charts.*missing column depth_rank/);
+    expect(() => parseNbaDepthCharts([{ as_of_date: "2026-12-28", athlete_id: "1", depth_rank: "first" }])).toThrow(SourceShapeError);
+    expect(parseNbaDepthCharts([{ as_of_date: "2026-12-28", athlete_id: "1", depth_rank: "1", position_abbreviation: "pg" }])).toMatchObject([{ rank: 1, position: "PG" }]);
+    expect(parseNbaInjuries([])).toEqual([]);
+    expect(parseNbaDepthCharts([])).toEqual([]);
   });
   it("a file with a header and no rows is allowed (injuries before week 1), as is a season filter that matches nothing", () => {
     expect(parseInjuries(parseCsv(`${INJ_HEAD}\n`))).toEqual([]);
