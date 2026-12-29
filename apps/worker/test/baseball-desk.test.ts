@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LoginRequiredError, RecordedBrowser, baseballUrls } from "@fa/connector-fods";
-import { exceptions, snapshots } from "@fa/db";
+import { leagues, exceptions, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { BASEBALL_DESK_KIND, BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDesk, type BaseballDeskRead } from "@fa/planner/mlb-desk";
 import { and, eq, isNull } from "drizzle-orm";
@@ -119,6 +119,8 @@ describe("the baseball desk run", () => {
 
   it("a sign-in stop is one exception and one push, closed by the next good read", async () => {
     const { db, close, pushes, notify } = await setup();
+    // FODS's sign-in hold is filed under the Hawks, as the reads' own.
+    await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
     const stopped = new Browser(pages());
     stopped.get = async (url: string) => {
       throw new LoginRequiredError(url);
@@ -135,10 +137,16 @@ describe("the baseball desk run", () => {
     expect((await fail()).raised).toBe(false);
     expect(pushes.map((p) => p.title)).toEqual(["Baseball desk: the FODS read stopped"]);
     expect(pushes[0]!.body).toContain("the stored FODS login");
+    // It opens FODS's sign-in hold too (audit BUG-027), and the push no longer says nothing else is affected.
+    expect(pushes[0]!.body).toMatch(/Gwinnett's bids, raises and watch passes use the last good desk read/);
+    expect(pushes[0]!.body).not.toMatch(/Nothing else is affected/);
+    expect(await db.select().from(exceptions).where(and(eq(exceptions.kind, "fods-login-required"), eq(exceptions.status, "open")))).toHaveLength(1);
     expect(await db.select().from(snapshots).where(isNull(snapshots.leagueId))).toEqual([]);
     await runBaseballDesk(db, { now: new Date("2026-12-12T16:30:00Z"), openFods: () => new Browser(pages()), notify, config, rosters: false });
     const open = await db.select().from(exceptions).where(and(eq(exceptions.kind, BASEBALL_DESK_EXCEPTION), eq(exceptions.status, "open")));
     expect(open).toEqual([]);
+    // FODS let the desk in: the hold the stop opened closes with it.
+    expect(await db.select().from(exceptions).where(and(eq(exceptions.kind, "fods-login-required"), eq(exceptions.status, "open")))).toEqual([]);
     await close();
   });
 
