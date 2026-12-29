@@ -19,7 +19,7 @@
  *
  * Never an extension, a tender, a MiLB signing or a commissioner control: the write gate refuses them.
  */
-import { FODS_LOGIN_REQUIRED, type FodsSignInNotice, fodsLogin, noteFodsSignIn } from "./fods-session";
+import { FODS_LOGIN_REQUIRED, type FodsSignInNotice, fodsLogin, noteFodsSignIn, openFodsSignInSince } from "./fods-session";
 import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { readFileSync } from "node:fs";
 import { type BaseballBidResult, type BaseballFreeAgentRow, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, FREE_AGENT_LIST_PAGES, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballFreeAgentList, readBaseballPendingBids, readBaseballPlayer, scrubLogin, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
@@ -227,7 +227,7 @@ async function movesSignInStop(db: Db, e: unknown, deps: BaseballMovesDeps, day:
   if (!first) return { skipped, signIn: true, recorded: [], pushed: 0 };
   try {
     await deps.notify({
-      title: "Gwinnett: no bids planned yet today",
+      title: NO_BIDS_TITLE,
       body: `FODS asked for a sign-in, so this morning's moves run read nothing: no bid, raise or restructure is planned, and the bid watch's passes wait. A bid you approved waits too. ${hold?.created ? hold.body : "The \"FODS needs a sign-in\" item on the to-do says what clears it."} The run starts again by itself once the sign-in is cleared.`,
       mode: "info",
     });
@@ -537,6 +537,23 @@ export async function recordOffseasonMoves(db: Db, plan: OffseasonMovesPlan, out
   return { recorded, pushed, expiresAt };
 }
 
+export const NO_BIDS_TITLE = "Gwinnett: no bids planned yet today";
+
+/**
+ * The push of a run with no usable desk read (audit BUG-031): a desk read that comes in later today (the desk's last try
+ * in the 11 AM hour PT, or one started from the site) still starts the day's run, so the push never says "tomorrow"
+ * alone; an open FODS sign-in hold, when there is one, is named as the cause and how to clear it.
+ */
+export function noBidsBody(skipped: string, signInSince?: Date): string {
+  const cause = signInSince ? `FODS's sign-in has been on hold since ${ptTime(signInSince.toISOString())}, so the desk could not read it` : "the desk's morning read of FODS missed it";
+  const clear = signInSince ? " Resolve the open \"FODS needs a sign-in\" exception on the site's Exceptions page and the desk's next try signs in again." : "";
+  return (
+    `${skipped[0]!.toUpperCase()}${skipped.slice(1)} (${cause}), so no bid, raise or restructure is planned yet and the bid watch's passes wait. ` +
+    `A bid you approved waits too, until a read has the payroll.${clear} ` +
+    `If the desk's read comes in later today (its last try is in the 11 AM hour PT), the moves run then; if not, the desk reads FODS again tomorrow morning.`
+  );
+}
+
 /** The morning's moves run (see the module's header). */
 export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise<BaseballMovesResult> {
   const { now } = deps;
@@ -557,7 +574,7 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
     const skipped = `no desk read of the last ${DESK_MAX_AGE_MS / 3_600_000} hours has Gwinnett's roster page with its ${plan.season} payroll`;
     let pushed = 0;
     try {
-      await deps.notify({ title: "Gwinnett: no bids planned today", body: `${skipped[0]!.toUpperCase()}${skipped.slice(1)} (the desk's morning read of FODS missed it), so no bid, raise or restructure is planned and the bid watch's passes wait. A bid you approved waits too, until a read has the payroll. The desk reads FODS again tomorrow morning.`, mode: "info" });
+      await deps.notify({ title: NO_BIDS_TITLE, body: noBidsBody(skipped, await openFodsSignInSince(db)), mode: "info" });
       pushed = 1;
     } catch (e) {
       deps.warn?.("baseball moves: the push failed", { error: (e as Error).message });

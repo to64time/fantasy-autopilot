@@ -67,6 +67,8 @@ export const gwinnettLineup = task({
         {
           task: GWINNETT_LINEUP_TASK,
           leagueId: GWINNETT,
+          // The planner's late booking counts only a morning run's heartbeat (audit BUG-069).
+          kind,
           ...(payload?.reason ? { reason: payload.reason } : {}),
           outcome: b.outcome,
           ...(b.booked?.length ? { booked: b.booked.map((x): BookedRun => ({ league: GWINNETT, task: GWINNETT_LINEUP_TASK, at: x.at, reason: x.reason })) } : {}),

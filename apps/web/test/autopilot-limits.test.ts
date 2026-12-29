@@ -8,7 +8,9 @@ import frontOffice from "../../../leagues/hawks/front-office.json" with { type: 
 import registry from "../../../leagues/leagues.json" with { type: "json" };
 import manifest, { APP_START_LEAGUE } from "../app/manifest";
 import { NOT_ENFORCED } from "@fa/autopilot";
-import { gLeagueLimitsLine, notEnforcedLines } from "../lib/autopilot-limits";
+import baseballRuleset from "../../../leagues/baseball/ruleset.v1.json" with { type: "json" };
+import baseballLineups from "../../../leagues/baseball/lineups.json" with { type: "json" };
+import { gLeagueLimitsLine, gwinnettLineupWords, notEnforcedLines } from "../lib/autopilot-limits";
 import { tabOrder } from "../lib/today";
 
 describe("gLeagueLimitsLine", () => {
@@ -37,5 +39,21 @@ describe("notEnforcedLines (audit H-03)", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/^hypeseason addDropsPerWeek \(2\): not enforced/);
     expect(notEnforcedLines({ hawks: { limits: { autoMovesPerDay: 3 } } }, NOT_ENFORCED)).toEqual([]);
+  });
+});
+
+describe("Gwinnett's lineups on the site (audit BUG-032)", () => {
+  it("show Approve, not a green Auto, while the worker's gate holds each save, from the same two files", () => {
+    const words = gwinnettLineupWords(baseballRuleset, baseballLineups);
+    expect(policyFile.leagues.gwinnett.tiers.set_lineup).toBe("auto");
+    if (baseballRuleset.status !== "accepted" && !baseballLineups.gameDayCapture) {
+      expect(words.tier).toBe("Approve (until the ruleset is accepted and a game-day page is captured)");
+      expect(words.note).toMatch(/^Held for now: every lineup waits for your Approve until the ruleset is accepted and a game-day page is captured/);
+      expect(words.firstRun).toMatch(/until the ruleset is accepted and a game-day page is captured, waits for your Approve/);
+    }
+    const open = gwinnettLineupWords({ status: "accepted" }, { gameDayCapture: "fixtures/baseball/fods/lineup-game-day.html" });
+    expect(open.tier).toBeUndefined();
+    expect(open.note).toBeUndefined();
+    expect(open.firstRun).toBe("Each run saves the best lineup on FODS by itself and the push lists what changed.");
   });
 });

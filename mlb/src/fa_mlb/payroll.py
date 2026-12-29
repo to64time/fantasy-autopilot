@@ -54,7 +54,7 @@ from . import league as LG
 from . import value as V
 from .fods import _keys
 from .money import Money, load_inputs, offenses
-from .report import Run
+from .report import Run, model_inputs
 
 GWINNETT = "Gwinnett Stripers"
 REPO = Path(__file__).resolve().parents[3]
@@ -887,7 +887,8 @@ def summary(run: Run, b: dict) -> dict:
     base = b["baseline"]
     return {
         "model": MODEL, "season": b["season"], "today": b["today"], "variant": run.variant,
-        "playing_time": ",".join(sorted({p.proj.pt_model for p in run.players if p.proj and p.proj.pt_model})) or "marcel",
+        # The run's projection inputs, as the values summary records them (audit BUG-072).
+        **model_inputs(run),
         "price_per_par": round(run.price["per_par"]), "market": b["market"],
         "contract_changes_applied": b["changed"],
         "money_as_is": b["money"]["as_is"][base], "money_planned": b["money"]["planned"][base],
@@ -920,11 +921,16 @@ def fixture(run: Run, b: dict) -> dict:
             x["salary"] = {str(y): m(v) for y, v in d.salary.items()}
         deals.append(x)
     plan = b["plan"]
+    inputs = model_inputs(run)
     return {
         "season": b["season"], "years": yrs, "modelDate": b["today"], "model": MODEL,
-        "source": f"fa-mlb money ({run.variant} scoring, playing time "
-                  + (",".join(sorted({p.proj.pt_model for p in run.players if p.proj and p.proj.pt_model})) or "marcel")
+        "source": f"fa-mlb money ({run.variant} scoring, playing time {inputs['playing_time']}"
+                  + (f", rates {' + '.join(inputs['rate_models'])}" if inputs["rate_models"] else "")
+                  + (f", replacement from {inputs['replacement_source']}" if inputs["replacement_source"] else "")
+                  + f", later seasons aged by {inputs['later_aging']}"
                   + "): mlb/src/fa_mlb/payroll.py, docs/BASEBALL-MONEY.md",
+        # The same record as a table (audit BUG-072), so two runs priced apart show which input differed.
+        "inputs": inputs,
         "baseline": b["baseline"],
         "readings": {k: {"label": r.label, "line": {str(y): r.line_at(y) for y in yrs},
                          "minimum": {str(y): r.min_at(y) for y in yrs}} for k, r in b["readings"].items()},

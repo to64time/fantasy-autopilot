@@ -1,3 +1,6 @@
+import baseballRuleset from "../../../leagues/baseball/ruleset.v1.json" with { type: "json" };
+import baseballLineups from "../../../leagues/baseball/lineups.json" with { type: "json" };
+import { gwinnettLineupWords } from "@/lib/autopilot-limits";
 import { latestSnapshot } from "@/lib/data";
 import { when } from "@/lib/format";
 
@@ -39,7 +42,7 @@ export async function GwinnettLineup({ leagueId }: { leagueId: string }) {
     return (
       <section className="card stack-sm">
         <h2 className="eyebrow">Lineup</h2>
-        <p>No lineup run yet. The first is on MLB&apos;s opening day (Mar 24, 2027) at 8:30 AM PT; after that each game day, plus a run 40 minutes before the later slates. Each run saves the best lineup on FODS by itself and the push lists what changed.</p>
+        <p>No lineup run yet. The first is on MLB&apos;s opening day (Mar 24, 2027) at 8:30 AM PT; after that each game day, plus a run 40 minutes before the later slates. {gwinnettLineupWords(baseballRuleset, baseballLineups).firstRun}</p>
       </section>
     );
   }

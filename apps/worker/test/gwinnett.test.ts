@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BASEBALL_LINEUP_SUBMIT_URL, RecordedBrowser, baseballLineupUrl, baseballUrls, parseBaseballLineupPage, parseBaseballRoster, playerDatabaseUrl } from "@fa/connector-fods";
+import { BASEBALL_LINEUP_SUBMIT_URL, LoginRequiredError, RecordedBrowser, baseballLineupUrl, baseballUrls, parseBaseballLineupPage, parseBaseballRoster, playerDatabaseUrl } from "@fa/connector-fods";
 import { actionEvents, actions, applyDecision, autopilotDecisions, exceptions, leagues, raiseException, resolveException, snapshots, transition } from "@fa/db";
 import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { BAT_COUNT_KEYS, mlbPeopleUrl, mlbTeamSplitsUrl, teamDays, parseMlbSchedule, playableGames, type TeamDay } from "@fa/ingest";
@@ -212,6 +212,36 @@ describe("the morning run", () => {
       expect(lineupSaveAsks({ status: "accepted" }, { gameDayCapture: "fixtures/x.html" })).toEqual([]);
     } finally {
       await close();
+    }
+  });
+
+  it("a newer lineup waiting on Kyle closes the day's older one, and so does one saved by itself (audit BUG-017)", async () => {
+    const { db, close, deps } = await setup();
+    try {
+      const older = (id: string) => ({ id, leagueId: GWINNETT, type: "set_lineup", status: "awaiting_approval", idempotencyKey: id, periodKey: `2026-${DATE}`, payload: { date: DATE, teamId: GWINNETT_TEAM_ID, lineup: [], changes: [] } });
+      await insertActions(db, [older("old-ask"), { ...older("other-day"), periodKey: "2026-2026-12-12" }] as never);
+      const r = await runGwinnettLineup(db, { ...deps, config: { ...cfg, gameDayCapture: null } });
+      expect(r.outcome).toBe("waiting");
+      const status = async (id: string) => (await db.select().from(actions).where(eq(actions.id, id)))[0]!.status;
+      expect(await status("old-ask")).toBe("cancelled");
+      expect(await status("other-day")).toBe("awaiting_approval");
+      const [ev] = await db.select().from(actionEvents).where(and(eq(actionEvents.actionId, "old-ask"), eq(actionEvents.toStatus, "cancelled")));
+      expect(ev!.note).toMatch(/^superseded by .+, a newer lineup for 2026-12-11 waiting on your Approve$/);
+      const [waiting] = await db.select().from(actions).where(and(eq(actions.type, "set_lineup"), eq(actions.status, "awaiting_approval"), eq(actions.periodKey, `2026-${DATE}`)));
+      expect(waiting).toBeDefined();
+    } finally {
+      await close();
+    }
+    // A save by itself closes the one still waiting too: approving it later would save a stale lineup over this one.
+    const auto = await setup();
+    try {
+      const older = { id: "old-ask", leagueId: GWINNETT, type: "set_lineup", status: "awaiting_approval", idempotencyKey: "old-ask", periodKey: `2026-${DATE}`, payload: { date: DATE, teamId: GWINNETT_TEAM_ID, lineup: [], changes: [] } };
+      await insertActions(auto.db, [older] as never);
+      const saved = await runGwinnettLineup(auto.db, auto.deps);
+      expect(saved.outcome).toBe("saved");
+      expect((await auto.db.select().from(actions).where(eq(actions.id, "old-ask")))[0]!.status).toBe("cancelled");
+    } finally {
+      await auto.close();
     }
   });
 
@@ -440,7 +470,7 @@ describe("call-ups", () => {
   };
   const spring: GwinnettLineupConfig = { ...cfg, regularSeason: { start: "2026-12-14", end: "2027-09-26" } };
 
-  it("a spring morning: no lineup, the call-up for Kyle's Approve, and MLB's Opening Day checked", async () => {
+  it("a spring morning: no lineup, who would come up said once and never proposed, and MLB's Opening Day checked (audit BUG-042)", async () => {
     const { db, close, browser, pushes, armed, deps } = await setup();
     try {
       const asked: string[][] = [];
@@ -451,20 +481,26 @@ describe("call-ups", () => {
       });
       expect(asked[0]![0]).toMatch(/^https:\/\/statsapi\.mlb\.com\/api\/v1\/people\?personIds=/);
       expect(browser.posts).toEqual([]);
-      expect(r.callUps).toHaveLength(1);
-      const [row] = await db.select().from(actions).where(eq(actions.id, r.callUps![0]!));
-      expect(row!.type).toBe("roster_move");
-      expect(row!.status).toBe("awaiting_approval");
-      expect((row!.payload as { steps: Array<{ move: string; player: string }> }).steps.map((s) => [s.move, s.player])).toEqual([["option", "Luis Gil"], ["26man", "Brandon Woodruff"]]);
-      expect(armed).toContain(row!.id);
-      expect(pushes.find((p) => p.kind === "gwinnett-call-up")).toMatchObject({ mode: "approve", actionId: row!.id });
+      // In spring MLB's "A" is the 40-man, not the 26-man: nothing is proposed before Opening Day.
+      expect(r.callUps).toEqual([]);
+      expect(await db.select().from(actions).where(eq(actions.type, "roster_move"))).toEqual([]);
+      expect(armed).toEqual([]);
+      const told = pushes.filter((p) => p.kind === "gwinnett-call-up");
+      expect(told).toHaveLength(1);
+      expect(told[0]).toMatchObject({ mode: "info", title: "Gwinnett: 1 would come up on Opening Day" });
+      expect(told[0]!.actionId).toBeUndefined();
+      expect(told[0]!.body).toMatch(/^• Brandon Woodruff is on his club's 40-man and not optioned \(spring: the 26-man is not set yet\)/);
+      expect(told[0]!.body).toMatch(/Nothing is moved before Opening Day \(2026-12-14\)/);
       expect(pushes.find((p) => p.kind === "gwinnett-season-dates")!.body).toMatch(/Opening Day is now 2026-12-21 \(the config says 2026-12-14\)/);
       const [snap] = await db.select().from(snapshots).where(eq(snapshots.kind, GWINNETT_ROSTER_CHECK_KIND));
       const check = snap!.payload as GwinnettRosterCheck;
-      expect(check.note).toMatch(/^1 call-up proposed; on the 26-man but not on an MLB roster: Luis Gil \(minors\)/);
-      // The next morning: the same move is open, so nothing new; the date's exception is told once.
-      const again = await runGwinnettLineup(db, { ...deps, config: spring, fetchJsons: async (urls) => urls.map((url) => ({ url, json: url.includes("/people") ? people : { seasons: [{ regularSeasonStartDate: "2026-12-21" }] } })) });
+      expect(check.callUps).toEqual([]);
+      expect(check.wouldCallUp!.map((i) => i.steps.map((s) => [s.move, s.player]))).toEqual([[["option", "Luis Gil"], ["26man", "Brandon Woodruff"]]]);
+      expect(check.note).toMatch(/^1 would come up on Opening Day \(none proposed before it\); on the 26-man but not on an MLB 40-man in spring: Luis Gil \(optioned or a non-roster invitee\)/);
+      // The next morning: the same list, so no second push; the date's exception is told once.
+      const again = await runGwinnettLineup(db, { ...deps, config: spring, now: new Date(NOW.getTime() + 86_400_000), fetchJsons: async (urls) => urls.map((url) => ({ url, json: url.includes("/people") ? people : { seasons: [{ regularSeasonStartDate: "2026-12-21" }] } })) });
       expect(again.callUps).toEqual([]);
+      expect(pushes.filter((p) => p.kind === "gwinnett-call-up")).toHaveLength(1);
       expect(pushes.filter((p) => p.kind === "gwinnett-season-dates" && p.title === "Gwinnett: MLB's Opening Day moved")).toHaveLength(1);
       // The committed day rates against the committed values (audit H-17): told at most once, whatever their dates.
       expect(pushes.filter((p) => p.kind === "gwinnett-season-dates" && p.title === "Gwinnett: the day rates are older than the values").length).toBeLessThanOrEqual(1);
@@ -613,6 +649,41 @@ describe("the executor", () => {
     }
   });
 
+  it("a FODS sign-in before the first step leaves the row approved for the next pass; one after a step fails it (audit BUG-012)", async () => {
+    const { db, close, browser, deps } = await setup();
+    try {
+      const r = await runGwinnettLineup(db, deps);
+      const id = r.ilMoves![0]!;
+      await transition(db, { actionId: id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+      // FODS's sign-in hold is one exception for both sides of the site, raised on the Hawks' league.
+      await db.insert(leagues).values({ id: "hawks", name: "Atlanta Hawks", sport: "nba", platform: "fantrax", settings: {} as never });
+      const first = await executeGwinnettSubmitted(db, { browser: () => browser, now: NOW, config: cfg, move: async () => { throw new LoginRequiredError("https://frontofficedynastysports.com/login"); } });
+      expect(first[0]).toMatchObject({ actionId: id, outcome: "skipped" });
+      expect(first[0]!.fodsSignIn).toMatchObject({ created: true });
+      const [row] = await db.select().from(actions).where(eq(actions.id, id));
+      expect(row!.status).toBe("submitted");
+      expect((await db.select().from(exceptions)).map((e) => e.kind)).toContain("fods-login-required");
+      // After one step was made, the row never runs its first steps again: it fails, held behind an exception.
+      let n = 0;
+      const second = await executeGwinnettSubmitted(db, {
+        browser: () => browser,
+        now: NOW,
+        config: cfg,
+        move: async () => {
+          if (++n === 1) return { outcome: "confirmed", url: "x", player: "Nathan Lukes", from: "Active", to: "IL", verifiedAt: NOW };
+          throw new Error("Browserless closed the session");
+        },
+      });
+      expect(second[0]).toMatchObject({ outcome: "failed" });
+      expect(second[0]!.note).toMatch(/stopped before FODS answered: Browserless closed the session/);
+      expect(second[0]!.note).toMatch(/done before it: Nathan Lukes Active → IL/);
+      const open = await db.select().from(exceptions).where(eq(exceptions.leagueId, GWINNETT));
+      expect(open.map((e) => e.kind)).toContain("unverified-write");
+    } finally {
+      await close();
+    }
+  });
+
   it("never runs a roster move the autopilot submitted, nor one past its approval", async () => {
     const { db, close, browser, deps } = await setup();
     try {
@@ -742,7 +813,11 @@ describe("a run that stops still books the day (audit R-02)", () => {
       // Past 8 PM PT the day's slates are under way: tomorrow's planner books the next.
       expect(gwinnettMorningBooking(new Date("2027-04-03T03:30:00Z"), real, { late: true })).toBeUndefined();
       expect(await gwinnettRanToday(db, ten)).toBe(false);
-      await recordHeartbeat(db, { task: "gwinnett-lineup", leagueId: GWINNETT, reason: "08:30 lineup", now: new Date("2027-04-02T15:31:00Z"), tz: "America/Los_Angeles" });
+      // The early run before an 11 AM Eastern game is a later slate's: its heartbeat books no morning away (audit BUG-069).
+      await recordHeartbeat(db, { task: "gwinnett-lineup", leagueId: GWINNETT, kind: "follow-up", reason: "before the 7:35 AM PT slate", now: new Date("2027-04-02T14:00:00Z"), tz: "America/Los_Angeles" });
+      await recordHeartbeat(db, { task: "gwinnett-lineup", leagueId: GWINNETT, reason: "before the 10:05 AM PT slate", now: new Date("2027-04-02T16:20:00Z"), tz: "America/Los_Angeles" });
+      expect(await gwinnettRanToday(db, ten)).toBe(false);
+      await recordHeartbeat(db, { task: "gwinnett-lineup", leagueId: GWINNETT, kind: "morning", reason: "08:30 lineup", now: new Date("2027-04-02T15:31:00Z"), tz: "America/Los_Angeles" });
       expect(await gwinnettRanToday(db, ten)).toBe(true);
     } finally {
       await close();

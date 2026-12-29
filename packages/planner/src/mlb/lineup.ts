@@ -18,7 +18,8 @@
  * The lineup is `@fa/decisions` `optimizeLineup` (exact), over the slots FODS offers each player (its own eligibility)
  * and the smaller of FODS's footnote and the CBA for each slot's count (Dec 11 2026: SP 1 on FODS, 2 in the CBA:
  * asked of Justin). Rows past first pitch keep their slot; IL and minors rows, and a row at a slot the reader does not
- * know, are never moved (audit X-04).
+ * know, are never moved (audit X-04), and one of them at a starting slot keeps that slot off the count left to fill
+ * (audit BUG-039).
  */
 import { optimizeLineup, type ValuedPlayer } from "@fa/decisions";
 import { type MlbRosterEvent, type MlbWhere, mlbTeamId, type TeamDay } from "@fa/ingest";
@@ -165,7 +166,9 @@ export function dayRateFromValues(row: ValuesRow): DayRate | undefined {
     ...(eligible.length ? { eligible } : {}),
     pts: r2(pts),
   };
-  if (role === "H") {
+  // A two-way player (role TWP) counts as a hitter only (audit BUG-052, its recommended reading: FODS lists him at UT
+  // and the lineup has one UT): his batting points per PA (`pts_per_pa`, his hitter line alone), never his pitching.
+  if (role === "H" || role === "TWP") {
     const pa = Math.max(0, num(row.pa) ?? 0);
     const bat = num(row.bat_per_pa);
     const ppa = num(row.pts_per_pa);
@@ -173,6 +176,8 @@ export function dayRateFromValues(row: ValuesRow): DayRate | undefined {
     // call-up in season then has a rate for the lineup and the in-season blend to work on.
     if (pa <= 0 && ppa === undefined) return undefined;
     const starts = pa / PA_PER_START;
+    // Without the per-PA column a two-way player's points hold his pitching too: no rate rather than a wrong one.
+    if (role === "TWP" && ppa === undefined) return undefined;
     return { ...base, role: "H", hit: { perStart: r2(ppa !== undefined ? ppa * PA_PER_START : pts / starts), startRate: r3(Math.min(1, starts / SEASON_GAMES)) }, ...(bat !== undefined ? { pre: { rate: r4(bat), unit: PA_PER_START } } : {}) };
   }
   const gs = num(row.gs) ?? 0;
@@ -319,7 +324,13 @@ export function projectPlayerDay(row: LineupPageRow, rate: DayRate | undefined, 
   if (hits && r.hit) {
     const g = day.games;
     let starts: number;
-    if (id !== undefined && day.lineup.has(id)) {
+    // On a doubleheader each game's posted order counts on its own (audit BUG-011: a hitter in game 1's order only used
+    // to count two starts once both orders were posted): the games he is posted in, plus the unposted ones at his rate.
+    const postedIn = id === undefined || !day.postedLineups ? undefined : day.postedLineups.filter((l) => l.has(id)).length;
+    if (postedIn !== undefined && postedIn > 0) {
+      starts = postedIn + (g - day.postedGames) * r.hit.startRate;
+      whys.push(g === 1 ? "in the posted lineup" : postedIn < day.postedGames ? `doubleheader, in ${postedIn} of the ${day.postedGames} posted lineups` : "in the posted lineup (doubleheader)");
+    } else if (postedIn === undefined && id !== undefined && day.lineup.has(id)) {
       starts = 1 + (g - day.postedGames > 0 ? (g - 1) * r.hit.startRate : g - 1);
       whys.push(g > 1 ? "in the posted lineup (doubleheader)" : "in the posted lineup");
     } else if (day.postedGames > 0 && id !== undefined) {
@@ -467,9 +478,16 @@ function arrangeLineup(page: LineupPage, ruleset: Ruleset, players: PlayerDay[])
 
   const value = new Map(players.map((p) => [p.id, p.value]));
   const movable = page.rows.filter((r) => !r.minors && !r.il && !r.held && r.sent);
+  // A row the plan may not move (an injury mark, a held slot, a select the form does not send) keeps the starting slot
+  // it is in, so that slot has one place fewer to fill (audit BUG-039: the optimizer filled it again, and the save was
+  // refused whole for one player too many there).
+  const open: Record<string, number> = { ...caps };
+  const kept = page.rows.filter((r) => !movable.includes(r) && open[r.slot] !== undefined && !RESERVE.has(r.slot));
+  for (const r of kept) open[r.slot] = Math.max(0, open[r.slot]! - 1);
+  if (kept.length) notes.push(`Kept where FODS has them (the lineup cannot move them): ${kept.map((r) => `${r.name} at ${r.slot} (${r.il ? "injured" : r.minors ? "in the minors" : "not in the form"})`).join(", ")}.`);
   const valued: ValuedPlayer[] = movable.map((row) => ({ id: row.id, positions: row.options.filter((o) => !RESERVE.has(o)), locked: row.locked, value: value.get(row.id) ?? 0 }));
 
-  const starters = Object.entries(caps)
+  const starters = Object.entries(open)
     .filter(([slot, n]) => n > 0 && !RESERVE.has(slot))
     .map(([slot, count]) => ({ slot, count, eligible: [slot] }));
   const rs: Ruleset = { ...ruleset, roster: { ...ruleset.roster, starters, bench: movable.length, ir: { ...ruleset.roster.ir, count: 0 } } };
@@ -501,7 +519,7 @@ function arrangeLineup(page: LineupPage, ruleset: Ruleset, players: PlayerDay[])
   }
   const fallback = players.filter((p) => p.fallback && movable.some((r) => r.id === p.id));
   if (fallback.length) notes.push(`No projection for ${fallback.map((p) => p.name).join(", ")}: replacement-level rates used.`);
-  const empty = Object.entries(caps).filter(([slot, n]) => n > lineup.filter((a) => a.slot === slot).length);
+  const empty = Object.entries(open).filter(([slot, n]) => n > lineup.filter((a) => a.slot === slot).length);
   if (empty.length) notes.push(`Empty: ${empty.map(([slot, n]) => `${slot} (${n - lineup.filter((a) => a.slot === slot).length})`).join(", ")}.`);
   return { date: page.date, lineup, changes, total, current, players, caps, notes };
 }
