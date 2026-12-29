@@ -127,6 +127,37 @@ describe("the nightly run", () => {
     }
   });
 
+  it("each push is tried on its own, and an answered offer is marked told only once its push went (audit BUG-013)", async () => {
+    const { db, close } = await setup();
+    try {
+      const signed = { playerId: PHILLIPS, name: "Julian Phillips", status: "FINALIZED", years: 2, starting: 2_449_421, submitted: "Dec 07 05:10", offerId: "o1" };
+      await snap(db, PICKUP_POOL_KIND, "2026-12-07T06:50:00Z", { ...pool, readAt: "2026-12-07T06:50:00Z", offers: [...pool.offers, signed] });
+      const tried: string[] = [];
+      const sent: string[] = [];
+      let failing = new Set(["Hawks pickups: 1 offer to approve", "Hawks pickups: 1 offer answered"]);
+      const notify = async (p: { title: string }) => {
+        tried.push(p.title);
+        if (failing.has(p.title)) throw new Error("every channel failed");
+        sent.push(p.title);
+      };
+      const d = deps({ autopilot: withTier("approve"), notify });
+      // Both pushes fail: the second is still tried, and the answer is not marked told.
+      await planPickupRun(db, d);
+      expect(tried).toEqual(["Hawks pickups: 1 offer to approve", "Hawks pickups: 1 offer answered"]);
+      expect(sent).toEqual([]);
+      // The next run: the plan push fails again, the answer's push goes this time.
+      failing = new Set(["Hawks pickups: 1 offer to approve"]);
+      await planPickupRun(db, { ...d, now: new Date(NOW.getTime() + 3_600_000) });
+      expect(sent).toEqual(["Hawks pickups: 1 offer answered"]);
+      // Told once: never again.
+      failing = new Set();
+      await planPickupRun(db, { ...d, now: new Date(NOW.getTime() + 2 * 3_600_000) });
+      expect(sent.filter((t) => /answered/.test(t))).toHaveLength(1);
+    } finally {
+      await close();
+    }
+  });
+
   it("plans no offer on a My Team read over two days old, says so once, and offers again after the next read (audit R-09)", async () => {
     const { db, close } = await setup();
     try {

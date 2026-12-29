@@ -24,7 +24,7 @@ import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
 import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { type FodsBrowser, type GleagueFaPage, HAWKS_TEAM_ID, LoginRequiredError, findRow, gleagueFaUrl, isFodsId, isSignInPage, parseGleagueFaPage, placeGleagueBid, switchToTwoWay, waiveGleaguePlayer } from "@fa/connector-fods";
 import { type Limits, gleagueBidLimits } from "@fa/autopilot";
-import { executionPolicy, isKyleActor, mayRunSubmitted } from "@fa/core";
+import { executionPolicy, isKyleActor, isProtectedPlayer, mayRunSubmitted } from "@fa/core";
 import { type Action, type Db, type FirstStep, actions, histories, isPaused, openExceptions, raiseException, recordDecision, recordIntent, reportWriteAfterEnd, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { nbaSeasonOfDay } from "@fa/models";
@@ -136,13 +136,28 @@ export function candidatesFrom(fa: FreeAgentsSnapshot | undefined, read: Gleague
       ...(p.age !== undefined ? { age: p.age } : {}),
       ...(p.nbaTeam ? { nbaTeam: p.nbaTeam } : {}),
       ...(g ? { nbaGames: { games: Number(g[1]), complete: !/seasons read here/.test(route) } } : {}),
-      ...(s ? { onFodsList: s.found, ...(s.id ? { fodsId: s.id } : {}) } : {}),
+      ...(s ? { onFodsList: s.found, fodsSearchedAt: read!.readAt, ...(s.id ? { fodsId: s.id } : {}) } : {}),
     });
   }
   return out;
 }
 
-type MyTeamContract = { id: string; name: string; tags?: string[] };
+type MyTeamContract = { id: string; name: string; tags?: string[]; salary?: number | null; years?: Array<{ salary?: number | null }> };
+
+/**
+ * Whether My Team shows an NBA salary on the contract in any year: a rookie deal from the league's draft carries one
+ * (Essengue $6.0M, Ngoy $2.0M), a G-League bid contract none (audit BUG-040, the Dec 28 2026 read). Undefined when the
+ * read shows no contract years, which no drop takes as an answer.
+ */
+export function contractSalaried(c: Pick<MyTeamContract, "salary" | "years">): boolean | undefined {
+  if (!Array.isArray(c.years)) return typeof c.salary === "number" && c.salary > 0 ? true : undefined;
+  return (typeof c.salary === "number" && c.salary > 0) || c.years.some((y) => typeof y?.salary === "number" && y.salary > 0);
+}
+
+/** The autopilot's untouchable Hawks (`leagues/autopilot.json` limits): never dropped (audit BUG-040). */
+export function hawksUntouchable(): string[] {
+  return autopilotPolicy().leagues[HAWKS]?.limits.untouchable ?? [];
+}
 type MyTeamPayload = { page?: Record<string, unknown> & { units?: Array<{ unit: string; contracts?: MyTeamContract[] }> }; from?: string };
 /** My Team's newest read as the G-League decisions use it (`gleagueMyTeam`). */
 export interface GleagueMyTeam {
@@ -196,20 +211,27 @@ export async function gleagueMyTeam(db: Db): Promise<GleagueMyTeam | undefined> 
 /** The Hawks' G-League unit from My Team (and FODS's G-League page for the budget, when newer); `readAt`: when My Team was read. */
 export function rosterFrom(myTeam: { page?: Record<string, unknown> } | undefined, read: GleagueFaSnapshot | undefined, readAt?: Date): GleagueRoster | undefined {
   const page = myTeam?.page as
-    | { capacity?: Record<string, { used: number; max: number }>; gLeagueBudget?: number; units?: Array<{ unit: string; contracts?: Array<{ id: string; name: string; tags?: string[] }> }> }
+    | { capacity?: Record<string, { used: number; max: number }>; gLeagueBudget?: number; units?: Array<{ unit: string; contracts?: MyTeamContract[] }> }
     | undefined;
   const cap = page?.capacity;
   if (!page || !cap?.["G-LEAGUE"] || !cap["TWO-WAY UNIT"]) return undefined;
   const players = (page.units ?? [])
     .filter((u) => u.unit === "g-league" || u.unit === "two-way")
     // No tag list is "not known" (a cap-table stand-in with no real read of him: `gleagueMyTeam`), never "no tags".
-    .flatMap((u) => (u.contracts ?? []).map((c) => ({ id: c.id, name: c.name, tags: Array.isArray(c.tags) ? c.tags : [], ...(Array.isArray(c.tags) ? {} : { tagsKnown: false as const }), unit: u.unit as "g-league" | "two-way" })));
+    .flatMap((u) =>
+      (u.contracts ?? []).map((c) => {
+        const salaried = contractSalaried(c);
+        return { id: c.id, name: c.name, tags: Array.isArray(c.tags) ? c.tags : [], ...(Array.isArray(c.tags) ? {} : { tagsKnown: false as const }), ...(salaried !== undefined ? { salaried } : {}), unit: u.unit as "g-league" | "two-way" };
+      }),
+    );
   // What is left: FODS's "Available" plus what its leading bids hold ("Committed"), never more than its "Budget" (audit
   // D-25: if "Budget" is the season's allotment and does not fall after a win, it alone left the spent money at $0).
   const t = read?.page.budget;
   const budget = t ? Math.min(t.budget, t.available + t.committed) : page.gLeagueBudget;
   if (budget === undefined) return undefined;
-  return { ...(readAt ? { readAt: readAt.toISOString() } : {}), gLeague: cap["G-LEAGUE"], twoWay: cap["TWO-WAY UNIT"], budget, players };
+  // The page's budget is as of the page's read, not My Team's (audit BUG-009).
+  const budgetReadAt = t && read?.readAt ? { budgetReadAt: read.readAt } : {};
+  return { ...(readAt ? { readAt: readAt.toISOString() } : {}), ...budgetReadAt, gLeague: cap["G-LEAGUE"], twoWay: cap["TWO-WAY UNIT"], budget, players };
 }
 
 /** The night's read of FODS's G-League page and the best targets' searches. Reads only. */
@@ -489,6 +511,7 @@ export async function planGleagueRun(db: Db, deps: GleagueRunDeps): Promise<Glea
     dropping,
     pendingBids,
     dropFailed,
+    untouchable: hawksUntouchable(),
     ...(myTeamStale ? { myTeamStale } : {}),
   });
   // Saved when it differs from the last one (audit P-05): the hourly run used to store an identical plan every hour.
@@ -728,11 +751,11 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
   const out: GleagueExecuteResult[] = [];
   const rows = await submittedGleague(db);
   if (!rows.length) return out;
-  const blocking = await openExceptions(db, HAWKS);
+  let blocking = await openExceptions(db, HAWKS);
   const { settings } = await settingsInForce(db, HAWKS);
   let browser: FodsBrowser | undefined;
   const hist = await histories(db, rows.map((a) => a.id));
-  for (const a of rows) {
+  for (const [i, a] of rows.entries()) {
     const skip = (note: string) => out.push({ actionId: a.id, type: a.type, outcome: "skipped", note });
     const fail = async (note: string, posted = false, data?: Record<string, unknown>) => {
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor: GLEAGUE_EXECUTOR, note, ...(data ? { data } : {}) });
@@ -743,6 +766,9 @@ export async function executeGleagueSubmitted(db: Db, deps: { browser: () => Fod
       skip(LEFT_FOR_NEXT_PASS);
       continue;
     }
+    // Read again before each row after the first (audit BUG-019): a drop whose re-read failed earlier in this pass
+    // raised a blocking exception that promises "no other G-League move is sent until this is resolved".
+    if (i > 0) blocking = await openExceptions(db, HAWKS);
     if (blocking.length) {
       skip(`open exception(s) hold automation: ${blocking.map((e) => e.kind).join(", ")}`);
       continue;
@@ -900,15 +926,19 @@ export async function dropBlocked(db: Db, player: string, now: Date = new Date()
   const units = read?.payload.page?.units ?? [];
   if (!read || !units.length) return "FODS's My Team is not read, so his contract cannot be checked: never dropped on a guess";
   if (now.getTime() - read.fetchedAt.getTime() > MY_TEAM_MAX_AGE_MS) return "FODS's My Team was last read over two days ago, so his contract cannot be checked: never dropped on a guess";
-  const onTeam = units.flatMap((u) => (u.contracts ?? []).map((c) => ({ unit: u.unit, tags: c.tags, name: c.name }))).find((x) => nameKey(x.name) === nameKey(player));
+  const onTeam = units.flatMap((u) => (u.contracts ?? []).map((c) => ({ unit: u.unit, tags: c.tags, name: c.name, salaried: contractSalaried(c) }))).find((x) => nameKey(x.name) === nameKey(player));
   if (!onTeam) return "he is not on My Team's last read (another spelling, or signed since), so his contract cannot be checked: never dropped on a guess";
   if (!Array.isArray(onTeam.tags)) {
     return read.standIn
       ? "My Team was last read from the team's cap table, which does not show a rookie deal, and no full My Team read lists him: never dropped on a guess"
       : "My Team's last read carries no contract tags for him, so a rookie deal cannot be ruled out: never dropped on a guess";
   }
+  if (isProtectedPlayer(player, hawksUntouchable())) return "on the autopilot's untouchable list: never dropped";
   if (neverDropped({ name: player, tags: onTeam.tags.map(String) })) return "a rookie, on a rookie deal or Peterson: never dropped";
   if (onTeam.unit !== "g-league") return "not on a G-League contract on My Team: never dropped here";
+  // By contract, not by badge (audit BUG-040): FODS's UP/DOWN ELIG ends with the 2-year rookie window, the deal runs on.
+  if (onTeam.salaried === undefined) return "My Team's last read shows no contract years for him, so a rookie deal cannot be ruled out: never dropped on a guess";
+  if (onTeam.salaried) return "his contract carries an NBA salary (a rookie deal from the draft, the badge or not): never dropped";
   return undefined;
 }
 

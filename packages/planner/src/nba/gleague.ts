@@ -16,6 +16,7 @@
  * budget is for bids only: Kyle, Dec 6 2026, "you cant use cash as an assest"), or switch a league-drafted player to
  * two-way (only G-League free agents won with a bid fill a two-way slot: the commissioner, Nov 5 2026).
  */
+import { isProtectedPlayer } from "@fa/core";
 import { pacificDay } from "./calendar";
 
 /** The bid window: 24 hours with no higher bid; each bid restarts it. */
@@ -330,6 +331,11 @@ export interface GleagueRoster {
   twoWay: { used: number; max: number };
   /** Budget left (FODS's gLeagueBudget). */
   budget: number;
+  /**
+   * When `budget` was read, when that was not with My Team (FODS's G-League page is read on its own): wins after it come
+   * off the budget, those before it are in it already (audit BUG-009). Absent: `readAt`.
+   */
+  budgetReadAt?: string;
   players: Array<{
     /** FODS player uuid. */
     id: string;
@@ -341,6 +347,13 @@ export interface GleagueRoster {
      * cannot be ruled out, so the plan never drops or switches him.
      */
     tagsKnown?: false;
+    /**
+     * His FODS contract carries an NBA salary in some year (true: a rookie deal from the league's draft, whatever the
+     * badge says), or none in any (false: a G-League bid contract). Absent when the read shows no contract years. FODS
+     * shows UP/DOWN ELIG only inside the 2-year rookie window, so the salary is what protects a rookie deal after it
+     * (audit BUG-040).
+     */
+    salaried?: boolean;
     unit: "g-league" | "two-way";
   }>;
 }
@@ -358,7 +371,15 @@ export interface GleagueCandidate {
   nbaGames?: { games: number; complete: boolean };
   /** On FODS's G-League free-agent list (the site's own eligibility). */
   onFodsList?: boolean;
+  /** When FODS's G-League page was searched for him (`onFodsList`'s read, ISO). */
+  fodsSearchedAt?: string;
 }
+
+/**
+ * A search of FODS's G-League page that did not find a player is believed this long (audit BUG-003): another team's
+ * signing leaves him in Fantrax's pool, and once its post ages out of the 21-day feed nothing else rules him out.
+ */
+export const FODS_NOT_LISTED_FRESH_MS = 26 * 3_600_000;
 
 export interface PlannedBid {
   player: string;
@@ -460,11 +481,18 @@ export interface GleaguePlanInput {
    * No new bid, swap, drop or two-way switch is planned; a raise on a bid Kyle approved still answers its outbid.
    */
   myTeamStale?: string;
+  /** The autopilot's untouchable names (`leagues/autopilot.json` limits): never in the swap pool (audit BUG-040). */
+  untouchable?: readonly string[];
 }
 
-/** League-drafted players and rookie deals (FODS's UP/DOWN ELIG), and Peterson: never dropped by the plan. */
-export function neverDropped(p: { name: string; tags: string[] }): boolean {
-  return p.tags.some((t) => /UP\/?DOWN|ROOKIE/i.test(t)) || nameKey(p.name) === nameKey("Darryn Peterson");
+/**
+ * Never dropped by the plan: league-drafted players and rookie deals (FODS's UP/DOWN ELIG, or a contract with an NBA
+ * salary: audit BUG-040, the badge ends with the rookie window while the deal runs on), Peterson, and the autopilot's
+ * untouchable names (`leagues/autopilot.json`).
+ */
+export function neverDropped(p: { name: string; tags: string[]; salaried?: boolean }, untouchable: readonly string[] = []): boolean {
+  const key = nameKey(p.name);
+  return p.tags.some((t) => /UP\/?DOWN|ROOKIE/i.test(t)) || p.salaried === true || key === nameKey("Darryn Peterson") || isProtectedPlayer(p.name, untouchable);
 }
 
 /**
@@ -472,7 +500,7 @@ export function neverDropped(p: { name: string; tags: string[] }): boolean {
  * a player to two-way, a call-up or a release frees his spot). FODS's My Team is read once a night; the five wins of Dec 7
  * 2026 waited a night for their two-way switches without this.
  */
-export function gleagueUnitNow(roster: GleagueRoster, board: GleagueBoard, myTeam = HAWKS_FRANCHISE): GleagueRoster & { joined: Array<{ player: string; amount: number }> } {
+export function gleagueUnitNow(roster: GleagueRoster, board: GleagueBoard, myTeam = HAWKS_FRANCHISE): GleagueRoster & { joined: Array<{ player: string; amount: number }>; wonSinceBudget: number } {
   const since = roster.readAt ? Date.parse(roster.readAt) : undefined;
   const after = (at: string) => since === undefined || Date.parse(at) > since;
   const players = new Map(roster.players.map((p) => [nameKey(p.name), { ...p }]));
@@ -509,7 +537,17 @@ export function gleagueUnitNow(roster: GleagueRoster, board: GleagueBoard, myTea
     players.set(a.key, { id: a.fodsId ?? "", name: a.player, tags: [], unit });
     joined.push({ player: a.player, amount: a.winner.amount });
   }
-  return { ...roster, gLeague: { ...roster.gLeague, used: Math.max(0, g) }, twoWay: { ...roster.twoWay, used: Math.max(0, t) }, players: [...players.values()], joined };
+  // The money won since the budget's own read (audit BUG-009): FODS's G-League page and My Team are read apart, so a win
+  // between the two was counted twice (page read after it) or not at all (page read before it, My Team after).
+  const budgetSince = roster.budgetReadAt ? Date.parse(roster.budgetReadAt) : since;
+  let wonSinceBudget = 0;
+  for (const a of board.auctions) {
+    if (a.status !== "won" || a.winner?.team !== myTeam || (budgetSince !== undefined && Date.parse(a.winner.at) <= budgetSince)) continue;
+    const s = board.signedBy.get(a.key);
+    if (!s || s.team !== myTeam || s.unit === "nba") continue;
+    wonSinceBudget += a.winner.amount;
+  }
+  return { ...roster, gLeague: { ...roster.gLeague, used: Math.max(0, g) }, twoWay: { ...roster.twoWay, used: Math.max(0, t) }, players: [...players.values()], joined, wonSinceBudget };
 }
 
 const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
@@ -519,8 +557,8 @@ export function bidCap(name: string, policy: Pick<GleaguePolicy, "maxBid" | "mus
   return policy.mustHave.some((m) => nameKey(m) === nameKey(name)) ? Math.max(policy.maxBid, policy.mustHaveMaxBid) : policy.maxBid;
 }
 
-/** Why a candidate is no target, or nothing. */
-export function targetRefusal(c: GleagueCandidate, policy: GleaguePolicy): string | undefined {
+/** Why a candidate is no target, or nothing. `now` dates FODS's search (`FODS_NOT_LISTED_FRESH_MS`). */
+export function targetRefusal(c: GleagueCandidate, policy: GleaguePolicy, now?: Date): string | undefined {
   if (policy.exclude.some((x) => nameKey(x) === nameKey(c.name))) return "ruled out by Kyle";
   if (c.age === undefined) return "age not known";
   if (c.age > policy.maxAge) return `age ${c.age} (over ${policy.maxAge})`;
@@ -530,6 +568,9 @@ export function targetRefusal(c: GleagueCandidate, policy: GleaguePolicy): strin
     if (g && g.games >= GLEAGUE_MAX_NBA_GAMES) return `${g.games} NBA games`;
     return undefined;
   }
+  // A fresh search that did not find him: FODS's own page says he is not a G-League free agent (signed elsewhere).
+  const searched = c.fodsSearchedAt ? Date.parse(c.fodsSearchedAt) : NaN;
+  if (c.onFodsList === false && now && Number.isFinite(searched) && now.getTime() - searched < FODS_NOT_LISTED_FRESH_MS) return `not on FODS's G-League free-agent page when searched (${c.fodsSearchedAt}): signed elsewhere, or not eligible`;
   if (!g) return "NBA games not known, and not on FODS's G-League list";
   if (g.games >= GLEAGUE_MAX_NBA_GAMES) return `${g.games} NBA games`;
   if (!g.complete) return `only ${g.games} NBA games counted, career total not known`;
@@ -606,7 +647,7 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   let hardSpots = Math.max(0, unit.gLeague.max - usedAfter - held);
   let spots = spotsOpen;
   // FODS's budget is as of its read: the wins posted since come off it.
-  const wonSince = unit.joined.reduce((s, j) => s + j.amount, 0);
+  const wonSince = unit.wonSinceBudget;
   const spent = Math.max(0, policy.seasonBudget - unit.budget) + wonSince;
   let spendable = Math.max(0, Math.min(unit.budget - wonSince, policy.seasonSpend - spent) - leadingMoney - waitingMoney);
   const money = { budget: unit.budget, spent, leading: leadingMoney, limit: policy.seasonSpend, spendable, ...(waitingMoney ? { waiting: waitingMoney } : {}) };
@@ -621,7 +662,8 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
   const failed = input.dropFailed ?? new Map<string, string>();
   const signings = unit.players.filter((p) => {
     const k = nameKey(p.name);
-    return p.unit === "g-league" && p.tagsKnown !== false && !neverDropped(p) && (!pending.has(k) || (failed.has(k) && !input.pendingTwoWays?.has(k)));
+    // Only a contract known to carry no NBA salary (a G-League bid signing) is ever in the pool (audit BUG-040).
+    return p.unit === "g-league" && p.tagsKnown !== false && p.salaried === false && !neverDropped(p, input.untouchable) && (!pending.has(k) || (failed.has(k) && !input.pendingTwoWays?.has(k)));
   });
   const untagged = unit.players.filter((p) => p.unit === "g-league" && p.tagsKnown === false).map((p) => p.name);
   if (untagged.length && (policy.autoSwap || policy.twoWays > 0)) notes.push(`My Team was last read from the cap table, which does not show a rookie deal: ${untagged.join(", ")} ${untagged.length > 1 ? "are" : "is"} never dropped or switched by the plan until a full My Team read shows ${untagged.length > 1 ? "their contracts" : "his contract"}.`);
@@ -699,7 +741,7 @@ export function planGleague(input: GleaguePlanInput): GleaguePlan {
     if (full && (!policy.autoSwap || !swapPool[swapsUsed])) break;
     const key = nameKey(c.name);
     if (taken(key) || pending.has(key) || bids.some((b) => b.key === key)) continue;
-    const refuse = targetRefusal(c, policy);
+    const refuse = targetRefusal(c, policy, now);
     if (refuse) {
       skipped.push(`${c.name}: ${refuse}`);
       continue;
