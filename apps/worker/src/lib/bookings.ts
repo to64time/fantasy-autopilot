@@ -13,7 +13,7 @@
  * Idempotency keys carry the league, the week, the kind of run and the instant it fires, so a re-run of the daily
  * planner (the same day, or an evening run whose 24 hours overlap the next 4 AM run's) books nothing twice.
  */
-import type { Game } from "@fa/ingest";
+import { type Game, upcomingWeek } from "@fa/ingest";
 import { localInstant, localParts, nextWaiverAlert, type WaiverAlertSpec } from "@fa/planner";
 
 export interface Booking {
@@ -36,12 +36,8 @@ export const EVENING_BEFORE_PLAN_TIME = "18:00";
 export const T_MINUS_MINUTES = 90;
 export const WINDOW_MS = 24 * 3_600_000;
 
-/** The NFL week now: that of the next regular-season game not kicked off; undefined after the last one. */
-export function upcomingWeek(games: readonly Game[], now: Date): number | undefined {
-  let next: Game | undefined;
-  for (const g of games) if (g.gameType === "REG" && g.kickoff > now && (!next || g.kickoff < next.kickoff)) next = g;
-  return next?.week;
-}
+/** The NFL week now (`@fa/ingest` `upcomingWeek`, shared with the Yahoo executors). */
+export { upcomingWeek };
 
 /**
  * Why a season's schedule with no regular-season game ahead is an error for the daily planner (audit BUG-226, the NFL
@@ -97,7 +93,7 @@ export function pausedSeasonReminder(leagueId: string, pause: { reason: string; 
     key: `season-paused|${date.slice(0, 4)}`,
     message: {
       title: `${leagueId} is still paused`,
-      body: `Everything in this league has been paused since ${since} (${pause.reason}), so no plan runs, lock checks or Yahoo reads are booked for it. When the new season's league is ready, Unpause it on its settings page.`,
+      body: `Everything in this league has been paused since ${since} (${pause.reason}), so no plan runs, lock checks or Yahoo reads are booked for it. Before Unpause, a chat on this repo runs the new NFL season checklist (docs/RULES-IN-DETAIL.md → HypeSeason): the new Yahoo league id, ruleset, schedule and team names, the season's player crosswalk, SEASON on Trigger.dev and a PC loop restart. Then Unpause it on its settings page.`,
       priority: 3,
       tags: ["pause_button"],
     },

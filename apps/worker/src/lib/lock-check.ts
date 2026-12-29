@@ -19,6 +19,14 @@ export { LOCK_CHECK_LEAD_MINUTES as LOCK_CHECK_MINUTES, FINAL_LOCK_CHECK_LEAD_MI
 /** The PC loop passes every few minutes (and within seconds of an Approve): this long without a pass, it is off. */
 export const EXECUTOR_STALE_MINUTES = 20;
 
+/**
+ * The inbox row of one booked lock check (audit BUG-074): from its league, lock and whether it is the final check, so
+ * the platform's second attempt (`maxAttempts: 2`) reuses the first's row instead of adding a second that rings too.
+ */
+export function lockCheckNoticeId(booking: { leagueId: string; lockAt: string; final?: boolean }): string {
+  return `lock-check-${booking.leagueId}-${new Date(booking.lockAt).getTime()}-${booking.final ? "final" : "first"}`;
+}
+
 export type LockCheck =
   | { kind: "quiet"; actionId?: string; status?: string }
   | { kind: "no-plan" }

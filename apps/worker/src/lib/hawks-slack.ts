@@ -452,14 +452,16 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     const repliesDue = replies.filter((g) => !g.posts.some((p) => carried.has(p.id)));
     const replyIds = new Set(replies.flatMap((g) => g.posts.map((p) => p.id)));
     const news = { targets: [...targets].map(([id, name]) => ({ id, name })), sells };
+    // League talk, summer dates and other-league talk: a day's age limit as the offers have (audit BUG-020 of Dec 27:
+    // after a gap in the reads, days-old posts came as new), a failed push keeping its own day of retries.
     const due = talkPushes(
-      talk.posts.filter((p) => owed(p.id) && !offerIds.has(p.id) && !inquiryIds.has(p.id) && !replyIds.has(p.id)),
+      talk.posts.filter((p) => recent(p.id, p.at) && !offerIds.has(p.id) && !inquiryIds.has(p.id) && !replyIds.has(p.id)),
       { ...news, ideasWith },
     );
     // A summer date announced (build F, Dec 5 2026: "Cap tab + pushes"): a new post in the league's channels naming a step
     // of the summer plan and a date, once per post, with the step and the room after it; never also as League talk.
     const talkIds = new Set(due.map((p) => p.postId));
-    const summerPosts = talk.posts.filter((p) => owed(p.id) && !talkIds.has(p.id) && !offerIds.has(p.id) && !inquiryIds.has(p.id) && !replyIds.has(p.id) && !!summerDateOf(p));
+    const summerPosts = talk.posts.filter((p) => recent(p.id, p.at) && !talkIds.has(p.id) && !offerIds.has(p.id) && !inquiryIds.has(p.id) && !replyIds.has(p.id) && !!summerDateOf(p));
     let summerDue: TalkPush[] = [];
     let summerNote = "";
     if (summerPosts.length) {
@@ -476,7 +478,7 @@ export async function readSlack(db: Db, deps: ReadSlackDeps): Promise<ReadSlackR
     // Talk of joining another league, any sport (Kyle, Dec 6 2026: "if people talk about joining other leagues let me
     // know it doesnt matter the sport"): once per post, never a post already pushed above.
     const summerIds = new Set(summerDue.map((p) => p.postId));
-    const otherDue = otherLeaguePushes(talk.posts.filter((p) => owed(p.id) && !talkIds.has(p.id) && !summerIds.has(p.id) && !offerIds.has(p.id) && !inquiryIds.has(p.id) && !replyIds.has(p.id)));
+    const otherDue = otherLeaguePushes(talk.posts.filter((p) => recent(p.id, p.at) && !talkIds.has(p.id) && !summerIds.has(p.id) && !offerIds.has(p.id) && !inquiryIds.has(p.id) && !replyIds.has(p.id)));
     // Every other new DM (Kyle, Dec 3 2026: "any dm that is sent to me should be read and analyzed"; "Push + chat", "All
     // but acks"): one push per conversation and poster with the system's read of it (`dmPush`). An offer or inquiry
     // pushed this read carries its poster's other new messages in that conversation instead; acks alone push nothing.

@@ -1,4 +1,5 @@
 import type { FodsCapPage } from "@fa/connector-fods";
+import { pacificDay } from "@fa/core";
 import { CAP_BAND_LABEL, feesUnpaid, money, waiverRows, waiverRuling } from "@fa/rules";
 import { Flash } from "@/components/Flash";
 import { ContractsBoard } from "@/components/ContractsBoard";
@@ -56,9 +57,11 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
   // The rules deployed with the site for the read's season, else the read's stored rules, never thrown on (audit section
   // 5, item 9): without them the contracts still show.
   const rs = capRuleset(snap.payload.ruleset, "fods-my-team read");
-  const view = rs?.cap ? capView(page, rs.cap) : undefined;
+  // Today's Stepien horizon: a draft later from June 1 of the next draft's year (audit BUG-058).
+  const today = pacificDay(new Date());
+  const view = rs?.cap ? capView(page, rs.cap, today) : undefined;
   // The contracts and the Stepien check stand without FODS's payroll total (audit BUG-179).
-  const facts = capFacts(page, rs?.cap);
+  const facts = capFacts(page, rs?.cap, today);
   const seasons = page.seasons;
   // The waiver table: only under a ruleset that carries the ruling, and only for the 15-man unit (the cap's payroll).
   const ruling = rs ? waiverRuling(rs) : undefined;
@@ -82,7 +85,7 @@ export default async function Cap({ params, searchParams }: { params: Promise<{ 
             </div>
             {view.unitTotal !== undefined ? <p className="notes">FODS&apos;s own count, from its space to each line (the League Index shows the same). My Team&apos;s 15-man total reads {millions(view.unitTotal)}.</p> : null}
             <div className="row">
-              {page.needBilling ? <span className="tag bad">Needs billing: an unpaid roster scores no points (CBA Pg. 3)</span> : page.needBilling === false ? <span className="tag good">Billing paid</span> : null}
+              {page.needBilling ? <span className="tag bad">Needs billing: an unpaid roster scores no points (CBA Pg. 4)</span> : page.needBilling === false ? <span className="tag good">Billing paid</span> : null}
               {unpaid !== undefined && page.paidUpTo !== undefined ? <span className={`tag ${unpaid > 0 ? "bad" : "good"}`}>{unpaid > 0 ? `Paid up to ${millions(page.paidUpTo)} on FODS: about $${unpaid.toFixed(2)} of fees not paid yet` :`Paid up to ${millions(page.paidUpTo)} on FODS: nothing owed`}</span> : null}
               <span className="tag">League fee over the cap ≈ ${view.sheet.fee.toFixed(2)} (estimate: the league&apos;s Salary Calculator decides)</span>
             </div>

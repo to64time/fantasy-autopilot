@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { type PushChannels, ntfyOn, vapidKeysFrom } from "@fa/notify";
+import { nflSeasonAt } from "@fa/core";
 
 /**
  * The directory the repo files are read from at run time: `leagues/leagues.json`, the rulesets,
@@ -47,14 +48,8 @@ export function mlbSeasonAt(now: Date): number {
   return y! + (m! >= 11 ? 1 : 0);
 }
 
-/**
- * The NFL season (its start year: 2026 = 2026-27) a moment falls in, by its Pacific date: from March on (the NFL's league
- * year), that year's; January and February belong to the season that began the September before.
- */
-export function nflSeasonAt(now: Date): number {
-  const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit" }).format(now).split("-").map(Number);
-  return y! - (m! < 3 ? 1 : 0);
-}
+/** The NFL season a moment falls in (`@fa/core` `nflSeasonAt`, shared with the PC executor). */
+export { nflSeasonAt };
 
 /**
  * A whole number from the environment (audit BUG-226): `fallback` when the variable is unset or empty (`Number("")` is 0,
@@ -82,7 +77,7 @@ export const env = {
   nbaSeasonMismatch: (now: Date = new Date()): string | undefined => {
     const set = Number(process.env.NBA_SEASON);
     const dated = nbaSeasonAt(now);
-    return Number.isInteger(set) && set > 2000 && set !== dated ? `NBA_SEASON is ${set} but today's date is in the ${dated} season (${dated - 1}-${String(dated).slice(2)}): the Hawks jobs plan ${set}. Remove NBA_SEASON on Trigger.dev (the date sets it) or set it to ${dated}.` : undefined;
+    return Number.isInteger(set) && set > 2000 && set !== dated ? `NBA_SEASON is ${set} but today's date is in the ${dated} season (${dated - 1}-${String(dated).slice(2)}): the Hawks jobs plan ${set}. Remove NBA_SEASON on Trigger.dev (the date sets it) or set it to ${dated}: until the new season's first games its files are planned as empty, with last season's rosters and box scores.` : undefined;
   },
   databaseUrl: () => req("DATABASE_URL"),
   approvalSecret: () => req("APPROVAL_SECRET"),

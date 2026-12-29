@@ -131,6 +131,8 @@ export interface HeartbeatPayload {
   booked?: BookedRun[];
   /** Errors the run caught and carried on past (the planner's per-league bookings). */
   errors?: Array<{ league?: string; message: string }>;
+  /** The NFL leagues the planner booked nothing for because each was paused as a whole (audit BUG-068). */
+  paused?: string[];
   /** False when the run caught a failure and returned normally (audit R-04); absent or true: it went through. */
   ok?: boolean;
   /** The failure, in a line. */

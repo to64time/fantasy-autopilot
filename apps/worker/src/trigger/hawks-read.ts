@@ -47,7 +47,8 @@ async function readDeps(db: Db): Promise<ReadDeps> {
   return {
     openFods: () => openFods({ state }),
     openFantrax: () => openFantrax(),
-    sources: () => loadHawksSources(env.nbaSeason(), { dynasty: hawksConfig().ruleset }),
+    // A file that does not download falls back to its copy in the database, as in the lineup run (audit BUG-014).
+    sources: () => loadHawksSources(env.nbaSeason(), { dynasty: hawksConfig().ruleset, fallback: { db } }),
     notify: (title, body, about) => notifyHawks(db, { group: "warning", kind: about?.kind ?? "fods-login-required", path: about?.path ?? "/exceptions", title, body, mode: "info" }),
     // The same-day refresh (Kyle, Dec 3 2026: "Button + auto on trades"): the nightly sweep again, without ESPN's news
     // (its per-player read stays nightly), then the trades it covers and their pushes.
@@ -55,7 +56,7 @@ async function readDeps(db: Db): Promise<ReadDeps> {
       sweep: async (now) => {
         const season = env.nbaSeason();
         // No pitches from a refresh (audit BUG-021): the night's sweep drafts the day's three.
-        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }), watchList: refreshWatchList, tankNotify: tankPushTo(db), pitches: false });
+        const r = await sweepHawksLeague(db, { now, season, openFantrax: () => openFantrax(), sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset, fallback: { db } }), watchList: refreshWatchList, tankNotify: tankPushTo(db), pitches: false });
         const trades = await finishSweep(db, { now: new Date(), sweptAt: new Date(r.snapshot.generatedAt), by: "refresh", rosters: r.snapshot.values, myTeamId: r.snapshot.myTeamId, notify: tradePush(db) });
         return `league refreshed: ${r.text}; ${trades}`;
       },
@@ -204,7 +205,8 @@ async function runHawksLeague(): Promise<{ text: string; pruned: Record<string, 
         now: new Date(),
         season,
         openFantrax: () => openFantrax(),
-        sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset }),
+        // A file that does not download falls back to its copy in the database, as in the lineup run (audit BUG-014).
+        sources: () => loadHawksSources(season, { dynasty: hawksConfig().ruleset, fallback: { db } }),
         // The college watch list (docs/PROSPECT-RATING.md): sportsdataverse's free files, no Browserless.
         watchList: refreshWatchList,
         // ESPN's per-player news (Kyle, Nov 22 2026: "Add ESPN nightly"), one Browserless connection for all of them.

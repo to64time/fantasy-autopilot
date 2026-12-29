@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { executorLeases, leagues, recordIntent, snapshots, transition } from "@fa/db";
+import { deliverNotice, dueFailedRings, executorLeases, leagues, notifications, recordIntent, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { heldPush } from "../src/lib/alerts";
 import { type Booking, lockCheckBookings } from "../src/lib/bookings";
-import { executorOffLine, lineupAtLock, lockCheckPush } from "../src/lib/lock-check";
+import { executorOffLine, lineupAtLock, lockCheckNoticeId, lockCheckPush } from "../src/lib/lock-check";
 
 // Sun Nov 1 2026 (PST from 2 AM): the 10:00 AM kickoff slot, its T-90 at 8:30.
 const kickoff = new Date("2026-11-01T18:00:00Z");
@@ -147,5 +147,23 @@ describe("the PC loop's state in the lock check (Kyle, Nov 22 2026: \"Warn me ri
     const final = lockCheckBookings(bookings, new Date("2026-11-22T12:00:00Z"), "hypeseason", 10);
     expect(final.map((c) => [c.at.toISOString(), c.reason, c.idempotencyKey])).toEqual([["2026-11-22T17:50:00.000Z", "Final lock check BAL@CAR", "hypeseason|11|lock-check-10|2026-11-22T18:00:00.000Z"]]);
     expect(lockCheckBookings(bookings, new Date("2026-11-22T12:00:00Z"), "hypeseason")[0]!.idempotencyKey).toBe("hypeseason|11|lock-check|2026-11-22T18:00:00.000Z");
+  });
+
+  it("one inbox row per booked check: the platform's retry reuses it, so the sweep never rings a second copy (audit BUG-074)", async () => {
+    const first = { leagueId: "hypeseason", lockAt: kickoff.toISOString() };
+    expect(lockCheckNoticeId(first)).toBe(`lock-check-hypeseason-${kickoff.getTime()}-first`);
+    expect(lockCheckNoticeId({ ...first, final: true })).not.toBe(lockCheckNoticeId(first));
+    const { db, close } = await setup();
+    const notice = { leagueId: "hypeseason", group: "warning" as const, kind: "lock-check-pending", title: "Week 8 lineup: 30 minutes to lock", body: "b", dueBy: kickoff, goodUntil: kickoff };
+    const id = lockCheckNoticeId(first);
+    const at1 = new Date(kickoff.getTime() - 30 * 60_000);
+    // Attempt 1: every channel fails, the task throws; attempt 2 a minute later gets through.
+    await expect(deliverNotice(db, notice, {}, async () => { throw new Error("slack: fetch failed"); }, { now: at1, id })).rejects.toThrow();
+    await deliverNotice(db, notice, {}, async () => ({ delivered: ["slack"], failed: [] }), { now: new Date(at1.getTime() + 60_000), id });
+    const rows = await db.select().from(notifications);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.sentAt).toBeInstanceOf(Date);
+    expect(await dueFailedRings(db, new Date(at1.getTime() + 10 * 60_000))).toEqual([]);
+    await close();
   });
 });

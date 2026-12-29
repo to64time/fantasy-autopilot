@@ -32,9 +32,28 @@ part for what you change). The session log: `docs/history/` (never required read
     deleted). A league's own whole-league pause (`@fa/db` `ownLeaguePause`, never the global Stop) is the NFL offseason
     switch: the daily planner books nothing for it (no plan run, lock check or cloud read), a cloud read already booked
     ends unread, the PC loop reads no Yahoo page, the Tuesday grade keeps the history without a push or trade ideas,
-    the Sunday report leaves it out and the watchdog stops watching its rosters and its loop. From August on the planner
-    says once a season that it is still paused. **Unpause** on the same page turns it all back on; a new Yahoo season
-    also needs that season's league id, ruleset and schedule in `leagues/leagues.json`.
+    the Sunday report leaves it out, its scans do not run, the watchdog stops watching its rosters and its loop, and the
+    site's strip shows one grey "paused since" chip in place of its red ones. From August on the planner says once a
+    season that it is still paused. **Unpause** on the same page turns it all back on, after the checklist below; an
+    Unpause after 4 AM starts the planner again within 15 minutes, so that day's runs are booked (audit BUG-068).
+  - **Lineups waiting on Kyle:** a newer plan's lineup closes the week's older lineups still waiting on him (proposed,
+    alerted, awaiting approval), never one he built or answered himself and never an approved one (audit BUG-044, the
+    audit's option (a)); an executor never runs a lineup of a past season.
+  - **New NFL season checklist** (audit BUG-049 of Dec 27 2026; a chat on this repo does it in August, before Unpause;
+    the August push names it). Skip one and the first plans fail or hold:
+    1. `leagues/leagues.json` → `hypeseason`: the renewed Yahoo league's `platformLeagueId` (a new id most seasons; the
+       pushes' Yahoo buttons and both executors take it from the league row), `myTeam`, `teamNames` and the new season's
+       `schedule`; then Set up database (it writes the row and the registry).
+    2. The ruleset: a `leagues/hypeseason/ruleset.v2.json` with the new `effective.season`, playoff weeks and
+       `trades.deadline` (2026-11-28 in v1 drops every later trade idea), `rulesetPath` pointed at it, accepted by Kyle.
+    3. The player crosswalk for the season, `fixtures/players/crosswalk-<season>.csv` (`pnpm crosswalk:build`): every
+       plan and cloud pass reads it, and the PC loop refuses to start without it.
+    4. `SEASON` on Trigger.dev: the new year, or unset (the date's season); last year's is caught only after Unpause.
+    5. The PC loop: restart it (`restart-loop.cmd`). It takes its season from the date and the league id from the row.
+    6. Unpause. The first roster read comes from the cloud read booked before each plan, or from the executors, which
+       re-import the new season's first week when no plan of that season exists; until one lands the plan holds and
+       says "no roster read this season yet". Before week 1's first kickoff a missing 2027 stats or injury file is
+       planned as empty (last season carries the prior) and said in the plan's inputs.
 - **Atlanta Hawks** — 30-team NBA dynasty, The Dynasty Association: head-to-head **points** on **Fantrax** (league
   `42tulb4qmo1jpsta`, team `ey8ec4urmo1jpsti`), daily lineups of 2 G, 2 F, C, FLEX, two-day matchups, real-NBA-style
   cap/CBA (`docs/CBA-DIGEST.md`, the CBA itself in `leagues/hawks/cba/`).

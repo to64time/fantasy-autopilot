@@ -353,6 +353,18 @@ describe("the reminders: push + to-do, 14 and 3 days before", () => {
     await close();
   });
 
+  it("a passed deadline's rows expire even with no board on record or both switches off (audit BUG-018 of Dec 27)", async () => {
+    const dec18 = new Date("2026-12-18T17:00:00Z");
+    const { db, close } = await setup(dec18);
+    await refreshContractBoard(db, { now: dec18, ruleset, season: 2027, league: leagueInput(dec18), fo: FO, calendar: CAL });
+    expect(await contractReminders(db, { now: dec18, notify: async () => {} })).toMatchObject({ created: 5 });
+    // The board's snapshot is gone (pruned, or never rebuilt): Jan 2 still closes the Jan 1 rows.
+    await db.delete(snapshots).where(eq(snapshots.kind, "hawks-contracts"));
+    expect(await contractReminders(db, { now: new Date("2027-01-02T17:00:00Z"), notify: async () => {} })).toMatchObject({ expired: 5, created: 0, pushes: 0 });
+    expect((await db.select().from(actions).where(eq(actions.type, "contract"))).every((r) => r.status === "expired")).toBe(true);
+    await close();
+  });
+
   it("first seen inside 3 days: one push, not two; a player gone from the list has his row cancelled", async () => {
     const dec30 = new Date("2026-12-30T17:00:00Z");
     const { db, close } = await setup(dec30);

@@ -7,11 +7,11 @@
 import { logger, task } from "@trigger.dev/sdk";
 import { isPaused, openExceptions, openPostgres } from "@fa/db";
 import { composeAlert } from "@fa/notify";
-import { secondTapFor } from "../lib/alerts";
+import { secondTapFor, yahooLinks } from "../lib/alerts";
 import { T_MINUS_MINUTES, lockCheckReason } from "../lib/bookings";
 import { cloudMode } from "../lib/cloud-browser";
 import { env } from "../lib/env";
-import { lineupAtLock, lockCheckPush } from "../lib/lock-check";
+import { lineupAtLock, lockCheckNoticeId, lockCheckPush } from "../lib/lock-check";
 import { databaseDown, push, pushDirect } from "../lib/push";
 import { withHeartbeat } from "../lib/watchdog";
 import { armYahooWake, yahooCloudCannot } from "../lib/yahoo-wake";
@@ -75,6 +75,7 @@ async function runLockCheck(payload: LockCheckPayload) {
       const message = lockCheckPush(check, { week: payload.week, lockAt, slot: payload.slot, now, tz: env.timezone(), blocking, final: payload.final === true, cloud, ...(cloudCannot ? { cloudCannot } : {}) });
       logger.info("lock check", { league: payload.leagueId, final: payload.final === true, check: check.kind, blocking: blocking.length, push: message?.title });
       if (!message) return { check: check.kind, pushed: false };
+      const platformUrl = (await yahooLinks(db, payload.leagueId, payload.myTeam).catch(() => undefined))?.team;
       const alert = composeAlert({
         title: message.title,
         body: message.body,
@@ -82,7 +83,7 @@ async function runLockCheck(payload: LockCheckPayload) {
         mode: message.mode,
         // A lineup: one tap (audit U-09), read from its type like every other Approve.
         secondTap: message.mode === "approve" && (await secondTapFor(db, [message.actionId])),
-        platformUrl: `https://football.fantasysports.yahoo.com/f1/751011/${payload.myTeam}`,
+        ...(platformUrl ? { platformUrl } : {}),
         approvalBaseUrl: env.approvalBaseUrl(),
         secret: env.approvalSecret(),
         // The buttons are good until the lock; after it Yahoo would refuse the locked slots anyway.
@@ -97,9 +98,13 @@ async function runLockCheck(payload: LockCheckPayload) {
         path: message.actionId ? `/l/${payload.leagueId}/activity/${message.actionId}` : "/",
         ...(message.actionId ? { actionId: message.actionId } : {}),
         dueBy: lockAt,
+        // Past the lock it says "minutes to lock" with expired buttons: never rung again after it (audit BUG-059).
+        goodUntil: lockAt,
       };
       if (message.mode === "approve" && message.actionId) await armYahooWake(db, { actionIds: [message.actionId], expiresAt: lockAt, warn: (m, d) => logger.warn(m, d) });
-      const outcome = await push(db, notice, alert, { warn: (m, d) => logger.warn(m, d) });
+      // One inbox row per booking (audit BUG-074): the platform's second attempt reuses the first's row and sends
+      // nothing once it shows as sent, so the sweep never rings an attempt-1 row beside attempt 2's.
+      const outcome = await push(db, notice, alert, { warn: (m, d) => logger.warn(m, d), noticeId: lockCheckNoticeId(payload) });
       return { check: check.kind, pushed: true, delivery: outcome.delivery, delivered: outcome.delivered };
     } finally {
       await close();

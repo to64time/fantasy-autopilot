@@ -151,4 +151,39 @@ describe("recordPlan", () => {
     expect((await db.select().from(actions)).find((r) => r.id === again.actions[0]!.id)!.status).toBe("proposed");
     await close();
   });
+
+  it("a newer plan's lineup closes the week's older lineup still waiting on Kyle, never his own or an approved one (audit BUG-044)", async () => {
+    const { db, close } = await openMemoryDb();
+    await db.insert(leagues).values({ id: "hypeseason", name: "HypeSeason", sport: "nfl", platform: "yahoo" });
+    const lineup = (playerId: string, at: string): Plan => ({ ...plan, generatedAt: at, intents: [{ type: "set_lineup", payload: { lineup: [{ slot: "QB", playerId }] }, summary: `Set lineup: ${playerId} at QB` }] });
+    // The Sunday plan's lineup X is alerted; the T-90 plan's lineup Y (a player ruled out since) replaces it.
+    const x = (await recordPlan(db, lineup("x", "2026-10-18T15:00:00Z"), { mode: "recommend" })).actions[0]!.id;
+    await transition(db, { actionId: x, from: "proposed", to: "awaiting_approval", actor: "notifier" });
+    const second = await recordPlan(db, lineup("y", "2026-10-18T18:30:00Z"), { mode: "recommend" });
+    const y = second.actions[0]!.id;
+    expect(second.superseded).toEqual([x]);
+    const status = async () => new Map((await db.select().from(actions)).map((r) => [r.id, r.status]));
+    expect((await status()).get(x)).toBe("cancelled");
+    expect((await status()).get(y)).toBe("proposed");
+    expect((await history(db, x)).at(-1)).toMatchObject({ actor: "planner", note: `superseded by ${y}, a newer plan's lineup for the week (Set lineup: y at QB)` });
+    // The same plan again closes nothing; another week's lineup is not this plan's to close.
+    expect((await recordPlan(db, lineup("y", "2026-10-18T18:35:00Z"), { mode: "recommend" })).superseded).toBeUndefined();
+    const lastWeek = await recordIntent(db, { leagueId: "hypeseason", period: { season: 2026, week: 5 }, type: "set_lineup", payload: { lineup: [{ slot: "QB", playerId: "q" }] }, actor: "planner" });
+    // A lineup Kyle answered on the site (still waiting) and one he approved are never closed by a newer plan.
+    await transition(db, { actionId: y, from: "proposed", to: "awaiting_approval", actor: SITE_ACTOR, note: "one more Approve" });
+    const z = (await recordPlan(db, lineup("z", "2026-10-18T19:00:00Z"), { mode: "recommend" })).actions[0]!.id;
+    await transition(db, { actionId: z, from: "proposed", to: "submitted", actor: "kyle:site" });
+    const last = await recordPlan(db, lineup("w", "2026-10-18T19:30:00Z"), { mode: "recommend" });
+    expect(last.superseded).toBeUndefined();
+    expect((await status()).get(y)).toBe("awaiting_approval");
+    expect((await status()).get(z)).toBe("submitted");
+    expect((await status()).get(lastWeek.action.id)).toBe("proposed");
+    // A plan whose own lineup Kyle rejected closes nothing: the older one he left open stays his to answer.
+    const w = last.actions[0]!.id;
+    await transition(db, { actionId: w, from: "proposed", to: "cancelled", actor: "kyle:site", note: "rejected" });
+    const v = (await recordPlan(db, lineup("v", "2026-10-18T19:40:00Z"), { mode: "recommend" })).actions[0]!.id;
+    expect((await recordPlan(db, lineup("w", "2026-10-18T19:45:00Z"), { mode: "recommend" })).superseded).toBeUndefined();
+    expect((await status()).get(v)).toBe("proposed");
+    await close();
+  });
 });
