@@ -6,6 +6,21 @@ entries as they were written.
 
 ---
 
+## Cap the absorbs' asks too (Get Hawks trade values right) — Tue Dec 29, 2026, about 10:00-10:30 AM PST: the branch `claude/project-thread-wy9qxc`, from main b4d08fb
+- The weekly MV-c count (the scheduled check-in): 5 #woj-bombs trades since Dec 22, 11:25 AM PST (PG to NYK, LeBron to
+  ORL, Mann to LAL, Fox to LAL, Barnes to SAS for two SA 1sts with Murphy and Raynaud), checked in the stored feed and in
+  Slack. Under 10: next count Tue Jan 5. The Barnes trade is the feed's first two-first trade, so `firstsPaidFor` may now
+  let two firsts be asked for a player of his value or more ("two 1sts only for a star", as the card said).
+- The first check of the ask caps live (in main 8bafa20, deployed Dec 27, 1:00 PM PST; brainstorm of Dec 28, 11:39 PM
+  PST): no sell asks a 1st (every version a 2nd, often with a fringe player), buys give one of our 1sts at most, and the
+  three pitches since the deploy each asked a 2nd. The gap: absorbs (a bad contract taken from a team over apron 2) still
+  asked 1sts: Curry with a 2031 1st (walk-away), Ingram and Markkanen with a protected 1st, Clarkson and McCollum with two
+  Orlando 1sts (ask). Kyle's card ("Asks are capped") covers them; the summer plan already capped its absorbs by what the
+  league has paid to move a player (`marketMoves`).
+- Built: `dumpOk` / `dumpNote` in `nba/brainstorm.ts` (no more firsts, a protected 1st and a 1st swap included, or 2nds
+  than any side here has paid to move a player; the idea notes it); a test; `docs/TRADE-BRAINSTORM.md`,
+  `docs/ARCHITECTURE.md`, the handoff's line. `pnpm check` passed (363 files, 3,801 tests, 3 skipped). For Kyle's merge.
+
 ## Fix the Dec 27 audit, batches 6 and 7 (the Hawks' 2027 offseason, then HypeSeason's next season) — Mon Dec 28, 2026, about 5:10-6:20 PM PST: the branch `claude/project-thread-apxong`, from main 83292f1
 - Kyle: "fix it all pleaase" (5:03 PM PST), of the Dec 27 audit; this thread took batches 6 and 7, section 5 on the
   recommended options (`docs/DECISIONS.md`, Dec 28). HypeSeason stays paused.
