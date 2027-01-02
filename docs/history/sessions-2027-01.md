@@ -21,7 +21,8 @@ entries as they were written.
 - Finding: at full pick value none of the three is worth his price alone (Sale's surplus about $10.9M, Arozarena's
   $10.1M, King's $2.6M). Options on the approved list: all three 1,662 PAR, Sale only 1,651 (1st by 59), none 1,587 (2nd,
   5 behind Jacksonville's 1,592), Sale and Arozarena 1,639. Card to Kyle, "Sale only" recommended; PR 327 opened on it
-  (pnpm check 3,801 and the Python suite; CI passed). Kyle chose **"Sale only"** at 5:53 PM PST.
+  (pnpm check 3,801 and the Python suite; CI passed). Kyle chose **"Sale only"** at 5:53 PM PST, then "Merge once CI passes" at 6:14 PM PST; main (PRs 323 and 325) merged in
+  twice, both sides kept, pnpm check 3,807 and the Python suite passed on the result.
 - The offseason autopilot thread noted "now" bids can reach his Approve before Jan 21 and `lateFrom` is Feb 1; both
   stay (a bid over a QO has to be in before Jan 21, 11:59 PM ET, and "now" does that).
 

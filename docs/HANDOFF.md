@@ -48,7 +48,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   Dec 28 (PR 301's list read found all 11 targets). **Qualifying offers** (Jan 1 2027): King, Sale and Arozarena carry
   one (46.30 points; a taxpayer's first QO signing costs its 2nd and 5th picks and $1M, a second its 3rd and 6th), so
   the bid plan now counts that cost (`docs/BASEBALL-FA-BIDS.md` → Qualifying offers). His card "Sale only" (Jan 1,
-  5:53 PM PST): Arozarena and King off, Luzardo a primary; live once PR 327 merges.
+  5:53 PM PST): Arozarena and King off, Luzardo a primary (PR 327, merged on his card "Merge once CI passes", 6:14 PM
+  PST; it deploys itself). A bid over a QO must be on FODS before Jan 21, 11:59 PM ET.
 - **A second tap** ("Yes, send it") before a message as Kyle, a bid, an offer or a drop goes out (PR 306, audit U-09).
 - **CI runs on every pull request again** (Kyle, Dec 27: the repo is public, so GitHub's standard runs are free): the
   typecheck and tests, not for markdown-only changes, a newer push cancelling the older run (`.github/workflows/ci.yml`).
@@ -88,8 +89,6 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5).
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
-- Gwinnett: the merge of PR 327 (his "Sale only" list), which deploys itself; until it is live the morning asks may
-  still name King and Arozarena (let them lapse). A bid over a QO must be on FODS before Jan 21, 11:59 PM ET.
 - Gwinnett: accept the baseball ruleset; Justin's answers (18 questions sent Dec 21), and with them the release of
   Woodruff, Cortes and Winker.
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).
