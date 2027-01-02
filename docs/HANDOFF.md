@@ -1,4 +1,4 @@
-# Handoff — Fri Jan 1, 2027, about 8:45 PM PST
+# Handoff — Fri Jan 1, 2027, about 9:15 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -77,6 +77,11 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   run expiry (R-04, R-21). Hawks market values (MV-c): 5 of 10 trades, next count Tue Jan 5.
 
 ## Waiting on Kyle
+- **Gwinnett's Rule V plan** (`docs/BASEBALL-RULE5.md`, the pull request from "Plan Gwinnett's Rule V draft"): his merge
+  (it deploys itself; the desk reads FODS's eligible list each morning after, and `/baseball/rule5` shows the plan).
+  First read, on FODS's list (554 in AAA, 13 Gwinnett's): protect no one (Tur, $5.7M, ranks 47th of the 407 likely left
+  once owners protect); picks likely there at 24 are $7-9M prospects. Any pick costs about $780K against $537K of room
+  under $274M: his call. Justin has posted no Rule V rules (don't protect yet, Jan 1); 6 of the plan's 8 rules wait on him.
 - **Gwinnett:** tenders and non-tenders on FODS by **Jan 12** (list in `offseason-moves.json`); the release of
   Woodruff, Cortes and Winker (his Dec 21 "wait to hear from Justin"; Justin never answered it): the 2027 part counts
   only if each clears waivers before MLB FA opens Jan 21, so decide by about **Jan 19**; the 2028-31 savings are the same
@@ -95,6 +100,8 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
    the non-tender deadline. The offer sheet (asOf Jan 2, a cover holds for 2027 only, PR 325) stops Jan 23: rerun
    `fa-mlb trades --today --offers` before then, or once FODS's rosters or block change, and merge it.
 3. Jan 15: the Hawks' trade deadline (no pitch after 9 PM PT); AAA 40-man locks and Rule V (don't protect yet, Justin).
+   When Justin posts Rule V rules or opens protection: set `leagues/baseball/rule5.json` (each rule's value, status,
+   source; `protectOpen`) and merge; the morning plan pushes what changed.
 4. Jan 19-21: the releases call; Jan 20 QO deadline and MiLB FA; Jan 21 MLB FA (Sale's bid over his QO in by 11:59 PM
    ET).
 5. After each merge that changes the jobs: its Deploy jobs run passed (`gh api`, free). A migration stops at the

@@ -13,7 +13,7 @@ import { BASEBALL_DESK_KIND, BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KI
 import { and, eq, isNull } from "drizzle-orm";
 import { BASEBALL_DESK_EXCEPTION, baseballDeskConfig, baseballDeskFailed, carryMissedRosters, deskStartIfDue, deskStartKey, runBaseballDesk } from "../src/lib/baseball-desk";
 
-const fixture = (name: string) => readFileSync(new URL(`../../../fixtures/baseball/fods/${name}-2026-12-10.html`, import.meta.url), "utf8");
+const fixture = (name: string, day = "2026-12-10") => readFileSync(new URL(`../../../fixtures/baseball/fods/${name}-${day}.html`, import.meta.url), "utf8");
 const config = baseballDeskConfig();
 const L = config.leagueId;
 const GW = config.myTeam.id;
@@ -35,6 +35,7 @@ function pages(over: Record<string, string> = {}): Record<string, string> {
     [baseballUrls.arbitration()]: fixture("arbitration"),
     [baseballUrls.draftRoom()]: fixture("draft-room"),
     [baseballUrls.rule5(L)]: fixture("rule5-draft"),
+    [baseballUrls.rule5Eligible(L)]: fixture("rule5-eligible", "2027-01-02"),
     [baseballUrls.lottery(L)]: fixture("fypd-lottery"),
     ...over,
   };
@@ -82,13 +83,15 @@ describe("the baseball desk run", () => {
     expect(read!.payload.myTeam!.players).toHaveLength(52);
     expect(read!.payload.activity).toHaveLength(30); // the last 60 days (none here) and at least the newest 30 rows
     expect(read!.payload.tradeBlock).toHaveLength(55);
-    expect(Object.keys(read!.payload.windows!).sort()).toEqual(["arbitration", "draft-room", "qualifying-offers", "rule5", "team-control", "team-options"]);
+    expect(Object.keys(read!.payload.windows!).sort()).toEqual(["arbitration", "draft-room", "qualifying-offers", "rule5", "rule5-eligible", "team-control", "team-options"]);
+    // The eligible list is stored for the Rule V plan, and being quiet it adds no matter of its own.
+    expect(read!.payload.windows!["rule5-eligible"]!.tables[0]!.rows).toHaveLength(4);
     expect(read!.payload.missed.map((m) => m.page)).toHaveLength(28);
     const [rosters] = await latest<{ teams: Array<{ team: string; teamId: string }> }>(db, BASEBALL_LEAGUE_ROSTERS_KIND);
     expect(rosters!.payload.teams.map((t) => t.team).sort()).toEqual(["Durham Bulls", "Gwinnett Stripers"]);
     const [desk] = await latest<BaseballDesk>(db, BASEBALL_DESK_KIND);
     expect(desk!.payload.sections.find((s) => s.id === "windows")!.lines.some((l) => l.startsWith("Qualifying offers: ") && l.includes("Yours: Yandy Diaz 1B,DH"))).toBe(true);
-    expect(r.note).toMatch(/^read 13 pages and 2 rosters, 28 missed \(Albuquerque Isotopes's roster, Buffalo Bisons's roster, Charlotte Knights's roster and 25 more\); 4 things that matter, pushed$/);
+    expect(r.note).toMatch(/^read 14 pages and 2 rosters, 28 missed \(Albuquerque Isotopes's roster, Buffalo Bisons's roster, Charlotte Knights's roster and 25 more\); 4 things that matter, pushed$/);
     await close();
   });
 

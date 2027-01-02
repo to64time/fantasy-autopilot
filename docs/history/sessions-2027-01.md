@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Gwinnett's Rule V draft plan (Plan Gwinnett's Rule V draft) — Fri Jan 1, 2027, about 8:30-9:30 PM PST: the branch `claude/project-thread-harsry`, from main 9da6e35, main e9ba5bb merged in
+- Kyle's tap "Gwinnett Rule V draft plan" (8:27 PM PST): who he could lose, who deserves a 40-man spot, the best players
+  to take; protect and pick calls stay his. Justin (Jan 1): Rule V is coming to AAA, don't protect yet; no rules posted.
+  No message to Justin (Kyle's Jan 1 "Don't send").
+- His card "Read it now" (8:35 PM PST): one `fods-page` read request for `/baseball/rule5/eligible`, done 8:52 PM PST
+  (HTTP 200, 541 KB). FODS's words: every owned minor leaguer not on a 26-man or 40-man with a Rule V year of 2027 or
+  earlier; 554 in AAA, 13 Gwinnett's, Rule V years 2022-2026 only; an Offer-backs page beside it. So the 40-man protects
+  (rule `protect` now `fods`) and the roster pages' R5 mark is the Rule V year (the 2027 marks are not on the list; the
+  first reading took them as eligible and was corrected).
+- Built: `leagues/baseball/rule5.json`, `@fa/planner` `mlb/rule5.ts`, `lib/baseball-rule5.ts` in the `baseball-rivals`
+  run after the money plan, `/baseball/rule5`, the desk's quiet window `rule5-eligible`, a recorded list page (four rows).
+  The other owners' protections are guessed from their open 40-man spots (Dec 27 counts) because the list holds every
+  owner's best prospects until protection opens: 147 of 554 likely protected.
+- First read: protect no one (Tur $5.7M 47th of 407 left, Parks, Horvath, Albertus lower); picks likely there at 24 are
+  $7-9M prospects (Juarez, Alejandro Nunez, Osorio, Jose Escobar, Figueroa); every pick costs about $780K against $537K
+  of room under $274M. The run is in the project files' `mlb-rule5/first-plan-2027-01-02.md`.
+- Tests: the planner (15, with a fast-check property), the worker run on the recorded page (2), the desk (quiet window,
+  12-name cap). FODS renamed Scranton's team (RailRiders to Highlanders) after `desk.json` was written: the list keeps
+  the name FODS shows; `desk.json` is unchanged.
+
 ## Martinez an SP in the rival tracker, the report, the bid watch and the Python plans (Plan Gwinnett's 2027 trade deadline) — Fri Jan 1, 2027, about 8:25-9:00 PM PST: the branch `claude/project-thread-l8csee`, from main 9da6e35
 - PR 330 merged on Kyle's card "Merge now" (8:23 PM PST, main 9da6e35), live 8:24 PM PST (Deploy jobs run
   53247717384, Trigger.dev 20270102.8). The project chat then asked to match the rival tracker, and any other place a

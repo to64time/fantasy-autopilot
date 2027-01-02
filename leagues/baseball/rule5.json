@@ -1,0 +1,104 @@
+{
+  "note": "Gwinnett's Rule V draft plan (Kyle, Jan 1 2027, 8:27 PM PST, his tap on the coordinator's card \"Gwinnett Rule V draft plan\": \"Shows who you could lose, who deserves a 40-man spot, and the best players to take from other teams. Protect and pick calls stay yours.\"; docs/BASEBALL-RULE5.md; @fa/planner mlb/rule5.ts). Built each morning in the NL East rival tracker's run from what the GM desk stored. It decides nothing on FODS: Kyle protects and picks there himself. The commissioner is adding the Rule V draft to AAA and has posted no rules yet (#general, Jan 1 2027: he will add it; owners should not protect anyone yet). The AAA CBA has no Rule V provision. So every rule below says where it comes from: `fods` (read on FODS), `commissioner` (Justin posted it), `working` (MLB's own rule, used until Justin posts his) or `unknown` (nothing to go on; the plan counts nothing for it). When Justin posts his rules, change each rule's `value`, `status` and `source` here; the next morning's plan follows, and the page says which rules changed.",
+  "season": 2027,
+  "sources": {
+    "fods-calendar": "FODS's AAA 2027 league calendar (the desk reads it each morning; leagues/baseball/sources/slack-2026-12-30.txt lists its rows): \"2027-01-15: 40 Man Roster Locks (Rule V)\" and \"2027-01-15: Rule V Draft\".",
+    "slack-2027-01-01": "leagues/baseball/sources/slack-2026-12-30.txt (a summary of the commissioner's posts): #general, Jan 1 2027, 6:04 AM PST, he will add the Rule V draft to AAA; 7:58 AM PST, owners should not protect players from it yet.",
+    "fods-rule5": "FODS /baseball/rule5-draft?league_id=… (the desk's window `rule5`): \"The Rule V draft room is closed. The commissioner opens it when the draft is ready. Until then you can see who is eligible on the Rule V Eligible list.\" The list is /baseball/rule5/eligible?league_id=… (the desk's window `rule5-eligible`).",
+    "fods-rule5-list": "FODS /baseball/rule5/eligible?league_id=… (one cloud read on Kyle's card \"Read it now\", Jan 1 2027, 8:52 PM PST; the desk's window `rule5-eligible` from then): \"Every owned minor leaguer (not on a 26-man or 40-man) whose Rule V year is 2027 or earlier. This list is the Rule V draft pool. High-A has no Rule V.\" 554 eligible players in AAA, 13 of them Gwinnett's, with a Rule V Year column (2022-2026 only); links to the Rule V Draft room and an Offer-backs page (/baseball/rule5/offer-backs).",
+    "fods-roster-r5": "FODS's roster pages since Dec 31 2026 (the desk's reads): a contract year cell reading \"R5\" for some minor leaguers (Gwinnett: Veach, Ager and Mueth in 2027; Walton, Pinto and Snell in 2028; West in 2029). FODS's list (fods-rule5-list) holds none of the 2027 marks and no Rule V year past 2026, so a mark is his Rule V year and a mark of the draft's season or later is not in this draft. The roster pages show only 2027 on, so a player already eligible carries no mark.",
+    "mlb-glossary": "https://www.mlb.com/glossary/transactions/rule-5-draft (MLB.com, read Jan 2 2027): \"Players signed at age 18 or younger need to be added to their club's 40-man roster within five seasons\"; \"Players who signed at age 19 or older need to be protected within four seasons\"; \"those that do pick a player must pay $100,000 to the club from which said player was selected\"; \"Should the player clear waivers, he must be offered back to his previous team for $50,000\"; \"Clubs draft in reverse order of the standings from the previous season\"; the draft \"allows clubs without a full 40-man roster to select certain non-40-man roster players from other clubs\".",
+    "mlb-2026-postponed": "https://dodgerblue.com/mlb-phase-of-2026-rule-5-draft-indefinitely-postponed/2026/12/03/ (Dec 3 2026): MLB's own major league phase of the 2026 Rule 5 draft was postponed by the lockout, with no new date; the league's Jan 15 draft is its own.",
+    "tc-salary": "The commissioner, #league-announcements, Dec 30 2026: the team control contract value is $780,000 (leagues/baseball/sources/slack-2026-12-30.txt; ruleset provision tc-salary-2027).",
+    "draft-order": "leagues/baseball/draft.json order.slot (the commissioner's draft sheet, Dec 29 2026: Gwinnett 24th of 30, a 2026 playoff team)."
+  },
+  "dates": {
+    "lock": "2027-01-15",
+    "draft": "2027-01-15",
+    "source": "fods-calendar",
+    "note": "The plan reads FODS's calendar first (the rows whose event names Rule V); these stand in when the desk's read has none."
+  },
+  "protectOpen": {
+    "value": false,
+    "status": "commissioner",
+    "source": "slack-2027-01-01",
+    "text": "Don't protect anyone yet: the commissioner said so on Jan 1 2027. The plan names who to protect; make the move on FODS only once he says protection is open (before the lock)."
+  },
+  "rules": {
+    "eligible": {
+      "label": "Who can be taken",
+      "value": "fods-list",
+      "status": "fods",
+      "source": "fods-rule5-list",
+      "text": "Whoever FODS's Rule V Eligible list shows (Jan 2 2027: 554 players in AAA, Rule V years 2022-2026; Gwinnett's 13). Until the desk has read the list, a player whose R5 mark on FODS's roster pages is a year before 2027 (fods-roster-r5); a mark of 2027 or later is not in this draft, and a player with neither is not known."
+    },
+    "protect": {
+      "label": "What protects a player",
+      "value": "forty-man",
+      "status": "fods",
+      "source": "fods-rule5-list",
+      "text": "A spot on the 26-man or the 40-man: FODS's list holds \"every owned minor leaguer (not on a 26-man or 40-man)\". So a player is protected by adding him to the 40-man before the Jan 15 lock (\"40 Man Roster Locks (Rule V)\" on FODS's calendar), once Justin says protection is open."
+    },
+    "pickNeedsSpot": {
+      "label": "What a pick needs",
+      "value": true,
+      "status": "working",
+      "source": "mlb-glossary",
+      "text": "An open 40-man spot: the player joins the picking team's 40-man (MLB's rule)."
+    },
+    "hold": {
+      "label": "After a pick",
+      "value": "active-all-season",
+      "status": "working",
+      "source": "mlb-glossary",
+      "text": "He stays on the picking team's 26-man all 2027, or he is offered back to his old team (MLB's rule: waivers, then offered back for half the price). FODS has an Offer-backs page beside the list, so picks can be offered back; its terms are not posted. So a pick is worth it only if he earns a 26-man spot, or is worth carrying there anyway."
+    },
+    "spotCost": {
+      "label": "What a 40-man spot costs",
+      "value": 780000,
+      "status": "working",
+      "source": "tc-salary",
+      "text": "The team control salary, $780,000 in 2027, for each player added (protected or picked): FODS charges it for every team-control player on a 40-man. Whether a minor leaguer added to the 40-man gets team-control years is not posted."
+    },
+    "price": {
+      "label": "The price of a pick",
+      "value": null,
+      "status": "unknown",
+      "source": "mlb-glossary",
+      "text": "Not posted. MLB's club pays $100,000 to the old club; the league has no such money, so the plan counts none."
+    },
+    "order": {
+      "label": "Pick order",
+      "value": {
+        "slot": 24,
+        "teams": 30
+      },
+      "status": "working",
+      "source": "draft-order",
+      "text": "Reverse of 2026's standings (MLB's order, mlb-glossary), so Gwinnett picks about 24th of 30 in each round, as in its rookie draft."
+    },
+    "rounds": {
+      "label": "How many picks",
+      "value": null,
+      "status": "unknown",
+      "source": "mlb-glossary",
+      "text": "Not posted. MLB's draft goes round by round until every club passes; most clubs take no one or one."
+    }
+  },
+  "plannedAdds": [
+    {
+      "player": "Lucas Spence",
+      "why": "The spring plan adds him to the 40-man for the 26-man (docs/BASEBALL-SPRING.md; Houston has him on its real 40-man): protecting him costs no spot the plan did not already spend."
+    }
+  ],
+  "settings": {
+    "protectMinM": 2.0,
+    "considerMinM": 0.75,
+    "riskHigh": 15,
+    "riskSome": 30,
+    "keepOpen": 1,
+    "targets": 12,
+    "note": "The planner's own lines, not league rules. Worth = the model's dynasty value (fixtures/models/mlb-values-<season>.json: the larger of the player's value and his prospect board value, $M). Protect: an eligible minor leaguer off the 40-man worth protectMinM or more whom another team would likely take (his worth ranks within riskSome of every eligible player in AAA); consider: worth considerMinM or more otherwise. riskHigh: half the league's teams taking one player each; riskSome: every team taking one. keepOpen: 40-man spots left open at Opening Day for the season's call-ups and injuries (the spring plan leaves 5 with its signings). targets: how many players from other teams the page lists. othersProtect: guess the other owners' protections (each protects its best eligible players worth protectMinM or more, up to its open 40-man spots less keepOpen, by the Sunday rosters' counts) before ranking Gwinnett's players and the picks: nobody has protected yet, so FODS's list holds every owner's best prospects.",
+    "othersProtect": true
+  }
+}

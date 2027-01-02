@@ -48,6 +48,8 @@ export const baseballUrls = {
   arbitration: () => `${FODS_ORIGIN}/baseball/arbitration`,
   draftRoom: () => `${FODS_ORIGIN}/baseball/draft-room`,
   rule5: (leagueId: string) => withQuery("/baseball/rule5-draft", { league_id: leagueId }),
+  /** The Rule V Eligible list the room's page links to (Jan 2027: the commissioner is adding the draft to AAA). */
+  rule5Eligible: (leagueId: string) => withQuery("/baseball/rule5/eligible", { league_id: leagueId }),
   lottery: (leagueId: string) => withQuery("/baseball/fypd-lottery", { league_id: leagueId }),
 } as const;
 
