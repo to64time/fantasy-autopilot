@@ -51,6 +51,9 @@ describe("each team's Slack members", () => {
     expect(ids(ATL)).toBeUndefined();
     expect(ids(BOS)).toBeUndefined();
     expect(ids(DET)).toBeUndefined();
+    // A deactivated member named for a team is kept apart, so a pitch never goes to his DM (audit BUG-054).
+    expect(t.teams.find((x) => x.teamId === WAS)?.goneIds).toEqual(["U0OLDWAS01"]);
+    expect(t.teams.find((x) => x.teamId === DEN)?.goneIds).toBeUndefined();
   });
 });
 

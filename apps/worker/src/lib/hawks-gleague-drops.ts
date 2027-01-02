@@ -10,14 +10,14 @@
  * money) is ever dropped: never a league-drafted UP/DOWN player, never a two-way, never Peterson, never the
  * commissioner's force-drop (the write gate refuses `/nba/player/<id>/drop`).
  */
-import { executionPolicy } from "@fa/core";
+import { executionPolicy, isProtectedPlayer } from "@fa/core";
 import { type Db, actions, recordIntent, settingsInForce, snapshots } from "@fa/db";
 import { nbaSeasonOfDay } from "@fa/models";
 import { nameKey, pacificDay } from "@fa/planner";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { autoFirstStep, startAuto } from "./auto";
 import { frontOfficeConfig } from "./hawks-contracts";
-import { GLEAGUE_ACTOR, GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, type GleagueFaSnapshot, HAWKS, gleagueMyTeam, pendingPlayers, rosterFrom } from "./hawks-gleague";
+import { GLEAGUE_ACTOR, GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, type GleagueFaSnapshot, HAWKS, gleagueMyTeam, hawksUntouchable, pendingPlayers, rosterFrom } from "./hawks-gleague";
 
 export const DROP_TYPE = "gleague_drop" as const;
 /** How long a drop waits for Kyle's Approve before it expires (the next run asks again while he is still named). */
@@ -55,15 +55,17 @@ export function dropTarget(
   named: NamedDrop,
   on: {
     /** My Team's G-League and two-way units (lib/hawks-gleague.ts `rosterFrom`). */
-    players: Array<{ id: string; name: string; tags: string[]; unit: "g-league" | "two-way"; tagsKnown?: false }>;
+    players: Array<{ id: string; name: string; tags: string[]; unit: "g-league" | "two-way"; tagsKnown?: false; salaried?: boolean }>;
     /** FODS's G-League page read (his id from the live auctions or a search). */
     read?: GleagueFaSnapshot;
     /** The latest plan's auctions the Hawks won (newer than My Team's nightly read). */
     won?: string[];
+    /** The autopilot's untouchable names (`leagues/autopilot.json`): never dropped (audit BUG-040). */
+    untouchable?: readonly string[];
   },
 ): { fodsId: string; via: string } | { skip: string } {
   const key = nameKey(named.player);
-  if (NEVER_DROP.has(key)) return { skip: `${named.player} is never dropped` };
+  if (NEVER_DROP.has(key) || isProtectedPlayer(named.player, on.untouchable ?? [])) return { skip: `${named.player} is never dropped` };
   const mine = on.players.find((p) => nameKey(p.name) === key);
   if (mine) {
     if (mine.unit !== "g-league") return { skip: `${named.player} is on a two-way: not a G-League drop` };
@@ -72,6 +74,8 @@ export function dropTarget(
     if (mine.tags.some((t) => /UP\/DOWN/i.test(t))) return { skip: `${named.player} is a league-drafted player (UP/DOWN ELIG): waiving him is Kyle's own cap move` };
     // My Team read only from the cap table, with no full read of him: a rookie deal cannot be ruled out (audit X-03).
     if (mine.tagsKnown === false) return { skip: `${named.player}: My Team was last read from the cap table, which does not show a rookie deal, so his drop waits for a full My Team read` };
+    // Past the rookie window FODS drops the badge while the rookie deal runs on: its salary still says so (audit BUG-040).
+    if (mine.salaried === true) return { skip: `${named.player} is on a salaried contract (a rookie deal from the draft): waiving him is Kyle's own cap move` };
     return { fodsId: mine.id, via: "My Team" };
   }
   if (on.won?.some((w) => nameKey(w) === key)) {
@@ -130,7 +134,7 @@ export async function recordGleagueDrops(db: Db, deps: DropRunDeps): Promise<{ r
       notes.push(`${d.player}: a G-League row is open or just ended for him`);
       continue;
     }
-    const t = dropTarget(d, { players: roster?.players ?? [], ...(read ? { read } : {}), won });
+    const t = dropTarget(d, { players: roster?.players ?? [], ...(read ? { read } : {}), won, untouchable: hawksUntouchable() });
     if ("skip" in t) {
       notes.push(t.skip);
       continue;

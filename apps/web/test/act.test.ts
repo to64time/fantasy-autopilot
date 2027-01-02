@@ -50,6 +50,17 @@ describe("Approve / Reject / Done from the site", () => {
     await close();
   });
 
+  it("refuses an Approve of an NFL move from a season that is over (audit BUG-056)", async () => {
+    const { db, close, move } = await setup();
+    const waiting = await move(1, "awaiting_approval"); // 2026 week 8
+    // January belongs to the 2026 season: still approvable then. From March it is the 2027 season's.
+    expect((await screenDecision(db, [waiting], "approve", new Date("2027-01-05T18:00:00Z"))).refused).toEqual([]);
+    const later = await screenDecision(db, [waiting], "approve", new Date("2027-08-20T18:00:00Z"));
+    expect(later.refused).toEqual([{ actionId: waiting, text: "Not approved: this move is for the 2026 season, which is over, so no executor would make it. Skip it." }]);
+    expect((await decideFromSite(db, { actionId: waiting, decision: "approve", now: new Date("2027-08-20T18:00:00Z") })).text).toMatch(/2026 season, which is over/);
+    await close();
+  });
+
   it("offers Approve only where the ladder in force lets an executor run the type; otherwise Done / Skip (audit BUG-012)", async () => {
     const { db, close, move } = await setup();
     const wake = async (_db: unknown, ids: readonly string[]) => ({ woken: [...ids], failed: [] });

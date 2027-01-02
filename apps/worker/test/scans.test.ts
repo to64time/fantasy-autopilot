@@ -4,11 +4,11 @@
  * plan that cannot be built runs the trade watch's ideas only; an NBA league's scans are refused with a note.
  */
 import { describe, expect, it } from "vitest";
-import { createScan, leagues, listScans, openScanHits } from "@fa/db";
+import { clearPause, createScan, leagues, listScans, openScanHits, pause } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { openMemoryDb } from "@fa/db/testing";
 import type { Plan, PlayerForecast } from "@fa/planner";
-import { dueScansByLeague, runLeagueScans } from "../src/lib/scans";
+import { dueLeagues, dueScansByLeague, runLeagueScans } from "../src/lib/scans";
 
 const TZ = "America/Los_Angeles";
 const made = new Date("2026-10-29T15:00:00Z"); // Thu 8 AM PDT
@@ -113,6 +113,26 @@ describe("custom scans in the worker", () => {
     const { db, close, nba } = await setup();
     const r = await runLeagueScans(db, [nba.id], { now: at("2026-10-29T16:10:00Z"), tz: TZ, league: { id: "hawks", name: "Hawks", sport: "nba", teamNames: {} }, plan: async () => plan, notify: async () => undefined });
     expect(r).toEqual([{ scanId: nba.id, kind: "starter-trouble", found: 0, fresh: 0, note: "Scans run for NFL leagues only." }]);
+    await close();
+  });
+
+  it("a league paused as a whole runs no scan and pushes nothing until Unpause; the global Stop does not stop them (audit BUG-053)", async () => {
+    const { db, close, trouble, matchup, trades, nba } = await setup();
+    const now = at("2026-10-29T16:10:00Z");
+    const off = await pause(db, { leagueId: "hypeseason", reason: "offseason", createdBy: "kyle:card" });
+    const stop = await pause(db, { reason: "Stop", createdBy: "kyle:site" });
+    expect(await dueLeagues(db, now, TZ)).toEqual([{ leagueId: "hawks", scanIds: [nba.id], slot: at("2026-10-29T16:00:00Z") }]);
+    // A run started just before the pause: its slot is spent with a note, no plan is built and nothing is pushed.
+    const pushed: string[] = [];
+    const results = await runLeagueScans(db, [trouble.id, matchup.id, trades.id], { now, tz: TZ, league, plan: async () => { throw new Error("no plan should be built"); }, notify: async (p) => { pushed.push(p.title); } });
+    expect(results.map((r) => r.note)).toEqual(Array(3).fill("Not run: the league is paused (offseason)."));
+    expect(pushed).toEqual([]);
+    expect(await openScanHits(db, "hypeseason")).toEqual([]);
+    await clearPause(db, off, { leagueId: "hypeseason" });
+    await clearPause(db, stop);
+    // After Unpause the next slot runs as before.
+    const nextThu = at("2026-11-05T17:10:00Z");
+    expect((await dueLeagues(db, nextThu, TZ)).map((d) => d.leagueId)).toEqual(["hypeseason", "hawks"]);
     await close();
   });
 });

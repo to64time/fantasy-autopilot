@@ -22,7 +22,7 @@
  */
 import { z } from "zod";
 import { type BaseballCalendar, type BaseballDeskRead, type BaseballRosterPage, type BaseballRosterPlayer, type BaseballStandings, type BaseballStandingsRow, calendarDay, money } from "./desk";
-import { type MlbValue, type MlbValuesFile, bestLineup, bestPar, leagueFarms, onTeamIn, playerNameKey, valueOf } from "./strength";
+import { type MlbValue, type MlbValuesFile, type PitcherRole, bestLineup, bestPar, leagueFarms, onTeamIn, parsePitcherRoles, playerNameKey, valueOf, withPitcherRoles } from "./strength";
 import { type TradeSheet, type TradeSheetOffer, parseTradeProtections } from "./trade-agent";
 import { pacificDay } from "@fa/core";
 
@@ -64,14 +64,16 @@ const configSchema = z.object({
   pitch: z.object({ phases: z.array(z.string()), maxPerDay: z.number().int().nonnegative() }),
   questions: z.array(z.string()).optional(),
 });
-export type DeadlineConfig = z.infer<typeof configSchema> & { myTeam: { id: string; name: string }; division: { name: string; teams: string[] } };
+export type DeadlineConfig = z.infer<typeof configSchema> & { myTeam: { id: string; name: string }; division: { name: string; teams: string[] }; pitcherRoles?: PitcherRole[] };
 export type Direction = "compete" | "retool" | "rebuild";
 
 /**
  * `leagues/baseball/deadline-2027.json` with the team and division from `desk.json`; throws with every problem named.
  * With the offseason plan given (`leagues/baseball/offseason-2027.json`), its `keep` list, the players Kyle holds out of
  * every offer (`parseTradeProtections`, the list the trade agent reads), joins `core.keep`: a kept player is core here
- * wherever he ranks (audit B-14). An offseason plan that does not parse throws: no offers on an unread list.
+ * wherever he ranks (audit B-14). An offseason plan that does not parse throws: no offers on an unread list. Its
+ * `bidStrategy.pitcherRoles` ride in too: a pitcher the league counts in one role fills only that role's slots in every
+ * team's lineup here (the commissioner, Dec 29 2026, answer 4: an SP or an RP, never both; `withPitcherRoles`).
  */
 export function parseDeadlineConfig(raw: unknown, desk: unknown, offseason?: unknown): DeadlineConfig {
   const r = configSchema.safeParse(raw);
@@ -79,7 +81,8 @@ export function parseDeadlineConfig(raw: unknown, desk: unknown, offseason?: unk
   const d = (desk ?? {}) as { myTeam?: { id: string; name: string }; division?: { name: string; teams: string[] } };
   if (!d.myTeam?.id || !d.myTeam.name || !d.division?.teams?.length) throw new Error("desk.json needs myTeam and division");
   const keep = [...new Set([...r.data.core.keep, ...(offseason !== undefined ? parseTradeProtections(offseason, raw).keep : [])])];
-  return { ...r.data, core: { ...r.data.core, keep }, myTeam: d.myTeam, division: d.division };
+  const pitcherRoles = offseason !== undefined ? parsePitcherRoles(offseason) : [];
+  return { ...r.data, core: { ...r.data.core, keep }, myTeam: d.myTeam, division: d.division, ...(pitcherRoles.length ? { pitcherRoles } : {}) };
 }
 
 /** The model's dynasty readings by FODS id (`pnpm mlb:dynasty`): [age, 2027 surplus, compete, retool, rebuild, retool talent], $M. */
@@ -796,7 +799,9 @@ export interface DeadlinePlan {
 const directionOf = (s: string | undefined): Direction | undefined => (s === "compete" || s === "retool" || s === "rebuild" ? s : undefined);
 
 export function buildDeadlinePlan(input: DeadlineInput): DeadlinePlan {
-  const { config: c, values, desk } = input;
+  const { config: c, desk } = input;
+  // A pitcher the league counts in one role fills only that role's slots, on every team (Justin's answer 4, Dec 29 2026).
+  const values = input.values && c.pitcherRoles?.length ? withPitcherRoles(input.values, c.pitcherRoles) : input.values;
   const me = c.myTeam.name;
   const today = pacificDay(input.now);
   const dl = deadlineOf(c, desk?.calendars);
@@ -1043,7 +1048,7 @@ function finish(base: Omit<DeadlinePlan, "sections" | "matters">, input: Deadlin
     title: "The rules every offer keeps",
     lines: [
       `Both teams gain by their own readings (at least $${c.realism.minGainM}M each, the partner ${Math.round(c.realism.partnerShare * 100)}% of what it gives), the partner gets at least ${Math.round(c.realism.talentFloor * 100)}% of the talent it sends, nothing more than $${c.realism.lopsidedM}M apart on a neutral reading (the CBA's lopsided rule), and of the packages that pass, the one that splits the gain most evenly.`,
-      "Regular draft picks never move (the CBA); ISBP money is Kyle's to add by hand; a 50% cover is not used (the rest of 2027's salary is a budget only).",
+      "Regular draft picks never move (the CBA); ISBP money is Kyle's to add by hand; a 50% cover is not used (the rest of 2027's salary is a budget only; the league lets a cover hold this season only, never later years).",
       "Every offer is a pitch on Kyle's Approve through the trade agent; a yes is his to make on FODS. Nothing is posted to the league.",
     ],
   });

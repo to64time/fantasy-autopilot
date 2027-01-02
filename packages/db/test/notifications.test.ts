@@ -11,6 +11,7 @@ import {
   claimHeldNotices,
   dueFailedRings,
   dueHeldNotices,
+  goodUntilOf,
   releaseHeldClaim,
   inboxNotices,
   leagues,
@@ -142,6 +143,30 @@ describe("deliverNotice", () => {
     await expect(deliverNotice(db, { leagueId: "hypeseason", group: "warning", kind: "late", title: "Late", body: "b" }, {}, fail, { now: afternoon })).rejects.toThrow();
     expect((await dueFailedRings(db, mins(179))).map((n) => n.title)).toEqual(["Late"]);
     expect(await dueFailedRings(db, mins(181))).toEqual([]);
+  });
+
+  it("a push past its good-until time is never rung again, by the sweep or the 7 AM release (audit BUG-059)", async () => {
+    const { db } = await setup();
+    const mins = (m: number) => new Date(afternoon.getTime() + m * 60_000);
+    const fail = async () => {
+      throw new Error("slack: fetch failed");
+    };
+    // A final lock check at 9:50 for a 10:00 lock (here: afternoon + 10 minutes) fails on every channel.
+    const lock = mins(10);
+    await expect(deliverNotice(db, { leagueId: "hypeseason", group: "warning", kind: "lock-check-final-pending", title: "10 minutes to lock", body: "b", dueBy: lock, goodUntil: lock }, { ntfy: { title: "10 minutes to lock", body: "b" } }, fail, { now: afternoon })).rejects.toThrow();
+    const [row] = await inboxNotices(db);
+    expect(goodUntilOf((await db.select().from(notifications))[0]!)).toEqual(lock);
+    expect(row).toMatchObject({ delivery: "ring", sentAt: null });
+    // Before the lock the sweep may still ring it; after the lock it is left in the inbox.
+    expect((await dueFailedRings(db, mins(6))).map((n) => n.title)).toEqual(["10 minutes to lock"]);
+    expect(await dueFailedRings(db, mins(15))).toEqual([]);
+    expect(await claimHeldNotices(db, mins(15))).toEqual([]);
+    // A held push the same: good until 6:50 AM, it is not released at 7.
+    await deliverNotice(db, { leagueId: "hawks", group: "intel", kind: "talk", title: "stale", body: "s", goodUntil: new Date(sevenAm.getTime() - 10 * 60_000) }, { ntfy: { title: "stale", body: "s" } }, async () => sent, { now: lateNight });
+    await deliverNotice(db, { leagueId: "hawks", group: "intel", kind: "talk", title: "fresh", body: "f", goodUntil: new Date(sevenAm.getTime() + 3_600_000) }, { ntfy: { title: "fresh", body: "f" } }, async () => sent, { now: lateNight });
+    expect((await dueHeldNotices(db, sevenAm)).map((n) => n.title)).toEqual(["fresh"]);
+    // The stored message keeps what the channels need; the time rides beside it.
+    expect((await dueHeldNotices(db, sevenAm))[0]!.message).toEqual({ ntfy: { title: "fresh", body: "f" }, goodUntil: new Date(sevenAm.getTime() + 3_600_000).toISOString() });
   });
 
   it("a channel failing while another delivers opens one exception, never blocking; its next delivery closes it (audit BUG-084)", async () => {

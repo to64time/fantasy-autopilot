@@ -5,8 +5,9 @@
  * and P(plays) per remaining game follows the rules below. The injury rules are **assumptions** (ESPN's injury history
  * starts in Sep 2026, so nothing can be fitted yet) and are data here so a later study can replace them:
  *   OUT  — misses the next `OUT.missGames` team games, then the untagged rate;
- *   GTD, unknown and any other tag — his next game at today's factor (`availabilityFactor`, the daily table: GTD 0.5,
- *          unknown 0.75), then the untagged rate (audit BUG-062: one table for today and the rest of season);
+ *   GTD, unknown and any other tag — his next game at today's factor (`availabilityFactor`, the daily table: GTD by
+ *          ESPN's cue word, probable 0.95, questionable 0.56, doubtful 0.03, else 0.5; unknown 0.75), then the untagged
+ *          rate (audit BUG-062: one table for today and the rest of season; BUG-030 of Dec 27: no longer "GTD 0.5");
  *   OFS  — 0 for the season;
  *   none — `rosPlayRate` (round 3 B: half the 3-game and half the 20-game played share) when history exists, else 1.
  * Also returned: the value over the next `horizonDays` (the current and next matchup).

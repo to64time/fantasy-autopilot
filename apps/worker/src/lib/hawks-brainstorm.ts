@@ -335,7 +335,7 @@ function pickTermsFor(
     return { year: p.year, round: p.round, from: p.from, ...(f?.encumbered ? { encumbered: true } : {}), ...(f?.stepienLocked || p.tradeable === false ? { stepienLocked: true } : {}) };
   };
   const inWindow = (p: PickRef) => p.year >= firstYear;
-  const opts = { model, cap, rules, plain: o.pickValues, weights: ctx.rules.weights };
+  const opts = { model, cap, rules, plain: o.pickValues, weights: ctx.rules.weights, date: ctx.date };
   const asAsset = (a: PickTermAsset): BrainstormAsset => {
     const from = o.teamOfCode.get(a.pick.from);
     const tl = from ? o.timelineOf.get(from) : undefined;

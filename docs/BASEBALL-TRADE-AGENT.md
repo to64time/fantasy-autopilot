@@ -34,8 +34,11 @@ The sheet in its order (the trade finder's package deals first, then its listed 
    offer that gives a kept or named core player is never pitched; a salary move (or any offer with nothing back) is
    pitched only when every player it gives is in `trade-agent.json` `moveNames` (empty: Kyle's word names them); an
    offer the sheet flags `fits2027Budget: false` is skipped; an offer that adds 2027 salary is skipped when the
-   payroll is not known or the payroll, the open bids and the added salary pass the ceiling ($274M since Kyle's card of Dec 16 2026: the 2027 tax line
-   plus `budget.overMax`). When those two files cannot be read, nothing is picked that day.
+   payroll is not known or the payroll, the open bids, the plan's tenders FODS does not carry yet and the added salary
+   pass the ceiling ($274M since Kyle's card of Dec 16 2026: the 2027 tax line plus `budget.overMax`). The tenders count
+   as the bids count them (audit BUG-071: `plannedTendersNotOnPayroll`, a tender already on his FODS row counts once,
+   in the payroll), and the payroll is stood on only from a desk read of the last 30 hours, as the bids'; an older one
+   leaves it not known and the skip says how old it is. When those two files cannot be read, nothing is picked that day.
 2. **Fair** (Kyle, of the Hawks' asks, Dec 6 and 8: "way too much"): both sides gain at least $1M of value by the
    finder's reading (`minGainM`), and the deal is not more than $10M apart on the neutral reading (`lopsidedM`, the
    CBA's "deemed lopsided" rule). No core player (the finder's `givesCore`) unless the sheet's offer says `allowCore`,
@@ -83,6 +86,10 @@ re-read: the message found there confirms the row, else the row ends failed with
 "may have been sent: check the DM", never a resend (B-08); the re-read compares the text with Slack's escaping set
 aside (B-09); a message that went out although the row was cancelled meanwhile is recorded on the row, raised as an
 exception and pushed (B-06).
+Since the Dec 27 audit (BUG-004): the Hawks' last checks before the send, for Gwinnett too
+(`lib/baseball-pitch-checks.ts`). A pitch naming a player the newest FODS read after the draft no longer has on the
+giving side (while the read before it had him there), or one whose DM got a post after it was drafted (the AAA Slack
+read), closes expired, unsent, with the reason. Only definite answers count: a team a read carried over is not read.
 
 ## The answers (`trackBaseballTalks`)
 
@@ -122,6 +129,11 @@ core player: Reynolds from Syracuse for Roupp + Musgrove first (`docs/BASEBALL-T
 Rerun on the audit's code Mon Dec 21 2026 (PST; `docs/BASEBALL-TRADES.md` → Rerun on the audit's code): the same four
 gets, the salary moves left off the sheet (`leftOff`), Kyle's kept names in it (`keep`), asOf 2026-12-22 (pitchable to
 Jan 12).
+
+Rerun on the commissioner's cover answer Fri Jan 1 2027 (PST; `docs/BASEBALL-TRADES.md` → Rerun on the commissioner's
+cover answer): a cover now holds for 2027 only. Seven gets, Reynolds from Syracuse first, asOf 2027-01-02 (pitchable to
+Jan 23). No pitch sent or waiting used the old rule. Refreshed that evening with Martinez an SP only: six gets (Max
+Meyer from Tacoma out).
 
 ## Open
 

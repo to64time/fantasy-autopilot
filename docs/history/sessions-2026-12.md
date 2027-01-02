@@ -6,6 +6,127 @@ entries as they were written.
 
 ---
 
+## Cap the absorbs' asks too (Get Hawks trade values right) — Tue Dec 29, 2026, about 10:00-10:30 AM PST: the branch `claude/project-thread-wy9qxc`, from main b4d08fb
+- The weekly MV-c count (the scheduled check-in): 5 #woj-bombs trades since Dec 22, 11:25 AM PST (PG to NYK, LeBron to
+  ORL, Mann to LAL, Fox to LAL, Barnes to SAS for two SA 1sts with Murphy and Raynaud), checked in the stored feed and in
+  Slack. Under 10: next count Tue Jan 5. The Barnes trade is the feed's first two-first trade, so `firstsPaidFor` may now
+  let two firsts be asked for a player of his value or more ("two 1sts only for a star", as the card said).
+- The first check of the ask caps live (in main 8bafa20, deployed Dec 27, 1:00 PM PST; brainstorm of Dec 28, 11:39 PM
+  PST): no sell asks a 1st (every version a 2nd, often with a fringe player), buys give one of our 1sts at most, and the
+  three pitches since the deploy each asked a 2nd. The gap: absorbs (a bad contract taken from a team over apron 2) still
+  asked 1sts: Curry with a 2031 1st (walk-away), Ingram and Markkanen with a protected 1st, Clarkson and McCollum with two
+  Orlando 1sts (ask). Kyle's card ("Asks are capped") covers them; the summer plan already capped its absorbs by what the
+  league has paid to move a player (`marketMoves`).
+- Built: `dumpOk` / `dumpNote` in `nba/brainstorm.ts` (no more firsts, a protected 1st and a 1st swap included, or 2nds
+  than any side here has paid to move a player; the idea notes it); a test; `docs/TRADE-BRAINSTORM.md`,
+  `docs/ARCHITECTURE.md`, the handoff's line. `pnpm check` passed (363 files, 3,801 tests, 3 skipped). For Kyle's merge.
+
+## Fix the Dec 27 audit, batches 6 and 7 (the Hawks' 2027 offseason, then HypeSeason's next season) — Mon Dec 28, 2026, about 5:10-6:20 PM PST: the branch `claude/project-thread-apxong`, from main 83292f1
+- Kyle: "fix it all pleaase" (5:03 PM PST), of the Dec 27 audit; this thread took batches 6 and 7, section 5 on the
+  recommended options (`docs/DECISIONS.md`, Dec 28). HypeSeason stays paused.
+- **Batch 6, the Hawks' offseason:**
+  - BUG-047: from July 1 a new season's 404s while it has not tipped off (schedule, box scores, injuries, depth) are
+    "not published yet": empty, last season's rosters standing in, said in the plan; the season-mismatch push reworded.
+    `pnpm hawks:today` and `hawks:trade` take the newest plan's roster from the ledger (BUG-034, `tools/lib/hawks-roster.ts`).
+  - BUG-058: the Stepien check looks seven drafts ahead from the draft after June 1 (`stepienHorizon(cap, date)`), and a
+    gap in the last pair reads as unknown, not as a breach. BUG-010: a sign-and-trade is refused only over apron #1.
+  - BUG-065: "Need Billing NO" counts as paid only once payroll is at least halfway (`fee-due.ts`).
+  - BUG-051: the site's cap view takes the G League from FODS's unit and notes where Fantrax disagrees. BUG-022: the
+    Cap tab cites "CBA Pg. 4". BUG-030: the lineup page's footnote.
+  - BUG-018: a signing draft liked on the League tab now clears itself after 7 days like any by-hand row (only contract
+    deadline and fee rows, which close by their own rule, are kept), and a passed deadline's rows close even with no
+    board or the reminders off. BUG-020: league-talk and summer-date pushes skip posts over a day old, as offers do. BUG-014: one failed NBA file no longer fails the
+    nightly sweep and the site reads (the ruleset is set before Fantrax opens; the loader falls back as above).
+  - BUG-007: the matchup takes a player's NBA team from Fantrax first, injury tags only since the roster read, and a
+    Fantrax "no game" day vetoes the schedule's game. BUG-070: an empty daily injury file is said, and ESPN's live list
+    is marked unchecked. The injury and depth files are checked for their columns and rows; a parquet fetch retries once.
+- **Batch 7, HypeSeason's next season:**
+  - BUG-049: one "new NFL season checklist" (`docs/RULES-IN-DETAIL.md` → HypeSeason, the August push); the Yahoo league
+    id is `platformLeagueId` in `leagues/leagues.json` (no more `751011` fallback in the seed) and the pushes' Yahoo
+    buttons are built from the league row.
+  - BUG-041: the PC loop takes its season from the date (`nflSeasonAt`, now in `@fa/core`), the league id from the
+    database, and needs no crosswalk while the league is paused (`apps/pc-executor/src/season.ts`).
+  - BUG-048: before the first kickoff a missing current-season stats or injury file is planned as empty, in the plan's
+    inputs. BUG-067: with no plan of the season yet, both executors re-import the schedule's upcoming week; a stale
+    roster from last season says "no roster read this season yet".
+  - BUG-056: the Yahoo executor expires a row from an earlier season, and the site refuses its Approve.
+  - BUG-044: a recommending plan's lineup cancels the week's older waiting lineups (not Kyle's, not approved ones).
+  - BUG-068: the planner's heartbeat lists the NFL leagues it skipped as paused; `scans-dispatch` starts it again once
+    one is unpaused (`rebookUnpaused`), and the settings page says so. BUG-053: scans skip a paused league.
+  - BUG-033: the strip shows one grey "HypeSeason paused since Dec 27" chip in place of its red ones.
+  - BUG-036: the declined/pending ideas test has a fixture with ideas and asserts on them.
+  - BUG-059: a push can carry a good-until time (in its stored message, no migration); the 7 AM release and the failed-
+    ring sweep skip one past it (lock checks: the lock; plan alerts: their buttons' expiry). BUG-074: one inbox row per
+    booked lock check (`lockCheckNoticeId`), so the platform's retry reuses it.
+- `pnpm check` passed: typecheck, lint, 360 test files (3,732 passed, the 3 usual skips); the Python tests skipped (no
+  `mlb/.venv`, nothing under `mlb/` changed). Not run end to end: a real summer night on season 2028 or a real new NFL
+  season. No migration, no new setting. After the merge the PC loop needs `restart-loop.cmd` for its part.
+- `matchupPlayers` (BUG-007) overlaps batch 3's BUG-037 in the thread "Fix Hawks trade and lineup bugs"; that thread
+  was told, and the second pull request to merge takes the small merge.
+- Merged last of the audit's pull requests (Kyle's card "Merge all the fixes", Dec 28, 9:54 PM PST), after PRs 316, 320,
+  317 and 319: main brought in at `edea714`. The planner's heartbeat keeps both `missed` (319) and `paused` (here), the
+  same-day refresh both `pitches: false` (319) and the box-score fallback (here), `scans-dispatch` both the phone check
+  (320) and the Unpause re-booking (here); `matchupPlayers` as this branch had it (319 left it as main had it).
+
+---
+
+## The Dec 27 audit, batches 2 and 3 (messages sent as Kyle; the Hawks' auto lineup and G League) — Mon Dec 28, 2026, about 5:05 PM to 6:30 PM PST: the branch `claude/project-thread-kutdgm`, from main 83292f1
+- Kyle: "fix it all pleaase". This thread: section 6's batches 2 and 3, 21 findings. Section 5's recommended options
+  (BUG-005, 015, 021, 038, 046), and his own answer for BUG-054 ("say hi and team name"), in `docs/DECISIONS.md`.
+- Batch 2: the "answered since" check from the drafter's own read (016), the X-17 yes-test widened (005), Gwinnett's
+  gone/answered checks (004), edited posts stored and pushed again (015), co-owned teams and deactivated members (054),
+  the Jan 15 Eastern deadline at send time (062), no pitches from a same-day refresh (021), the sell list without the
+  board (063).
+- Batch 3, lineups: Fantrax's team before ESPN's (037: Peterson UTA to GS read 0.66 before, 0.91 after), the
+  executor trusting lock marks the plan did not (038), a re-plan for the games ahead (064), "already set" (076),
+  heartbeats and the stuck-lineup gap (046), a late planner (060). `matchupPlayers` is left to the BUG-007 thread (PR 318,
+  branch `claude/project-thread-apxong`): whichever pull request merges second merges that function.
+- Batch 3, G League: the live My Team read (Dec 28, 7:39 AM UTC) showed bid contracts with no salary in any year and
+  rookie deals with salaries, so a drop is protected by contract, not by FODS's 2-year badge (040). Also 003, 043, 050,
+  019, 009 and the pickups' pushes (013). Each fix has a test; the 019 test fails with the fix taken out.
+- `pnpm check`: 3,739 tests passed, typecheck and lint clean (Mon Dec 28, about 6 PM PST, before BUG-035's Dec 29 break).
+- 10:15-10:30 PM PST, on Kyle's card "Merge all the fixes": main merged in twice (PRs 316 and 320, then 317). Code
+  conflicts: the watchdog's constants (BUG-046's stuck-lineup limits beside BUG-026's nightly FODS reads) and an import
+  line of `lib/baseball-trades.ts` (BUG-004's pitch check beside batch 4's tenders); both sides kept, `pnpm check`
+  passed again before the merge.
+
+---
+
+## Fix Gwinnett in-season bugs (the Dec 27 audit, batch 4) — Mon Dec 28, 2026, about 5:10-6:00 PM PST: the branch `claude/project-thread-i92zah`, from main 83292f1
+- Kyle: "fix it all pleaase" (5:03 PM PST), of the Dec 27 audit (`/mnt/project-files/audit/AUDIT-2026-12-27.md`). The
+  coordinator split the 8 batches into four threads; this one has batch 4 (14 findings) and takes the audit's
+  recommended option on each section 5 question (`docs/DECISIONS.md`, Dec 28).
+- Lineups (`@fa/planner/mlb-lineup`): BUG-039, a row the lineup cannot move at a starting slot holds the slot (the plan
+  fills what is left; a fast-check property test: no plan from a parsed page breaks FODS's counts; both new tests fail
+  with the fix taken out). BUG-011, a doubleheader counts each posted game on its own (`TeamDay.postedLineups`).
+  BUG-052, TWP counts as a hitter.
+- Roster moves: BUG-006, an IL call-up only of a player MLB has on an active roster. BUG-042, spring mornings preview
+  the call-ups (one push when the list changes, `wouldCallUp` in the snapshot) and propose none. BUG-012,
+  `moveBaseballPlayer` throws a sign-in or a browser that did not open on its first read, so the executor keeps the row
+  approved and raises the sign-in once; a stop after a step fails the row behind an exception. BUG-017, a newer
+  lineup (waiting or saved by itself) closes the day's older one still waiting. BUG-069, only a morning run's
+  heartbeat (its `kind`) keeps the planner from booking the late morning run. BUG-055, a competitive-balance pick traded
+  once already is never offered for (the room's "from"/"via", or `draft.json` `cbPicks.awards`); unknown origin is said.
+- Money and pushes: BUG-071, the trade agent's ceiling adds the tenders not on FODS's payroll and stands only on a desk
+  read of the last 30 hours (`pitchMoney`). BUG-031, the no-desk push is "no bids planned yet today", says the moves run
+  later today if the read comes in, and names an open FODS sign-in hold. BUG-032, the site shows "Approve (until the
+  ruleset is accepted and a game-day page is captured)" from the same rule as the worker (`@fa/autopilot`
+  `gwinnettLineupHolds`).
+- Files: BUG-023, `pnpm mlb:values` rebuilt on the Dec 24 board (1,115 rostered and 645 free-agent entries moved, e.g.
+  Yoel Tejeda $9.02M to $9.00M; no test pinned them) and now refuses a prospect board priced apart, keeping both prices.
+  BUG-072, the money run records its inputs (`report.model_inputs` in the summary and the fixture); the build tools say
+  when the money file is priced apart. The money fixture itself was not re-run: the MLB data lake is not in this
+  container.
+- Left: BUG-039's real game-day Lineup page (only from Mar 25 2027; `gameDayCapture` stays null); `fa-mlb money` once
+  on the data (BUG-072); the TWP rows reach the day rates at the Mar 18 rebuild.
+- PR 317, assigned to Kyle. `pnpm check` passed here: typecheck, lint, 357 test files (3,719 passed, the 3 usual skips), the Python tests (279
+  passed, 1 skipped; `mlb/.venv` made with `uv sync --extra dev`), 6 min 14 s.
+- 10:05 PM PST, on Kyle's card "Merge all the fixes": main (PRs 316 and 320) merged into the branch; one code conflict,
+  the import line of `lib/baseball-moves.ts` (BUG-027's sign-in stop and BUG-031's no-bids push both kept, one title
+  constant), and the handoff, log and decisions with both sides kept. Then merged once the checks passed.
+
+---
+
 ## The Dec 27 audit's fixes, batches 1, 5 and 8 — Mon Dec 28, 2026, about 5:10-6:15 PM PST: the thread "Fix the first audit bugs", the branch `claude/project-thread-ncri2p`, from main 83292f1
 - Kyle: "ok did all the fixes get done", then "fix it all pleaase". The coordinator split section 6's batches over four
   threads; this one has batch 1 (the urgent and high ones), 5 (safety rails) and 8 (jobs and build hygiene). Section 5
@@ -42,6 +163,26 @@ entries as they were written.
   `resolveDivisions` / `underNewNames` in the report, so a renamed team keeps its division and its week's change.
 
 ---
+
+## The GMs' scouting reports — Sun Dec 27, 2026, about 1:15-2:00 PM PST: the branch `claude/project-thread-klbocz`, from main 88dff11
+- Kyle, "what more can we build", then his pick "Hawks GM scouting reports" on the coordinator's card: "One page per
+  owner: what they buy, what they turn down and what they need, used to aim your trade pitches." The coordinator's
+  notes: asks were too high twice, the market-value study failed so prices stay, the repo is public (owner notes only in
+  the database and behind the sign-in), ask before any command on the live database (only read-only lookups were run,
+  through the `fa_lookup` wrapper).
+- Built on what exists: the feed's trades (`parseMarketTrade`; the archive holds 22 since Aug 4 2026, the talk's 30-day
+  window fewer), the buyer screen (12 sellers, 238 deals that night), the league talk (Kyle's sent offers, their offers,
+  inquiries, owners), the open offers list, the price rules' passes, the deadline board, the ledger's waiting pitches.
+- `@fa/planner` `nba/scouting.ts` (pure, 13 tests with made-up teams), `apps/worker` `lib/hawks-scouting.ts` and the
+  sweep's step, the trade agent's nudge and line (a big value gap still wins; deadline targets keep their order), prune
+  30 days, `apps/web` `/l/hawks/league/gms` and `/[team]` under the League tab (the tab groups keep four pages; a test
+  of the tabs counts only top-level pages), a render test, and two GMs addresses in the proxy test (no session: /login).
+- Reachability uses the trade agent's own `pitchRoute` (DMs plus slack.json's owners), so the page never says a pitch
+  can't reach a team the agent can reach.
+- Not done: no dry run on the real snapshots (too large to pull into a chat); the first night's summary line is the
+  check. The archive's trades feed the scouting only, never the price rules (they would add a two-first trade to them).
+- Docs: `docs/GM-SCOUTING.md` (method only, nothing about a real owner), ARCHITECTURE, TRADE-BRAINSTORM, HAWKS-FRONT-
+  OFFICE (League Intelligence), GM-SESSION (a read for one team), HANDOFF, DECISIONS.
 
 ## Session 7o, continued (no bid run on Dec 27: the day's key) — Sun Dec 27, 2026, about 12:15-12:45 PM PST: the branch `claude/project-thread-fw7vcs`, from main 648269d
 - Dec 25's check: no plan. FODS's stored login was refused Dec 24, 5:07 PM PST, so the desk failed at 8:42 AM and the moves
@@ -354,6 +495,23 @@ entries as they were written.
 - Left open on purpose: no inactives source of its own (D-01); a lineup with one locked change is still refused whole
   (X-02, needs his word); an unranked player's value is unchanged (D-06, a model change needs a backtest); the new
   restart script has not run on Windows. Batches 3 to 8 are in five other threads; batches 2 and 9 follow here.
+
+## The extensions session (the Dec 31 Hawks extensions) — Tue Dec 22, 2026, about 10:37 AM-12:40 PM PST: the branch `claude/project-thread-azrzss`
+- Kyle, 10:36 AM PST: "ok lets start getting it all done" on the coordinator's list; this thread had the Dec 31
+  extensions (the trade push and the summer plan had their own). Read only: no code, no database write.
+- Eligible (CBA Pg. 11, standard and 2nd-round deals in their final season, to Jan 1; Kyle's Dec 31): Kuzma $35M,
+  Ayton $30M, Bogdanovic $20M, Keon Johnson $12M, Grant Williams $12M, Lonzo Ball $10M, Simmons $5.39M, Cole Anthony
+  $4.31M. Topic was on the board's list by mistake (rookie scale, option declined Nov 25); passed to the coordinator with
+  the Cap tab's "TB" team, both fixed in PR #286 by Session 7j.
+- Graded from the Dec 22 contracts board and summer plan: 2029-30 values 576 (Kuzma) down to 0 against the 757 line;
+  the most a 4-year deal can pay and still help, with the going rate: Kuzma $8.74M ($16.8M), Ayton $8.41M ($15.1M),
+  G. Williams $7.16M ($11.6M), Anthony $7.03M ($11.2M), Ball $6.52M ($10.1M), K. Johnson $5.38M ($7.07M), Bogdanovic
+  $5.18M ($7.54M), Simmons $4.93M ($5.84M). Kuzma's agent (DM Dec 3): about 4 years / $69M, "something more attractive"
+  wanted; Denver's Sam had asked for extension numbers before trading for him. Agencies from the league sheet's Agent
+  Directory: The Boys (Kuzma, Ayton, G. Williams, K. Johnson, Bogdanovic, Ball, Topic), Billy the Kid (Anthony,
+  Simmons).
+- The trade deadline thread was told: all nine stay expiring, and a buyer can extend one only until Dec 31.
+- Kyle's card, 12:34 PM PST: **"Extend nobody"** (DECISIONS, Dec 22).
 
 ## Session 7k (Hawks trade values from the league's market) — Tue Dec 22, 2026, about 11:05 AM-11:50 AM PST: the branch `claude/project-thread-wy9qxc`
 - Kyle, 11:04 AM PST: "this is very unrealstic", "your trade value is so far off", "we need to do a deep dive on trade

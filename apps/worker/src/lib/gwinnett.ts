@@ -13,11 +13,12 @@
  *   activation) for Kyle's Approve; on the pickups weekday, the pickup ideas (`@fa/planner/mlb-pickups`), each free
  *   agent confirmed on FODS's Player Database, as `fa_bid` rows for his Approve (the offseason autopilot's bid writer
  *   sends them) and waiver claims as told rows (FODS's claim button has not been read yet).
- * - Call-ups (docs/BASEBALL-SPRING.md): each morning of the week before Opening Day (`spring` in lineups.json, a run with
- *   no lineup) and each season morning, where MLB has each Gwinnett player (the Stats API's people with their roster
- *   entries, in the same connection as MLB's schedule) → a minor leaguer MLB has on an active roster brought up for one
- *   who scores less (`@fa/planner/mlb-pickups` `callUpIdeas`), as a `roster_move` row for Kyle's Approve. The spring
- *   run also checks MLB's Opening Day against the config's (the lockout of Dec 2026 can move it).
+ * - Call-ups (docs/BASEBALL-SPRING.md): each season morning, where MLB has each Gwinnett player (the Stats API's people
+ *   with their roster entries, in the same connection as MLB's schedule) → a minor leaguer MLB has on an active roster
+ *   brought up for one who scores less (`@fa/planner/mlb-pickups` `callUpIdeas`), as a `roster_move` row for Kyle's
+ *   Approve. Each morning of the week before Opening Day (`spring` in lineups.json, a run with no lineup) only says who
+ *   would come up (audit BUG-042: MLB's "A" then means the 40-man), and checks MLB's Opening Day against the config's
+ *   (the lockout of Dec 2026 can move it).
  * - The pitching plan (docs/BASEBALL-PITCHING.md, `./gwinnett-pitching`): two more reads in the same MLB connection
  *   (the schedule three weeks back to a week ahead; the clubs' batting by hand) → the lineup's starts valued with the
  *   matchup study's context term (when adopted), the week's starts and slots each morning (`gwinnett-pitching`
@@ -54,7 +55,8 @@ import { BENCH_SLOT, type BaseballLineupPlan, type DayRates, type InSeasonModel,
 import { type GwinnettPlayer, type IlMoveIdea, type PickupCandidate, type PickupIdea, type PickupMoney, type RosterCounts, type RosterMoveStep, callUpIdeas, ilMoveIdeas, pickupIdeas } from "@fa/planner/mlb-pickups";
 import { type Ruleset, loadRuleset } from "@fa/rules";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { autoSubmit } from "./auto";
+import { gwinnettLineupHolds } from "@fa/autopilot";
+import { autoSubmit, cancelOpenLineups } from "./auto";
 import { decideAndRecord } from "./autopilot";
 import { ledgerMoves } from "./baseball-moves";
 import { bidsOut, nameKey } from "@fa/planner/mlb-offseason-moves";
@@ -139,9 +141,9 @@ export const DRAFT_RULESET_ASK = "the baseball ruleset is still a draft; lineups
 /** Why an automatic lineup save waits for Approve until a game-day Lineup page was captured (audit X-04). */
 export const GAME_DAY_PAGE_ASK = "FODS's Lineup page has not been seen on a game day yet (a locked and an injured row); lineups save themselves once one is captured and tested";
 
-/** The asks that hold an automatic lineup save for Kyle's Approve, in the order the push says them. */
+/** The asks that hold an automatic lineup save for Kyle's Approve, in the order the push says them (the site words the same holds: audit BUG-032). */
 export function lineupSaveAsks(ruleset: Pick<Ruleset, "status">, cfg: Pick<GwinnettLineupConfig, "gameDayCapture">): string[] {
-  return [...(ruleset.status !== "accepted" ? [DRAFT_RULESET_ASK] : []), ...(cfg.gameDayCapture ? [] : [GAME_DAY_PAGE_ASK])];
+  return gwinnettLineupHolds({ rulesetStatus: ruleset.status, gameDayCapture: cfg.gameDayCapture }).map((h) => (h === "draft-ruleset" ? DRAFT_RULESET_ASK : GAME_DAY_PAGE_ASK));
 }
 
 export function gwinnettRuleset(cfg: GwinnettLineupConfig): Ruleset {
@@ -201,14 +203,21 @@ export function gwinnettMorningBooking(now: Date, cfg: GwinnettLineupConfig, opt
   return { at: now, reason, idempotencyKey };
 }
 
-/** Whether a Gwinnett lineup run of today (Pacific) left a heartbeat: the planner books no late run then. */
+/**
+ * Whether a Gwinnett morning run of today (Pacific) left a heartbeat: the planner books no late run then. Only a morning
+ * run's (or its retry's) counts (audit BUG-069): the early run before an 11 AM Eastern game is a later-slate run, and its
+ * heartbeat used to keep a planner restarted after 8:30 from booking the morning's IL moves, call-ups and pickups. A
+ * heartbeat from before runs said their kind counts by its reason: a later slate's starts "before the".
+ */
 export async function gwinnettRanToday(db: Db, now: Date): Promise<boolean> {
-  const [row] = await db
-    .select({ id: snapshots.id })
+  const rows = await db
+    .select({ payload: snapshots.payload })
     .from(snapshots)
-    .where(and(eq(snapshots.kind, HEARTBEAT_KIND), eq(snapshots.source, `worker:${GWINNETT_LINEUP_TASK}`), eq(snapshots.periodKey, pacific(now))))
-    .limit(1);
-  return !!row;
+    .where(and(eq(snapshots.kind, HEARTBEAT_KIND), eq(snapshots.source, `worker:${GWINNETT_LINEUP_TASK}`), eq(snapshots.periodKey, pacific(now))));
+  return rows.some((r) => {
+    const p = (r.payload ?? {}) as { kind?: string; reason?: string };
+    return p.kind !== undefined ? p.kind === "morning" : !(p.reason ?? "").startsWith("before the ");
+  });
 }
 
 /** The retry of a failed morning run (audit R-02): 30 minutes on, twice at most, keyed on the day and the attempt. */
@@ -667,7 +676,7 @@ async function runGwinnettDay(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLineup
         const sp = roster.counts["SP on 26-Man"];
         // Where MLB has each player decides (audit R-12: a placement before Opening Day, in the All-Star break or on a
         // morning the run failed was never seen from a two-day window of moves); the moves add today's and the lengths.
-        if (counts && (events.length || levels?.size)) result.ilMoves = await proposeIlMoves(db, { players, counts, ...(sp ? { spOnActive: sp.n, ...(sp.max !== undefined ? { spMax: sp.max } : {}) } : {}), events: ilStandings(levels, events, date), now, date, cfg, deps });
+        if (counts && (events.length || levels?.size)) result.ilMoves = await proposeIlMoves(db, { players, counts, ...(sp ? { spOnActive: sp.n, ...(sp.max !== undefined ? { spMax: sp.max } : {}) } : {}), events: ilStandings(levels, events, date), ...(levels?.size ? { levels } : {}), now, date, cfg, deps });
         if (counts && levels?.size && cfg.callUps) {
           const start = Date.parse(`${cfg.regularSeason.start}T12:00:00Z`);
           const end = Date.parse(`${cfg.regularSeason.end}T12:00:00Z`);
@@ -720,7 +729,10 @@ export interface GwinnettRosterCheck {
   openingDay: { config: string; mlb?: string };
   counts: RosterCounts;
   players: Array<{ fodsId: string; name: string; status: string; mlbam?: number; mlb?: MlbWhere }>;
+  /** Call-up rows proposed (none since audit BUG-042: a spring morning only previews them). */
   callUps: string[];
+  /** Who would come up on Opening Day, as the spring morning read it (shown, never proposed: audit BUG-042). */
+  wouldCallUp?: Array<{ why: string; steps: RosterMoveStep[]; needs: string[] }>;
   note: string;
 }
 
@@ -876,23 +888,67 @@ async function runGwinnettSpring(db: Db, deps: GwinnettRunDeps, cfg: GwinnettLin
       deps.warn?.("gwinnett day rates: the values file did not read", { error: (e as Error).message });
     }
     if (stale) await tell(stale);
-    const callUps = cfg.callUps ? await proposeCallUps(db, { players, counts, levels, spOnActive: roster.counts["SP on 26-Man"]?.n, restOfSeason: 1, now, date, cfg, deps }) : [];
+    // Before Opening Day MLB's "A" is the 40-man, not the 26-man (audit BUG-042; its recommended reading, Kyle's "fix it
+    // all", Dec 28 2026): the spring mornings only say who would come up, and the first season morning proposes the
+    // call-ups for Kyle's Approve on the rosters clubs have set by then.
+    const preview = cfg.callUps ? await previewCallUps(db, { players, counts, levels, spOnActive: roster.counts["SP on 26-Man"]?.n, now, date, cfg, deps }) : [];
     const away = players.filter((p) => p.status === "active" && p.mlbam !== undefined && (levels.get(p.mlbam)?.level === "minors" || levels.get(p.mlbam)?.level === "none"));
-    const note = `${callUps.length} call-up${callUps.length === 1 ? "" : "s"} proposed` + (away.length ? `; on the 26-man but not on an MLB roster: ${away.map((p) => `${p.name} (${levels.get(p.mlbam!)!.level === "none" ? "no club" : "minors"})`).join(", ")}` : "");
+    const note =
+      (preview.length ? `${preview.length} would come up on Opening Day (none proposed before it)` : "no call-up would come up on Opening Day") +
+      (away.length ? `; on the 26-man but not on an MLB 40-man in spring: ${away.map((p) => `${p.name} (${levels.get(p.mlbam!)!.level === "none" ? "no club" : "optioned or a non-roster invitee"})`).join(", ")}` : "");
     const snap: GwinnettRosterCheck = {
       date,
       readAt: now.toISOString(),
       openingDay: { config: cfg.regularSeason.start, ...(mlbStart ? { mlb: mlbStart } : {}) },
       counts,
       players: players.map((p) => ({ fodsId: p.fodsId, name: p.name, status: p.status, ...(p.mlbam !== undefined ? { mlbam: p.mlbam, ...(levels.get(p.mlbam) ? { mlb: levels.get(p.mlbam) } : {}) } : {}) })),
-      callUps,
+      callUps: [],
+      wouldCallUp: preview.map((i) => ({ why: i.why, steps: i.steps, needs: i.needs })),
       note,
     };
     await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: GWINNETT_ROSTER_CHECK_KIND, periodKey: date, fetchedAt: now, payload: snap });
-    return { date, note, callUps };
+    return { date, note, callUps: [] };
   } finally {
     await browser.close?.();
   }
+}
+
+/**
+ * A spring morning's call-ups, shown and never proposed (audit BUG-042): the same ideas as a season morning's, worded for
+ * spring, and one push when the list differs from the last spring morning's (so a week of mornings is not seven pushes).
+ */
+async function previewCallUps(
+  db: Db,
+  input: { players: GwinnettPlayer[]; counts: RosterCounts; levels: Map<number, MlbWhere>; spOnActive?: number; now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps },
+): Promise<IlMoveIdea[]> {
+  const c = input.cfg.callUps!;
+  const ideas = callUpIdeas({
+    roster: input.players,
+    counts: input.counts,
+    mlbLevel: input.levels,
+    spMax: c.spMax,
+    ...(input.spOnActive !== undefined ? { spOnActive: input.spOnActive } : {}),
+    restOfSeason: 1,
+    skip: await leftAlone(db, ["roster_move"], input.now),
+    minGain: c.minGain,
+    maxIdeas: c.maxIdeas,
+    spring: true,
+  });
+  const before = (await latestSnapshot<GwinnettRosterCheck>(db, GWINNETT_ROSTER_CHECK_KIND))?.payload.wouldCallUp?.map((x) => x.why) ?? [];
+  const now = ideas.map((i) => i.why);
+  if (ideas.length && now.join("\n") !== before.join("\n")) {
+    const lines = ideas.map((i) => `• ${i.why}${i.needs.length ? ` (needs: ${i.needs.join("; ")})` : ""}`);
+    await input.deps
+      .notify({
+        title: `Gwinnett: ${ideas.length} would come up on Opening Day`,
+        body: [...lines, `Nothing is moved before Opening Day (${input.cfg.regularSeason.start}): in spring MLB's rosters show the 40-man, not the 26-man. The first season morning proposes the call-ups on the rosters clubs have set, each for your Approve.`].join("\n"),
+        mode: "info",
+        kind: "gwinnett-call-up",
+        priority: 2,
+      })
+      .catch((e: unknown) => input.deps.warn?.("gwinnett spring: the call-up preview's push failed", { error: (e as Error).message }));
+  }
+  return ideas;
 }
 
 async function proposeCallUps(
@@ -993,6 +1049,9 @@ async function saveLineup(
   if (verdict.outcome !== "act" || level === "never") {
     if (verdict.outcome === "ask" && level !== "never") {
       await transition(db, { actionId: r.action.id, from: "proposed", to: "awaiting_approval", actor: "notifier", note: verdict.reasons.join("; ") });
+      // The day's older lineups still waiting on Kyle close (audit BUG-017): approving one hours later saved its stale
+      // lineup over this newer plan. An approved one (submitted) is the executor's, as for the Hawks and the NFL.
+      await supersedeLineups(db, r.action.id, r.action.periodKey, `superseded by ${r.action.id}, a newer lineup for ${date} waiting on your Approve`, deps);
       await deps.arm?.(r.action.id, r.action.approvalExpiresAt ?? new Date(input.now.getTime() + 8 * 3_600_000));
       await deps.notify({ title: lineupPushText(plan, { saved: false }).title, body: `${text.body}\nWaiting on your Approve: ${verdict.reasons.slice(1).join("; ") || "the autopilot asked"}.`, mode: "approve", actionId: r.action.id, kind: "gwinnett-lineup", priority: 3 });
       return { outcome: "waiting", note: `on Kyle's Approve (${verdict.reasons.join("; ")})` };
@@ -1002,6 +1061,7 @@ async function saveLineup(
   }
   const sub = await autoSubmit(db, r.action.id, { reason: subject });
   if (!sub.submitted) return { outcome: "not-run", note: `the row could not be submitted (${r.action.id})` };
+  await supersedeLineups(db, r.action.id, r.action.periodKey, `superseded by ${r.action.id}, the lineup for ${date} saved automatically`, deps);
   const res = await runLineupRow(db, input.browser, r.action.id, { date, lineup: plan.lineup.map((a) => ({ playerId: a.id, slot: a.slot })), ruleset: input.ruleset });
   if (res.outcome === "confirmed") {
     await resolveOpenExceptions(db, GWINNETT, GWINNETT_LINEUP_HELD, "a later lineup run saved the lineup").catch(() => undefined);
@@ -1015,6 +1075,16 @@ async function saveLineup(
   }
   await deps.notify({ title: "Gwinnett lineup not saved", body: `${res.posted ? "It was sent to FODS but the re-read did not show it: check the Lineup page." : "Nothing was changed on FODS:"} ${res.note}`, mode: "info", kind: "gwinnett-lineup", priority: 4 });
   return { outcome: "failed", note: res.note };
+}
+
+/** Close the day's other Gwinnett lineups still waiting on Kyle (audit BUG-017); never stops the run. */
+async function supersedeLineups(db: Db, keepId: string, periodKey: string, note: string, deps: Pick<GwinnettRunDeps, "warn">): Promise<void> {
+  try {
+    const closed = await cancelOpenLineups(db, { leagueId: GWINNETT, periodKey, keepId, note, actor: LINEUP_ACTOR });
+    if (closed.length) deps.warn?.("gwinnett: older lineups waiting on Kyle were closed", { superseded: closed, by: keepId });
+  } catch (e) {
+    deps.warn?.("gwinnett: older lineups waiting on Kyle were not closed", { error: (e as Error).message });
+  }
 }
 
 /** How a row that ended under a save reads in a push ("you cancelled it", "it had expired"). */
@@ -1105,11 +1175,12 @@ async function leftAlone(db: Db, types: Array<"roster_move" | "fa_bid" | "waiver
 
 async function proposeIlMoves(
   db: Db,
-  input: { players: GwinnettPlayer[]; counts: RosterCounts; spOnActive?: number; spMax?: number; events: ReturnType<typeof ilStates>; now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps },
+  input: { players: GwinnettPlayer[]; counts: RosterCounts; spOnActive?: number; spMax?: number; events: ReturnType<typeof ilStates>; levels?: Map<number, MlbWhere>; now: Date; date: string; cfg: GwinnettLineupConfig; deps: GwinnettRunDeps },
 ): Promise<string[]> {
   const { now, date, deps } = input;
   const skip = await leftAlone(db, ["roster_move"], now);
-  const ideas = ilMoveIdeas({ roster: input.players, counts: input.counts, mlbIl: input.events, skip, ...(input.spOnActive !== undefined ? { spOnActive: input.spOnActive } : {}), ...(input.spMax !== undefined ? { spMax: input.spMax } : {}) });
+  // Where MLB has each player (audit BUG-006): the call-up for an injured player is one MLB has on an active roster.
+  const ideas = ilMoveIdeas({ roster: input.players, counts: input.counts, mlbIl: input.events, skip, ...(input.levels ? { mlbLevel: input.levels } : {}), ...(input.spOnActive !== undefined ? { spOnActive: input.spOnActive } : {}), ...(input.spMax !== undefined ? { spMax: input.spMax } : {}) });
   const out: string[] = [];
   for (const idea of ideas) out.push(await recordMoveIdea(db, idea, { now, date, cfg: input.cfg, deps }));
   return out;
@@ -1375,7 +1446,16 @@ export async function executeGwinnettSubmitted(db: Db, deps: { browser: () => Fo
       const done: string[] = [];
       let failed: { note: string; posted: boolean } | undefined;
       for (const s of steps) {
-        const r = await move(browser, { ownTeamId: GWINNETT_TEAM_ID, playerId: s.playerId, move: s.move, ...(s.duration ? { duration: String(s.duration) as "10" | "15" | "60" } : {}) });
+        let r: Awaited<ReturnType<typeof move>>;
+        try {
+          r = await move(browser, { ownTeamId: GWINNETT_TEAM_ID, playerId: s.playerId, move: s.move, ...(s.duration ? { duration: String(s.duration) as "10" | "15" | "60" } : {}) });
+        } catch (e) {
+          // A sign-in or a browser that did not open, before anything of this row was made (audit BUG-012): the row stays
+          // approved for the next pass and the sign-in is said once (the catch below). After a step was made the row is
+          // never run again on its first steps: it fails here, held behind an exception like any stop part way.
+          if (!done.length) throw e;
+          r = { outcome: "failed", posted: false, url: "", reason: `stopped before FODS answered: ${(e as Error).message.slice(0, 200)}` };
+        }
         if (r.outcome === "confirmed") {
           done.push(`${r.player} ${r.from} → ${r.to}`);
           continue;

@@ -269,17 +269,19 @@ export interface TermOptions {
   plain: (p: DraftPick) => readonly number[];
   /** The window's weights, to rank swaps by what they are worth to us. */
   weights: readonly number[];
+  /** The day ("YYYY-MM-DD"): the Stepien horizon is a draft later from June 1 of the next draft's year (audit BUG-058). */
+  date?: string;
 }
 
 const weighted = (vs: readonly number[], w: readonly number[]) => vs.reduce((t, v, i) => t + v * (w[i] ?? 0), 0);
 
 /** Does the team still have a 1st in every two straight drafts on every way the protection can resolve? */
-export function stepienHolds(cap: Cap, owned: readonly DraftPick[], term: PickTerm): boolean {
+export function stepienHolds(cap: Cap, owned: readonly DraftPick[], term: PickTerm, date?: string): boolean {
   if (!cap.picks.stepien || term.kind === "swap") return true;
-  const before = new Set(stepienGaps(cap, owned).map((g) => g[0]));
+  const before = new Set(stepienGaps(cap, owned, date).map((g) => g[0]));
   return pickTermOutcomes(term).every((gone) => {
     const out = new Set(gone.map(pickKey));
-    return !stepienGaps(cap, owned.filter((p) => !out.has(pickKey(p)))).some((g) => !before.has(g[0]));
+    return !stepienGaps(cap, owned.filter((p) => !out.has(pickKey(p))), date).some((g) => !before.has(g[0]));
   });
 }
 
@@ -315,7 +317,7 @@ export function protectedTerms(o: TermOptions, picks: readonly TermPick[]): Pick
       for (const backup of backups) {
         const t: PickTerm = { kind: "protected", pick, top, else: backup };
         if (checkPickTerm(o.cap, t).some((f) => f.level !== "note")) continue;
-        if (!stepienHolds(o.cap, owned, t)) continue;
+        if (!stepienHolds(o.cap, owned, t, o.date)) continue;
         const values = protectedPickValues(m, t, o.plain);
         const share = weighted(values, o.weights) / plainW;
         // Worth all but nothing less than the plain pick with this backup: a weaker backup may make it a real protection.

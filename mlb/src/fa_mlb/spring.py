@@ -155,10 +155,16 @@ class Member:
 
     @property
     def sp_tag(self) -> bool:
-        """Counts against the six starting pitchers on the 26-man. FODS's own count: a pitcher eligible at SP only (on
-        Dec 16 2026 it showed 5/6 with six SP-eligible players on the 26-man, Nick Martinez, SP and RP, not counted).
-        The CBA says only "Max of 6 SP": a question for Justin (spring-2027.json `roster.spCount`)."""
-        return "SP" in self.elig and "RP" not in self.elig
+        """Counts against the six starting pitchers on the 26-man: every pitcher FODS lists at SP, one listed at SP and
+        RP too: the commissioner's answer of Dec 29 2026 (a pitcher is an SP or an RP, never both; Nick Martinez counts
+        as an SP until he moves to a real-life bullpen; spring-2027.json `roster.spCount`). FODS's own counter left
+        Martinez out on Dec 16 (5/6), so this is the stricter count."""
+        return "SP" in self.elig
+
+    @property
+    def rp_only(self) -> bool:
+        """Fills a relief slot: not listed at SP (an SP/RP pitcher is an SP, the same answer)."""
+        return "SP" not in self.elig
 
     @property
     def pts(self) -> float:
@@ -376,7 +382,7 @@ class Sim:
         self.hcol = [[(m.h_v if (sl in m.elig or (sl == "UT" and "UT" in m.elig)) else 0.0) for sl in LG.HIT_SLOTS]
                      for m in pool]
         self.can_sp = ["SP" in m.elig for m in pool]
-        self.can_rp = [("RP" in m.elig) or not ({"SP", "RP"} & m.elig) for m in pool]
+        self.can_rp = [m.rp_only for m in pool]
         self._h: dict[tuple, tuple[float, tuple]] = {}
         self._p: dict[tuple, tuple[float, tuple]] = {}
 
@@ -687,6 +693,18 @@ def _drow(slot: str, depth: int, m: Member, sc: Scenario, rules: Rules, note: st
             "real_club": m.real.get("where", ""), "contract_2027": m.token or m.signing, "note": note}
 
 
+def _keep_in_place_of(m: Member, sc: Scenario, rules: Rules, weakest: dict) -> tuple[Member | None, str]:
+    """Who goes down if Kyle keeps `m` (who cannot be optioned) on the 26-man: the 26's weakest on his side, or, when
+    he counts as a starter and the six are full, the weakest starter, one who can be optioned first."""
+    if m.sp_tag and sum(1 for x in sc.active if x.sp_tag) >= rules.sp_max:
+        sps = [x for x in sc.active if x.sp_tag]
+        can = [x for x in sps if x.optionable(rules)[0]]
+        alt = min(can or sps, key=lambda x: sc.counted.get(x.name, 0.0)) if sps else None
+        return alt, (" (the six starters are full, so a starter goes down; he can be optioned)" if can
+                     else " (the six starters are full, so a starter goes down)")
+    return weakest.get("P" if m.is_pitcher else "H"), ""
+
+
 def moves(sc: Scenario, rules: Rules) -> list[dict]:
     """From FODS today to the plan's Opening Day, in an order that keeps every count legal: who leaves (Kyle's
     tender pages), who goes down (options first), who joins the 40-man, who comes up, who signs."""
@@ -712,11 +730,11 @@ def moves(sc: Scenario, rules: Rules) -> list[dict]:
             out.append({"step": 2, "move": "option", "player": m.name, "now": m.now, "who": "autopilot, on Kyle's tap",
                         "why": f"not in the best 26 ({why}); uses an option year (the first send-down of 2027)", "frees_40": False})
         else:
-            r = "P" if m.is_pitcher else "H"
-            alt = weakest.get(r)
+            alt, note = _keep_in_place_of(m, sc, rules, weakest)
             out.append({"step": 2, "move": "keep or waive", "player": m.name, "now": m.now, "who": "Kyle",
                         "why": f"not in the best 26 but cannot be optioned ({why}): keep him on the 26-man in place of "
-                               f"{alt.name if alt else 'the 26th man'}, or DFA him (48-hour waivers; a claim takes his contract)",
+                               f"{alt.name if alt else 'the 26th man'}{note}, or DFA him (48-hour waivers; a claim takes "
+                               f"his contract)",
                         "frees_40": False})
     for m in sc.adds_to_40:
         out.append({"step": 3, "move": "add to the 40-man", "player": m.name, "now": m.now, "who": "autopilot, on Kyle's tap",
@@ -968,8 +986,7 @@ def summary(res: dict, run: Run) -> dict:
     out["cannot_option"] = [r["player"] for r in res["moves"] if r["move"] == "keep or waive"]
     out["qos_worth_it"] = [r["player"] for r in res["qos"] if r["verdict"].startswith("worth")]
     out["prospects_2027"] = [r["player"] for r in res["prospects"] if r["eta"].startswith("2027")]
-    out["open_questions"] = [rules.raw["roster"]["openQuestion"], rules.raw["options"]["openQuestion"],
-                             rules.raw["ruleV"]["openQuestion"]]
+    out["open_questions"] = [q for q in (rules.raw[k].get("openQuestion") for k in ("roster", "options", "ruleV")) if q]
     return out
 
 

@@ -330,24 +330,28 @@ export async function planPickupRun(db: Db, deps: PickupRunDeps): Promise<Pickup
   const statusLines = offerStatusLines(pool.payload.offers, done);
   const staleId = stale ? `stale:${myTeamRead!.fetchedAt.toISOString()}` : undefined;
   const staleNew = staleId && !done.has(staleId) ? staleId : undefined;
-  const ids = [...statusLines.map((l) => l.id), ...(staleNew ? [staleNew] : [])];
-  try {
-    if (shown) {
-      await deps.notify({ ...shown, path: "/" });
+  // Each push in its own try, and an id saved only once its own push went (audit BUG-013): a plan push that threw no
+  // longer marks the "offers answered" and stale notices as sent when they were never tried.
+  const sent: string[] = [];
+  const attempt = async (what: string, p: Parameters<typeof deps.notify>[0], ids: readonly string[] = []) => {
+    try {
+      await deps.notify(p);
       pushed++;
+      sent.push(...ids);
+    } catch (e) {
+      deps.warn?.(`pickups: the ${what} push failed; ${ids.length ? "it is tried again next run" : "the rows wait on the to-do"}`, { error: (e as Error).message });
     }
-    if (statusLines.length) {
-      await deps.notify({ title: `Hawks pickups: ${statusLines.length} offer${statusLines.length > 1 ? "s" : ""} answered`, body: statusLines.map((l) => `• ${l.text}`).join("\n") });
-      pushed++;
-    }
-    if (staleNew && staleNote) {
-      await deps.notify({ title: "Hawks pickups: no offers until My Team is read", body: staleNote });
-      pushed++;
-    }
-  } catch (e) {
-    deps.warn?.("pickups: a push failed; the rows wait on the to-do", { error: (e as Error).message });
+  };
+  if (shown) await attempt("plan", { ...shown, path: "/" });
+  if (statusLines.length) {
+    await attempt(
+      "offers answered",
+      { title: `Hawks pickups: ${statusLines.length} offer${statusLines.length > 1 ? "s" : ""} answered`, body: statusLines.map((l) => `• ${l.text}`).join("\n") },
+      statusLines.map((l) => l.id),
+    );
   }
-  if (ids.length) await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: PICKUP_PUSHED_KIND, periodKey: plan.date, fetchedAt: now, payload: { ids: [...done, ...ids].slice(-300) } });
+  if (staleNew && staleNote) await attempt("stale My Team", { title: "Hawks pickups: no offers until My Team is read", body: staleNote }, [staleNew]);
+  if (sent.length) await saveSnapshot(db, { leagueId: HAWKS, source: "worker", kind: PICKUP_PUSHED_KIND, periodKey: plan.date, fetchedAt: now, payload: { ids: [...done, ...sent].slice(-300) } });
   return { plan, verdicts, recorded, pushed };
 }
 

@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { and, desc, eq, gte, lt } from "drizzle-orm";
 import { type Db, heldLineup, leagues, snapshots } from "@fa/db";
-import { type EcrRow, SOURCES, ecrOtherWeek, type InputAge, type SnapRow, fetchText, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseRosPositional, parseSnapCounts, parseWeeklyEcr, saveSnapshot, scrapeDateAsOf, teamGames } from "@fa/ingest";
+import { type EcrRow, SOURCES, ecrOtherWeek, type InputAge, type SnapRow, fetchText, isNotFound, parseCsv, parseEcrHistoryWeekly, parseExpectedPoints, parseGames, parseInjuries, parseRosPositional, parseSnapCounts, parseWeeklyEcr, saveSnapshot, scrapeDateAsOf, teamGames } from "@fa/ingest";
 import { type MarketSnapshot, periodKey, sha256Hex } from "@fa/core";
 import { type PlayerWeekFact, defenseFacts, expectedUsageFacts, playerFacts } from "@fa/models";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
@@ -158,16 +158,31 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
   const ruleset = requireRuleset(JSON.parse(readFileSync(repoFile(cfg.rulesetPath), "utf8")));
   const fit = JSON.parse(readFileSync(repoFile(cfg.fitPath), "utf8")) as LiveFit;
   const index = indexFromCrosswalkFile(repoFile(crosswalkRelativePath(season)));
-  const [games, thisStats, thisTeams, lastStats, lastTeams, injuries, ecr] = await Promise.all([
+  const settle = <T>(p: Promise<T>) => p.then((value) => ({ value }), (error: unknown) => ({ error }));
+  const [games, thisStatsR, thisTeamsR, lastStats, lastTeams, injuriesR, ecr] = await Promise.all([
     pull(db, undefined, "nflverseSchedule", { season }),
-    pull(db, undefined, "nflversePlayerWeek", { season }),
-    pull(db, undefined, "nflverseTeamWeek", { season }),
+    settle(pull(db, undefined, "nflversePlayerWeek", { season })),
+    settle(pull(db, undefined, "nflverseTeamWeek", { season })),
     pull(db, undefined, "nflversePlayerWeek", { season: season - 1 }),
     pull(db, undefined, "nflverseTeamWeek", { season: season - 1 }),
-    pull(db, undefined, "nflverseInjuries", { season }),
+    settle(pull(db, undefined, "nflverseInjuries", { season })),
     pull(db, undefined, "fantasyprosWeekly", { season, week }),
   ]);
   const allGames = parseGames(parseCsv(games.text));
+  // This season's stats and injury files before its first kickoff (audit BUG-048 of Dec 27 2026): a 404 then is a file
+  // not published yet, planned as empty (last season's stats carry the prior) and said in the plan's notes. After the
+  // first kickoff, or any other failure, the run fails as before.
+  const inputNotes: string[] = [];
+  const kickedOff = allGames.some((g) => g.season === season && !!g.kickoff && g.kickoff.getTime() <= now.getTime());
+  const untilKickoff = (r: { value: Awaited<ReturnType<typeof pull>> } | { error: unknown }, label: string): { text: string; fetchedAt: Date; lastModified?: Date } => {
+    if ("value" in r) return r.value;
+    if (kickedOff || !isNotFound(r.error)) throw r.error;
+    inputNotes.push(`${label} for ${season} is not published yet (the season has not kicked off): planned as empty${label.includes("stats") ? `, with ${season - 1}'s as the prior` : ""}.`);
+    return { text: "", fetchedAt: now };
+  };
+  const thisStats = untilKickoff(thisStatsR, "nflverse's player stats file");
+  const thisTeams = untilKickoff(thisTeamsR, "nflverse's team stats file");
+  const injuries = untilKickoff(injuriesR, "nflverse's injury report");
   const ecrRows = parseWeeklyEcr(parseCsv(ecr.text));
   const periodKeyNow = `${season}-w${String(week).padStart(2, "0")}`;
   const priorEcr = await rememberEcr(db, cfg.id, season, periodKeyNow, ecrRows);
@@ -240,6 +255,7 @@ export async function buildPlanInput(db: Db, cfg: LeagueConfig, week: number, no
     myTeam: cfg.myTeam,
     opponentTeam,
     factsThisSeason,
+    ...(inputNotes.length ? { inputNotes } : {}),
     snapRows,
     expectedFacts,
     factsLastSeason: [...playerFacts(lastRows, season - 1), ...defenseFacts(parseCsv(lastTeams.text), lastRows, allGames, season - 1)],

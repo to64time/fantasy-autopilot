@@ -61,7 +61,8 @@ now; Peterson is untouchable and stays in the G League.
 - **Every DM to Kyle is read and analyzed** (`docs/SLACK-INTEL.md` → Every DM): a chat on this repo starts with the GM's
   read of the DMs since the later of the handoff's line and the newest `gm-session` snapshot's `readThrough`. The daily
   GM session does it by itself each morning (`docs/GM-SESSION.md`).
-- Trade ideas: `docs/TRADE-BRAINSTORM.md`; contracts: `docs/CONTRACTS-BOARD.md`. Keep asks realistic.
+- Trade ideas: `docs/TRADE-BRAINSTORM.md`; contracts: `docs/CONTRACTS-BOARD.md`; the other GMs: `docs/GM-SCOUTING.md`
+  (database and signed-in site only, never the repo). Keep asks realistic.
 
 **Gwinnett Stripers** — baseball, Moneyball Dynasty **AAA**, 30-team dynasty on **FODS only** (`/baseball/` pages, league_id
 `22222222-2222-2222-2222-222222222222`, never the NBA side), registered as `gwinnett`; commissioner Justin. They compete

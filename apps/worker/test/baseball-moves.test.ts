@@ -12,7 +12,7 @@ import { BASEBALL_BID_URL, BASEBALL_RESTRUCTURE_URL, FODS_ORIGIN, FodsSignInRefu
 import { actions, applyDecision, exceptions, leagues, snapshots, transition } from "@fa/db";
 import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { MOVES_PLAN_KIND, baseballMoveOutcomePush, bidOverCeilingNow, bidPayloadProblem, executeBaseballSubmitted, leagueTeamKeys, ledgerMoves, offseasonMovesConfig, readOffseasonMarket, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
+import { MOVES_PLAN_KIND, baseballMoveOutcomePush, bidOverCeilingNow, bidPayloadProblem, executeBaseballSubmitted, leagueTeamKeys, ledgerMoves, noBidsBody, offseasonMovesConfig, readOffseasonMarket, runBaseballMoves, startBaseballMovesIfDue, submittedBaseballMoves } from "../src/lib/baseball-moves";
 
 const root = join(import.meta.dirname, "..", "..", "..");
 const fx = (f: string) => readFileSync(join(root, "fixtures/baseball/fods", f), "utf8");
@@ -99,17 +99,46 @@ describe("the morning moves run", () => {
     expect(pushes).toEqual([expect.objectContaining({ mode: "info", title: "Gwinnett: 2 offseason moves for your Approve" })]);
   });
 
-  it("pushes the tender list once a season when FODS's team-control page lists his players", async () => {
+  it("pushes the tender list once FODS shows the TC salary (the Dec 12 2026 listing before it spent the old id), and reminds once before the deadline", async () => {
     const { db } = await setup();
-    const open = teamControl.replace("No TC players on your team.", "DL Hall TC Landen Roupp TC Nick Sogard TC");
+    // FODS's Team Control page as the desk read it Jan 1 2027: the 2027 TC salary set and his TC players in its table.
+    const rows = ["DL Hall", "Landen Roupp", "Nick Sogard", "Nasim Nunez", "Nick Loftin", "Eric Wagaman"].map((n, i) => `<tr><td><a href="/baseball/player/00000000-0000-4000-8000-00000000000${i}">${n}</a></td><td>RP</td><td></td></tr>`).join("");
+    const open = teamControl
+      .replace("<span>The commissioner hasn't set the 2026 TC salary yet.</span> Non-tenders still work.", "2027 TC salary: $780,000")
+      .replace("No TC players on your team.", `Gwinnett Stripers · 6 <table><thead><tr><th>Player</th><th>Pos</th><th></th></tr></thead><tbody>${rows}</tbody></table>`);
     expect(open).not.toBe(teamControl);
-    await db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: "2026-12-11", fetchedAt: new Date("2026-12-11T17:00:00Z"), sha256: "z", payload: { readAt: "2026-12-11T17:00:00Z", myTeam: parseBaseballRoster(roster), windows: { "team-control": baseballPageState(open) } } as never });
+    const calendars = [{ year: 2027, dates: [{ date: "Tue, Jan 12", event: "Non-Tender Deadline for Team Control", when: "in 11 days" }] }];
+    const desk = async (iso: string) => {
+      await db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: iso.slice(0, 10), fetchedAt: new Date(iso), sha256: iso, payload: { readAt: iso, myTeam: parseBaseballRoster(roster), windows: { "team-control": baseballPageState(open) }, calendars } as never });
+    };
+    // The old id, spent on Dec 12 2026: it no longer keeps the real opening quiet.
+    await db.insert(snapshots).values({ id: `s${++n}`, leagueId: "gwinnett", source: "worker", kind: "baseball-moves-pushed", periodKey: "2026-12-12", fetchedAt: new Date("2026-12-12T17:01:00Z"), sha256: "old", payload: { ids: ["tenders:2027"] } as never });
     const pushes: Array<{ title: string; body: string }> = [];
-    await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market(), notify: async (p) => void pushes.push(p) });
-    expect(pushes.map((p) => p.title)).toContain("Gwinnett: the tender window is open on FODS");
-    expect(pushes.find((p) => /tender window/.test(p.title))!.body).toMatch(/^Tender \(7\): Jackson Holliday, DL Hall/);
-    await runBaseballMoves(db, { watchConfig: null, now: new Date("2026-12-12T17:30:00Z"), openFods: () => market(), notify: async (p) => void pushes.push(p), force: true });
-    expect(pushes.filter((p) => /tender window/.test(p.title))).toHaveLength(1);
+    const run = async (iso: string) => {
+      await desk(iso);
+      await runBaseballMoves(db, { watchConfig: null, now: new Date(new Date(iso).getTime() + 15 * 60_000), openFods: () => market(), notify: async (p) => void pushes.push(p), force: true });
+    };
+    const tenderPushes = () => pushes.filter((p) => /tender/.test(p.title));
+    await run("2027-01-02T16:45:00Z");
+    expect(tenderPushes().map((p) => p.title)).toEqual(["Gwinnett: tenders are open on FODS (TC salary $780,000), deadline Tue Jan 12"]);
+    expect(tenderPushes()[0]!.body).toMatch(/^Tender \(5\): DL Hall, Landen Roupp, Nick Sogard, Nasim Nunez, Nick Loftin\nNon-tender \(1\): Eric Wagaman\n/);
+    await run("2027-01-03T16:45:00Z");
+    expect(tenderPushes()).toHaveLength(1);
+    // Three days before the deadline, FODS still lists them: one reminder, then quiet.
+    await run("2027-01-09T16:45:00Z");
+    expect(tenderPushes().map((p) => p.title)).toEqual(["Gwinnett: tenders are open on FODS (TC salary $780,000), deadline Tue Jan 12", "Gwinnett: 6 tender calls still open on FODS, deadline Tue Jan 12"]);
+    await run("2027-01-10T16:45:00Z");
+    expect(tenderPushes()).toHaveLength(2);
+  });
+
+  it("says nothing of tenders while FODS lists his players before the TC salary is set", async () => {
+    const { db } = await setup();
+    const listed = teamControl.replace("No TC players on your team.", "DL Hall TC Landen Roupp TC Nick Sogard TC");
+    await db.insert(snapshots).values({ id: `s${++n}`, leagueId: null, source: "fods", kind: "baseball-desk-read", periodKey: "2026-12-11", fetchedAt: new Date("2026-12-11T17:00:00Z"), sha256: "z", payload: { readAt: "2026-12-11T17:00:00Z", myTeam: parseBaseballRoster(roster), windows: { "team-control": baseballPageState(listed) } } as never });
+    const pushes: Array<{ title: string; body: string }> = [];
+    const r = await runBaseballMoves(db, { watchConfig: null, now: NOW, openFods: () => market(), notify: async (p) => void pushes.push(p) });
+    expect(r.outcome?.tenders).toMatchObject({ open: false, listed: true });
+    expect(pushes.filter((p) => /tender/.test(p.title))).toEqual([]);
   });
 
   it("is started by the executor's pass only once today's desk read is in and today's run is not", async () => {
@@ -217,7 +246,14 @@ describe("the morning moves run", () => {
     const r = await runBaseballMoves(db, { watchConfig: null, now: new Date("2026-12-11T19:00:00Z"), openFods: () => (opened++, market()), notify: async (p) => void pushes.push(p) });
     expect(r).toMatchObject({ noRoster: true, recorded: [], pushed: 1, skipped: "no desk read of the last 30 hours has Gwinnett's roster page with its 2027 payroll" });
     expect(opened).toBe(0);
-    expect(pushes).toEqual([{ title: "Gwinnett: no bids planned today", mode: "info", body: expect.stringMatching(/^No desk read of the last 30 hours has Gwinnett's roster page with its 2027 payroll \(the desk's morning read of FODS missed it\), so no bid, raise or restructure is planned/) }]);
+    expect(pushes).toEqual([{ title: "Gwinnett: no bids planned yet today", mode: "info", body: expect.stringMatching(/^No desk read of the last 30 hours has Gwinnett's roster page with its 2027 payroll \(the desk's morning read of FODS missed it\), so no bid, raise or restructure is planned yet/) }]);
+    // A desk read later today still starts the day's run (audit BUG-031): never "tomorrow" alone.
+    expect(pushes[0]!.body).toMatch(/If the desk's read comes in later today \(its last try is in the 11 AM hour PT\), the moves run then; if not, the desk reads FODS again tomorrow morning\.$/);
+    expect(pushes[0]!.body).not.toMatch(/sign-in/);
+    // An open FODS sign-in hold is named, with how to clear it.
+    const held = noBidsBody("no desk read of the last 30 hours has Gwinnett's roster page with its 2027 payroll", new Date("2026-12-25T01:07:00Z"));
+    expect(held).toMatch(/\(FODS's sign-in has been on hold since Thu, Dec 24, 5:07 PM PT, so the desk could not read it\)/);
+    expect(held).toMatch(/Resolve the open "FODS needs a sign-in" exception on the site's Exceptions page and the desk's next try signs in again\./);
     expect(await rows(db)).toEqual([]);
     expect(await db.select().from(snapshots).where(eq(snapshots.kind, MOVES_PLAN_KIND))).toEqual([]);
   });

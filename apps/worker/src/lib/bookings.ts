@@ -13,7 +13,7 @@
  * Idempotency keys carry the league, the week, the kind of run and the instant it fires, so a re-run of the daily
  * planner (the same day, or an evening run whose 24 hours overlap the next 4 AM run's) books nothing twice.
  */
-import type { Game } from "@fa/ingest";
+import { type Game, upcomingWeek } from "@fa/ingest";
 import { localInstant, localParts, nextWaiverAlert, type WaiverAlertSpec } from "@fa/planner";
 
 export interface Booking {
@@ -36,12 +36,8 @@ export const EVENING_BEFORE_PLAN_TIME = "18:00";
 export const T_MINUS_MINUTES = 90;
 export const WINDOW_MS = 24 * 3_600_000;
 
-/** The NFL week now: that of the next regular-season game not kicked off; undefined after the last one. */
-export function upcomingWeek(games: readonly Game[], now: Date): number | undefined {
-  let next: Game | undefined;
-  for (const g of games) if (g.gameType === "REG" && g.kickoff > now && (!next || g.kickoff < next.kickoff)) next = g;
-  return next?.week;
-}
+/** The NFL week now (`@fa/ingest` `upcomingWeek`, shared with the Yahoo executors). */
+export { upcomingWeek };
 
 /**
  * Why a season's schedule with no regular-season game ahead is an error for the daily planner (audit BUG-226, the NFL
@@ -97,7 +93,7 @@ export function pausedSeasonReminder(leagueId: string, pause: { reason: string; 
     key: `season-paused|${date.slice(0, 4)}`,
     message: {
       title: `${leagueId} is still paused`,
-      body: `Everything in this league has been paused since ${since} (${pause.reason}), so no plan runs, lock checks or Yahoo reads are booked for it. When the new season's league is ready, Unpause it on its settings page.`,
+      body: `Everything in this league has been paused since ${since} (${pause.reason}), so no plan runs, lock checks or Yahoo reads are booked for it. Before Unpause, a chat on this repo runs the new NFL season checklist (docs/RULES-IN-DETAIL.md → HypeSeason): the new Yahoo league id, ruleset, schedule and team names, the season's player crosswalk, SEASON on Trigger.dev and a PC loop restart. Then Unpause it on its settings page.`,
       priority: 3,
       tags: ["pause_button"],
     },
@@ -290,12 +286,26 @@ export function cloudReadBookings(bookings: readonly Booking[], now: Date, leagu
  * the instant, so a re-run of the planner books nothing twice.
  */
 export const HAWKS_PLAN_TIMES = ["09:00", "15:00"] as const;
+/**
+ * A planner that first runs after 9:00 with no Hawks plan run of today on record (`opts.late`: a Trigger.dev outage
+ * through 9 AM) books the 9:00 run at once, under its own key and reason, until this Pacific time; later the 15:00 run
+ * covers the day (audit BUG-060, as Gwinnett's R-02).
+ */
+export const HAWKS_LATE_MORNING_UNTIL = "14:45";
 
-export function hawksPlanBookings(now: Date, tz: string, leagueId: string): Array<{ at: Date; reason: string; idempotencyKey: string }> {
+export function hawksPlanBookings(now: Date, tz: string, leagueId: string, opts: { late?: boolean } = {}): Array<{ at: Date; reason: string; idempotencyKey: string }> {
   const today = localParts(now, tz).date;
+  const late = !!opts.late && now < localInstant(today, HAWKS_LATE_MORNING_UNTIL, tz);
   return HAWKS_PLAN_TIMES.map((t) => ({ at: localInstant(today, t, tz), t }))
-    .filter(({ at }) => at > now)
-    .map(({ at, t }) => ({ at, reason: `${t} plan`, idempotencyKey: `${leagueId}|plan|${at.toISOString()}` }));
+    .filter(({ at, t }) => at > now || (late && t === HAWKS_PLAN_TIMES[0]))
+    .map(({ at, t }) => ({ at: at > now ? at : now, reason: `${t} plan`, idempotencyKey: `${leagueId}|plan|${at.toISOString()}` }));
+}
+
+/** The Hawks plan times already past that `hawksPlanBookings` does not book, by reason ("15:00 plan"): the planner's heartbeat names them. */
+export function hawksMissedPlanTimes(now: Date, tz: string, opts: { late?: boolean } = {}): string[] {
+  const booked = new Set(hawksPlanBookings(now, tz, "", opts).map((b) => b.reason));
+  const today = localParts(now, tz).date;
+  return HAWKS_PLAN_TIMES.filter((t) => localInstant(today, t, tz) <= now && !booked.has(`${t} plan`)).map((t) => `${t} plan`);
 }
 
 /**

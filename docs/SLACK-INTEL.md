@@ -33,6 +33,10 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
   snapshot with the parsed talk (and its trade offers, below) whenever something is new; `hawks-talk-pushed` with the
   posts already pushed and `pending` (posts whose push failed: retried at each hourly read for 24 hours, then dropped;
   audit BUG-107).
+- **Edits** (the Dec 27 audit, BUG-015; the recommended answer, "push an edited offer or DM again as edited"): an
+  edit keeps the post's ts, so a known post whose text a read finds changed is stored again with `editedAt`, its offer
+  and talk are rebuilt from the new words, and its push goes again once per edit, opening "Edited:". A reply drafted to
+  a post that was edited since is not sent. A deleted post is not seen (search does not return it).
 - **A refused token** (`invalid_auth`, `token_revoked`, `missing_scope`, or no token at all) raises a **non-blocking**
   `slack-login-required` exception and one push ("Add or refresh SLACK_USER_TOKEN"); the lineups never stop for it; the
   next good read resolves it. Any other error is logged and the hour is skipped.
@@ -345,6 +349,8 @@ payrolls were adjusted by hand all day after the day's trades. `apps/worker/src/
   has not seen, posted after the newest league map was read. The hourly read asks for a `league-refresh` read
   (`hawks-read`, the Hawks' Browserless slot): FODS's salaries, then the nightly sweep again without ESPN's news; about
   2-4 minutes (the nightly sweep took 90-211 s Nov 28-Dec 2) and 3-4 Browserless units.
+- **No pitches** (the Dec 27 audit, BUG-021; the recommended answer): a refresh's sweep drafts no trade pitch; the
+  night's sweep drafts the day's three.
 - **When not**: on the first read after the build (the feed's trades are marked seen); in the hour before Kyle's first
   tip-off (the lineup run 30 minutes before it needs the slot; the newest Hawks plan's tip-offs); from 10:30 PM (the
   nightly salary read and sweep cover it); while a refresh is asked for or running; past **two automatic refreshes a

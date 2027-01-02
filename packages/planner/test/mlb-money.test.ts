@@ -76,6 +76,15 @@ describe("the model's file", () => {
     expect(plan.seasons).toHaveLength(5);
     expect(plan.push?.title).toBe("Gwinnett money plan is on");
   });
+  it("names an unconfirmed extension and prices it by FODS's calculator", () => {
+    const f = parseMoneyFile(repoJson(MLB_MONEY_FILE(2027)));
+    const young = f.moves.extensions.filter((e) => e.unconfirmed);
+    expect(young.map((e) => e.player)).toContain("Jackson Holliday");
+    const plan = buildMoneyPlan({ now: at("2027-01-02"), file: f });
+    const lines = plan.sections.find((s) => s.id === "extensions")!.lines;
+    expect(lines.find((l) => l.startsWith("Jackson Holliday"))).toContain("(unconfirmed");
+    expect(lines.join(" ")).toContain("FODS's calculator");
+  });
   it("refuses a file without its moves", () => {
     expect(() => parseMoneyFile({ ...(repoJson(MLB_MONEY_FILE(2027)) as object), moves: undefined })).toThrow();
   });

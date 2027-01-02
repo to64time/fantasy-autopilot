@@ -670,21 +670,22 @@ export interface CheckPiece {
  * no 1st-round pick after the trade): the finding's text, or undefined when it holds, the side sends no 1st or its
  * picks are not known.
  */
-function stepienBreak(cap: NonNullable<Ruleset["cap"]>, side: { team?: string; ownedPicks?: DraftPick[] } | undefined, gives: readonly CheckPiece[], gets: readonly CheckPiece[]): string | undefined {
+function stepienBreak(cap: NonNullable<Ruleset["cap"]>, date: string, side: { team?: string; ownedPicks?: DraftPick[] } | undefined, gives: readonly CheckPiece[], gets: readonly CheckPiece[]): string | undefined {
   const picksOf = (pieces: readonly CheckPiece[]) => pieces.filter((p) => p.kind === "pick" && p.pick && !p.terms).map((p) => ({ year: p.pick!.year, round: p.pick!.round, from: p.pick!.from }));
   const protectedOf = (pieces: readonly CheckPiece[]) => pieces.flatMap((p) => (p.terms?.kind === "protected" ? [p.terms] : []));
   const sent = picksOf(gives);
   const sentTerms = protectedOf(gives);
   if (!cap.picks.stepien || !side?.ownedPicks || !(sent.some((p) => p.round === 1) || sentTerms.length)) return undefined;
   const key = (p: DraftPick) => `${p.year}|${p.round}|${p.from}`;
-  const before = new Set(stepienGaps(cap, side.ownedPicks).map((g) => g[0]));
+  // The day's horizon (audit BUG-058): from June 1 of the next draft's year, a draft later.
+  const before = new Set(stepienGaps(cap, side.ownedPicks, date).map((g) => g[0]));
   // A protected pick conveys one pick of its chain, or nothing: a break only when every way breaks (as `checkTradeSalary`).
   const ways = (ts: readonly PickTerm[]): DraftPick[][] => ts.reduce<DraftPick[][]>((acc, t) => acc.flatMap((a) => pickTermOutcomes(t).map((o) => [...a, ...o])), [[]]);
   let found: [number, number] | undefined;
   for (const out of ways(sentTerms)) {
     for (const got of ways(protectedOf(gets))) {
       const gone = new Set([...sent, ...out].map(key));
-      const gap = stepienGaps(cap, [...side.ownedPicks.filter((p) => !gone.has(key(p))), ...picksOf(gets), ...got]).find((g) => !before.has(g[0]));
+      const gap = stepienGaps(cap, [...side.ownedPicks.filter((p) => !gone.has(key(p))), ...picksOf(gets), ...got], date).find((g) => !before.has(g[0]));
       if (!gap) return undefined;
       found ??= gap;
     }
@@ -713,7 +714,7 @@ export function brainstormSalaryCheck(
   const unread = !me?.contracts.length || me.payroll === undefined ? "my salaries are not read yet (FODS)" : !them?.contracts.length ? `${them?.team ?? "their"} salaries are not read yet (FODS's Rosters page)` : undefined;
   if (unread) {
     // The Stepien rule needs the pick lists only (audit BUG-123): a version that breaks it is illegal whatever the salaries.
-    const stepien = stepienBreak(ruleset.cap, me, give, get) ?? stepienBreak(ruleset.cap, them, get, give);
+    const stepien = stepienBreak(ruleset.cap, date, me, give, get) ?? stepienBreak(ruleset.cap, date, them, get, give);
     return stepien ? { verdict: "illegal", note: `${stepien}; salaries unchecked: ${unread}` } : { verdict: "unchecked", note: unread };
   }
   if (!me || !them) return { verdict: "unchecked", note: "salaries are not read yet" }; // unreachable: `unread` covers it

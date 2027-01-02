@@ -6,7 +6,7 @@ import { leagues } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { describe, expect, it, vi } from "vitest";
 
-const net = vi.hoisted(() => ({ down: new Set<string>() }));
+const net = vi.hoisted(() => ({ down: new Set<string>(), missing: new Set<string>() }));
 
 vi.mock("@fa/ingest", async (importOriginal) => {
   const real = await importOriginal<typeof import("@fa/ingest")>();
@@ -22,16 +22,23 @@ vi.mock("@fa/ingest", async (importOriginal) => {
   };
   const csv: Record<string, string> = { schedule: "schedule-2027-oct20-nov02.csv", rosters: "rosters-2027-sample.csv", box: "player-box-2027-2026-10-20.csv" };
   const parquet: Record<string, string> = { injuries: "injuries-2027-2026-10-20.parquet", depth: "depthcharts-2027-2026-10-20.parquet" };
+  // A file not published (`net.missing` holds "<kind>-<season>"): the file host's 404, as fetchText throws it.
+  const notThere = (url: string) => {
+    const key = `${which(url)}-${/_(\d{4})\.(?:csv|parquet)$/.exec(url)?.[1]}`;
+    if (net.missing.has(key)) throw new real.HttpStatusError(`GET ${url} -> 404 Not Found`, 404);
+  };
   return {
     ...real,
     fetchText: vi.fn(async (url: string) => {
       const k = which(url);
       if (net.down.has(k)) throw new Error(`${k}: HTTP 503 from the file host`);
+      notThere(url);
       return { url, text: read(file(csv[k]!), "utf8"), sha256: "x", fetchedAt: new Date(), fromCache: false };
     }),
     fetchBytes: vi.fn(async (url: string) => {
       const k = which(url);
       if (net.down.has(k)) throw new Error(`${k}: HTTP 503 from the file host`);
+      notThere(url);
       return { url, bytes: new Uint8Array(read(file(parquet[k]!))), sha256: "x", fetchedAt: new Date(), fromCache: false };
     }),
   };
@@ -126,5 +133,48 @@ describe("the Hawks' NBA files, with the database's copies standing in (audit R-
     } finally {
       await close();
     }
+  });
+});
+
+describe("a new season's files not published yet (audit BUG-047 of Dec 27: the jobs plan 2027-28 from July 1 2027)", () => {
+  const july2 = new Date("2027-07-02T16:00:00Z");
+  const all2028 = ["schedule-2028", "rosters-2028", "box-2028", "injuries-2028", "depth-2028"];
+
+  it("loads season 2028 on July 2 2027: no schedule, box scores, injuries or depth yet, last season's rosters and box scores", async () => {
+    net.down = new Set();
+    net.missing = new Set(all2028);
+    const s = await loadHawksSources(2028, { now: july2 });
+    expect(s.schedule).toEqual([]);
+    expect(s.espnRosters.length).toBeGreaterThan(0);
+    // Last season's box scores still load (the 2027 file stands for "season - 1").
+    expect(s.history.size).toBeGreaterThan(0);
+    expect(s.injuries.byAthlete.size).toBe(0);
+    expect(s.depth.byAthlete.size).toBe(0);
+    expect(s.fallbacks?.map((f) => [f.source, f.notYet?.season])).toEqual([
+      ["schedule", 2028],
+      ["rosters", 2028],
+      ["box", 2028],
+      ["injuries", 2028],
+      ["depth", 2028],
+    ]);
+    expect(fallbackLine(s.fallbacks![1]!)).toBe("ESPN's NBA rosters of the 2027-28 season are not published yet (it has not started): the 2026-27 rosters file stands in");
+    expect(fallbackLine(s.fallbacks![2]!, july2)).toBe("the box scores of the 2027-28 season are not published yet (it has not started): empty until its first games");
+    // The normal summer state: nothing on the to-do, and the run is not stopped for want of injury data.
+    expect(sourceProblems(s, "2027-07-02", july2).filter((p) => !p.startsWith("ESPN's live list") && !p.startsWith("the daily injury file is empty"))).toEqual([]);
+    expect(sourceProblems(s, "2027-07-02", july2).some((p) => p.includes("did not download") || p.includes("no regular-season game"))).toBe(false);
+    expect(noInjuryData(s)).toBeUndefined();
+  });
+
+  it("a 404 once the season should have started, or once its schedule shows games played, still ends the run; so does a 503", async () => {
+    net.down = new Set();
+    net.missing = new Set(all2028);
+    await expect(loadHawksSources(2028, { now: new Date("2027-11-15T16:00:00Z") })).rejects.toThrow(/schedule_2028\.csv -> 404/);
+    // The 2028 schedule is out with games already played (the fixture's tip-offs are past): a missing box file is an error.
+    net.missing = new Set(["box-2028"]);
+    await expect(loadHawksSources(2028, { now: july2 })).rejects.toThrow(/player_box_2028\.csv -> 404/);
+    net.missing = new Set();
+    net.down = new Set(["box"]);
+    await expect(loadHawksSources(2028, { now: july2 })).rejects.toThrow(/box: HTTP 503/);
+    net.down = new Set();
   });
 });

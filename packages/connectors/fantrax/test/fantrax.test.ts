@@ -101,10 +101,15 @@ describe("the fieldMap", () => {
   });
 });
 
-function playback(opts: { previewChanges?: Array<{ scorerId: string; text: string }>; apply?: boolean; execError?: string; previewError?: string } = {}) {
+function playback(opts: { previewChanges?: Array<{ scorerId: string; text: string }>; apply?: boolean; execError?: string; previewError?: string; noSwapControls?: boolean } = {}) {
   let current = JSON.parse(JSON.stringify(rosterData));
   const t = new RecordedTransport({
-    getTeamRosterInfo: () => current,
+    getTeamRosterInfo: () => {
+      if (!opts.noSwapControls) return current;
+      const read = JSON.parse(JSON.stringify(current)) as { tables: Array<{ rows: Array<Record<string, unknown>> }> };
+      for (const row of read.tables[0]!.rows) delete row.actions;
+      return read;
+    },
     confirmOrExecuteTeamRosterChanges: (data: Record<string, unknown>) => {
       if (data.confirm === true) {
         if (opts.previewError) return { fantasyResponse: { msgType: "ERROR", mainMsg: opts.previewError } };
@@ -158,6 +163,19 @@ describe("setLineup", () => {
     const res = await setLineup(client, { ruleset, lineup: swap, period: 2, onRead: (phase, data) => reads.push(`${phase}:${(data as { tables: unknown[] }).tables.length}`) });
     expect(res.outcome).toBe("confirmed");
     expect(reads).toEqual(["before:1", "after:1"]);
+  });
+  it("with the lock marks not believed (audit BUG-038), the moves go to Fantrax's preview, which decides", async () => {
+    // Every row without its swap control: the planner read that as a changed page, not as locks (audit D-10).
+    const unmarked = () => playback({ noSwapControls: true, previewChanges: [{ scorerId: TRENT, text: "Reserve to Active" }, { scorerId: PETERSON, text: "Active to Reserve" }] });
+    const believed = await setLineup(new FantraxClient(unmarked(), LEAGUE, { allowWrites: true }), { ruleset, lineup: swap, period: 2 });
+    expect(believed).toMatchObject({ outcome: "failed", posted: false });
+    const client = new FantraxClient(unmarked(), LEAGUE, { allowWrites: true });
+    const res = await setLineup(client, { ruleset, lineup: swap, period: 2, ignoreLockMarks: true });
+    expect(res).toMatchObject({ outcome: "confirmed", posted: true });
+    expect(client.calls.map((c) => c.method)).toEqual(["getTeamRosterInfo", "confirmOrExecuteTeamRosterChanges", "confirmOrExecuteTeamRosterChanges", "getTeamRosterInfo"]);
+    // Fantrax refusing at its preview still sends nothing.
+    const refused = playback({ noSwapControls: true, previewError: "Lineup is locked for this period" });
+    expect(await setLineup(new FantraxClient(refused, LEAGUE, { allowWrites: true }), { ruleset, lineup: swap, ignoreLockMarks: true })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/locked/) });
   });
   it("does nothing when the lineup already matches, and never for the wrong period", async () => {
     const t = playback();
