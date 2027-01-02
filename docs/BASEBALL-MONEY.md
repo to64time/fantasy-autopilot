@@ -25,18 +25,20 @@ or a restructure is Kyle's to make on FODS.
 | Tests | `mlb/tests/test_payroll.py`, `packages/planner/test/mlb-money.test.ts` |
 | Its inputs | the summary and the fixture record the run's playing time, rate models, later aging and replacement source as the values summary does (`report.model_inputs`; the fixture's `source` and `inputs`), so two runs priced apart show which input differed (audit BUG-072). The Dec 24 fixture predates this: its $157,555 against the values run's $157,683 (0.08%) has no recorded cause until `fa-mlb money --write-fixture` runs again on the data, and `pnpm mlb:values` says so each time |
 
-## The plan on Dec 24 2026 (the $274M bid list of PR #270; the baseball model's batches 1 and 2: aging by stat-by-stat curves after 2027, `mlb/models/aging-v1.json`, Double-A lines and playing time `pt-aa-v1`, $157,555 a point; FODS's payroll read Dec 16 6:42 PM PST, unchanged since)
+## The plan on Jan 1 2027 (the $274M bid list of PR #270; the baseball model's batches 1 and 2: aging by stat-by-stat curves after 2027, `mlb/models/aging-v1.json`, Double-A lines and playing time `pt-aa-v1`, $157,555 a point; FODS's payroll read Dec 16 6:42 PM PST, unchanged since; extensions priced by FODS's calculator, Justin's answer of Dec 29)
 
 | Season | As it stands | With the plan's moves | Room under $244M | Owners' line | Players' line | Gwinnett PAR (rank, NL East) |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2027 | $273.5M | $264.5M | -$20.5M ($9.5M under Kyle's $274M) | $244M | $244M | 1,650 (5th, 1st; Jacksonville 1,592) |
 | 2028 | $259.1M | $240.4M | $3.6M | $2.4M | $56.8M | 1,243 (7th, 1st; Jacksonville 1,233) |
 | 2029 | $119.9M | $101.2M | $142.8M | $158.6M | $214.0M | 624 (18th, 2nd; Jacksonville 1,063) |
-| 2030 | $127.1M | $122.8M | $121.2M | $135.4M | $205.7M | 512 (15th, 2nd; Jacksonville 771) |
-| 2031 | $125.6M | $114.0M | $130.0M | $144.2M | $231.7M | 377 (11th, 2nd; Jacksonville 647) |
+| 2030 | $127.1M | $114.1M | $129.9M | $144.1M | $214.4M | 512 (15th, 2nd; Jacksonville 771) |
+| 2031 | $125.6M | $106.1M | $137.9M | $152.1M | $239.6M | 379 (10th, 2nd; Jacksonville 647) |
 
 "As it stands" = FODS's Total Payroll + the bid list's primaries at their AAV + the tender list (2027) and the control
-years the plan keeps. "With the plan's moves" adds the three releases and Holliday's extension.
+years the plan keeps. "With the plan's moves" adds the three releases and the extensions of Holliday and Sogard (both
+unconfirmed: see Extensions). Cole's minus $18M in 2029 is real (Justin, Dec 29 2026: an old restructure moved it into
+2026), so 2029 counts it as FODS does.
 
 What it says:
 1. **2027 is over the line, as Kyle chose.** The bid list and tenders put it at $273.5M, $0.5M under Kyle's ceiling
@@ -89,34 +91,60 @@ Justin answers the billing question (question 3 below).
   the plan; the restructure Kyle approved Dec 11 moved $14.5M of 2027 into 2031, which raised 2031's dead money too.
 - Not on the plan: Peterson ($14.5M to 2032) saves $32.6M released by Dec 11 2028 but gives up $17.0M (52%); Cole saves
   $27.0M released by Dec 11 2027 but gives up $19.5M (72%); Stephenson nets $2.7M after 2030 but gives up 78%; Semien
-  and Musgrove net under $2M; Cronenworth, Webb, Marte and the rest give up more than they save. A trade
-  that covers up to 50% (the CBA's Trades) moves more of the current season than a release, but only if a partner wants
-  him: the trade agent's job.
+  and Musgrove net under $2M; Cronenworth, Webb, Marte and the rest give up more than they save. A trade beats a
+  release when a partner takes him: the salary Gwinnett covers (up to 50%, the CBA's Trades) holds for the current
+  season only, never later years (Justin, Dec 29 2026), so a trade moves every later season whole, where a release
+  still pays half. Finding that partner is the trade agent's job.
 
 ## Extensions
 
 The CBA: two a year, offseason only, at least one year left, not team-control or arbitration players (an arbitration
-player once his final arbitration year is decided), 150% of the highest paid year, up to 8 added years. FODS's own
-calculator (3-year WAR x a base rate x a length decay) can price far lower: which applies is a question for Justin
-already; the plan counts the CBA's price and shows FODS's break-even WAR beside.
+player once his final arbitration year is decided), up to 8 added years. **The price is FODS's calculator**, not the
+CBA's 150% of the highest paid year: Justin's answer of Tue Dec 29 2026 (question 7; the CBA is out of date and he will
+rewrite it). The calculator (`offseason-2027.json` extension.fods): a 3-year WAR total x a rate for his role ($2.84M a
+WAR for hitters, $3.38M for starters, $5.01M for relievers) x a discount for length (1.0 for one year down to 0.667 for
+seven or eight), at least $760K. Hitters count Baseball-Reference oWAR over their last three seasons with 400+ PA (one
+such season x3, two x1.5); pitchers FanGraphs WAR. Extensions are open now, to Tue Mar 23 2027 (the AAA calendar).
+
+How the plan prices it (`money-plan.json` extension):
+- Each offseason from now to his contract's last, the price at his 3-year WAR then. Plate appearances and innings are
+  MLB's own (statsapi.mlb.com, read Jan 1 2027); WAR is entered by hand, with its source, only where a page shows it
+  (neither site is read by a script). A winter whose three seasons are not all played yet is not priced, and so is a
+  winter whose WAR is not entered: the row then shows the most 3-year WAR at which it would still pay, and counts
+  nothing.
+- The length with the most surplus (a lost season floored at half its AAV), the priced winter worth most (ties to the
+  latest), two a winter at most, on the plan when worth $1M or more.
+- **A team-control or arbitration player is marked unconfirmed:** whether FODS lets him be extended, and from when, is
+  question 4 below (Justin has not answered it). The plan counts his added seasons after his last control year, as the
+  CBA reads.
 
 Length (the build's pick): up to 8 added seasons when he is under 30 the first added season, else the life-like caps the
 planner uses for free agents (3 at 33-35, 2 at 36+). Seasons past 2031 are worth the 2031 value carried forward: the
-same at 29 or younger, 10% less a year at 30-33, 20% less from 34. The plan takes the length with the most surplus
-(a lost season floored at half its AAV), and the latest window (the same price, a season more to watch him).
+same at 29 or younger, 10% less a year at 30-33, 20% less from 34.
 
-| Extension | Winter | Adds | AAV | Surplus on the model |
-| --- | --- | --- | --- | --- |
-| Jackson Holliday | 2029 (once his 2029 arbitration salary is set) | 2030-2036 | about $14.4M (150% of an estimated $9.59M) | $31.4M |
+| Extension | Winter | Adds | AAV | Surplus on the model | Pays while his 3-year WAR is at most |
+| --- | --- | --- | --- | --- | --- |
+| Jackson Holliday (unconfirmed) | now (2027 offseason, to Mar 23) | 2030-2037 | $5.67M (2025's 1.0 WAR x 3) | $100.0M | 9.9 |
+| Nick Sogard (unconfirmed) | now | 2031-2033 | $760K (no season of 400+ PA, so FODS's minimum) | $1.5M | 0.4 |
 
-Marte is off the plan since the aging curves (Dec 24 2026): one added season (2029) at $22.8M is worth $23.0M,
-$0.16M of surplus, under the plan's $1M (`money-plan.json` extension.minSurplus); a second is worth less than it costs.
-On values v3 it was 2029-30 for $4.6M of surplus. FODS's own calculator would price his at about 8.1 WAR over his last
-3 seasons, Holliday's at about 10.0.
+Holliday: 2025 is his only 2024-26 season of 400+ PA (649; 208 in 2024, 354 in 2026), so FODS counts it three times.
+Baseball-Reference shows 1.0 WAR for it (ESPN's stats page), FanGraphs 1.3; the plan uses the 1.0 as a stand-in for the
+oWAR FODS asks for. It pays up to a 3-year total of 9.9, so his 2025 oWAR would have to be above 3.3 to change the call.
+At the CBA's price it was the 2029 winter at about $14.4M ($31.4M of surplus). Waiting is the risk on FODS's price: if
+he hits, 2027-28 put real WAR into the 2029 winter's count and the price climbs. If FODS started his extension right away
+instead of after 2029, 2027 would carry $5.67M in place of his $780K (about $269.4M, still under Kyle's $274M).
+
+Not priced (no WAR entered), with the most 3-year WAR at which each would pay: Marte 7.8 for 2029 (400+ PA all three years;
+ESPN's Baseball-Reference table shows a 4.4 season and FanGraphs 2.5 for his down 2026: off, as at the CBA's price
+since the aging curves), Webb 2.1 (about
+3.1 in 2026 alone: off), Semien 1.2, Cole 0.8, Cronenworth, Roupp and Musgrove 0.7, Stephenson 0.5, Nunez and Hall 0.4. The
+rest (Lukes, Schneemann, Peterson, Martinez, Alexander) do not pay even at FODS's minimum. A regular's three years clear
+those marks; Nunez (2026 his only season of 400+ PA, x3) and Hall (a reliever's innings) are the two a number could
+still flip.
 
 Holliday: FODS labels him ARB1-ARB3 for 2027-2029 and a free agent in 2030, a year ahead of real life (he is not in MLB
 Trade Rumors' 2027 arbitration class), so the plan prices 2028 as a first arbitration year and 2029 as a second
-(`money-plan.json` control.realLife). His real 2029 salary sets the price; the estimate is the values model's share.
+(`money-plan.json` control.realLife).
 
 ## Restructures
 
@@ -138,7 +166,9 @@ Young go); 2031: two for $2.7M.
 
 ## Questions for Justin (`money-plan.json` questions)
 
-Sent to Justin in a Slack DM on Mon Dec 21 2026, 5:20 PM PST (Kyle pressed Send on the questions card); not answered yet.
+Sent to Justin in a Slack DM on Mon Dec 21 2026, 5:20 PM PST (Kyle pressed Send on the questions card). His answers of
+Dec 29 covered the earlier questions (1-13: extensions priced by FODS's calculator, Cole's credit real, trade coverage
+for the current season only, fees about $100 at Gwinnett's payroll, in line with the plan's buy-in), not these five.
 
 1. Our 2028 line and minimum: MLB's 2027 numbers won't exist until the lockout ends, and MLB's owners want a cap with a
    floor from 2028. What will ours be, and would we copy a cap or a floor?
@@ -146,7 +176,7 @@ Sent to Justin in a Slack DM on Mon Dec 21 2026, 5:20 PM PST (Kyle pressed Send 
    50% to the next one?
 3. A release before the free-agent signings land: is the bill after free agency on the lower payroll, and does a
    release after that bill save nothing for 2027?
-4. Can an arbitration player like Holliday be extended once his last arbitration year is set, at 150% of that salary?
+4. Can a team-control or arbitration player like Holliday be extended, and from when? (The price is FODS's calculator.)
 5. Over in 2027 (second straight) and under all of 2028: a first-time payer again in 2029?
 
 ## Each morning (the jobs)

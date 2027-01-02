@@ -30,9 +30,10 @@ The pieces:
      quarter of that season and half of every later one: the CBA's 75% / 50% guarantee) against the production it gives
      up; the best league year, and the date it must happen by (the rollover into the next league year, after which
      the next season is charged 75%). A trade with up to 50% covered moves the same money only if a partner wants him.
-   - Extensions: who can be extended in which offseason (at least a year left; an arbitration player once his last
-     arbitration year is set), at the CBA's 150% of the highest paid year, with the added years' value; FODS's own
-     calculator shown as the break-even 3-year WAR. The latest window is the plan's (same price, a year more to see).
+   - Extensions: who can be extended in which offseason (at least a year left; a team-control or arbitration player
+     marked unconfirmed, Justin's question 17 being open), priced by FODS's calculator (Justin, Dec 29 2026: not the
+     CBA's 150%, which is shown beside) from his 3-year WAR as entered in money-plan.json, with the added years' value
+     and the most 3-year WAR at which it still pays. A window whose WAR is not in is not priced and not counted.
    - Restructures: one a winter, once per contract (Woodruff and Cole are used), up to 50% of one season moved to
      another season of the same contract: the plan uses each winter's to bring a season under the line without
      pushing another over, else holds it.
@@ -562,12 +563,69 @@ def ext_value(d: Deal, y: int, years: list[int]) -> float:
     return v
 
 
+def fods_aav(war3: float, n: int, rate_m: float, decay: list[float], min_aav: float) -> float:
+    """FODS's calculator (offseason-2027.json extension.fods): a 3-year WAR total x the base rate for his role x the
+    decay for `n` added years, at least the minimum."""
+    return max(min_aav, war3 * rate_m * 1e6 * decay[min(n, len(decay)) - 1])
+
+
+def fods_war3(d: Deal, window: int, years: list[int], plan: dict) -> tuple[float | None, str]:
+    """The 3-year WAR FODS's calculator would take in the offseason before `window`, from money-plan.json
+    extension.war, and how it was reached; None when it cannot be priced yet (a season not played, or a WAR not
+    entered)."""
+    ext = plan["extension"]
+    seasons = [window - 3, window - 2, window - 1]
+    if seasons[-1] >= years[0]:
+        return None, f"his {seasons[-1]} is not played yet"
+    entry = ext.get("war", {}).get(d.name)
+    if not entry:
+        return None, "no WAR entered"
+    rows = {int(k): v for k, v in entry.get("seasons", {}).items()}
+    pitcher = d.player is not None and d.player.role in ("SP", "RP")
+    if pitcher:
+        got = []
+        for y in seasons:
+            r = rows.get(y)
+            if r is None:
+                return None, f"no {y} entered"
+            if "war" in r:
+                got.append(float(r["war"]))
+            elif float(r.get("ip", 0) or 0) == 0:
+                got.append(0.0)  # no MLB innings that season: nothing to count
+            else:
+                return None, f"no {y} WAR entered"
+        return sum(got), f"FanGraphs WAR {seasons[0]}-{seasons[-1]}: {' + '.join(f'{w:g}' for w in got)}"
+    need = int(ext.get("qualifyingPa", 400))
+    if any(y not in rows or "pa" not in rows[y] for y in seasons):
+        return None, "plate appearances not entered"
+    q = [y for y in seasons if int(rows[y]["pa"]) >= need]
+    if not q:
+        return 0.0, f"no {seasons[0]}-{seasons[-1]} season of {need}+ PA, so FODS's calculator gives its minimum"
+    if any("war" not in rows[y] for y in q):
+        return None, f"no WAR entered for {', '.join(str(y) for y in q if 'war' not in rows[y])}"
+    mult = {1: 3.0, 2: 1.5, 3: 1.0}[len(q)]
+    wars = [float(rows[y]["war"]) for y in q]
+    kinds = "; ".join(sorted({str(rows[y].get("warKind", "Baseball-Reference oWAR")) for y in q}))
+    span = f"{seasons[0]}-{seasons[-1]}"
+    if len(q) == 1:
+        how = f"{q[0]}'s {wars[0]:g} x 3, his only {span} season of {need}+ PA; {kinds}"
+    elif len(q) == 2:
+        how = f"({wars[0]:g} + {wars[1]:g}) x 1.5, {q[0]} and {q[1]} his {span} seasons of {need}+ PA; {kinds}"
+    else:
+        how = f"{' + '.join(f'{w:g}' for w in wars)}, {span}; {kinds}"
+    return sum(wars) * mult, how
+
+
 def extension_options(deals: list[Deal], years: list[int], inputs: dict, plan: dict, moves: Moves | None = None
                       ) -> list[dict]:
-    """Every extension the CBA allows in the plan's seasons, at its price, for its best length."""
+    """Every extension in the plan's seasons, priced by FODS's calculator in each offseason whose WAR is in (Justin,
+    Dec 29 2026: the calculator, not the CBA's 150%), with the most 3-year WAR at which it still pays in every
+    window. A team-control or arbitration player is marked unconfirmed (question 17 is open)."""
     ext = inputs["extension"]
-    base_rate, decay = ext["fods"]["baseRateMillionsPerWar"], ext["fods"]["decay"]
+    fods = ext["fods"]
+    rate, decay, min_aav = fods["baseRateMillionsPerWar"], fods["decay"], float(fods.get("minAav", 760_000))
     mult = float(plan["extension"].get("cbaMultiple", 1.5))
+    floor = float(plan["extension"].get("minSurplus", 1e6))
     released = {cf(r["player"]) for r in (moves.releases if moves else [])}
     rows = []
     for d in deals:
@@ -577,8 +635,8 @@ def extension_options(deals: list[Deal], years: list[int], inputs: dict, plan: d
             last = d.last
             if last is None or last < years[0]:
                 continue
-            windows, price_base = list(range(years[0], last + 1)), d.top_salary
-            basis = f"150% of his top salary (${m(d.top_salary)}M)"
+            windows, cba_base = list(range(years[0], last + 1)), d.top_salary
+            cba_basis = f"150% of his top salary (${m(d.top_salary)}M)"
         else:
             arb = sorted(y for y, t in d.control.items() if t.startswith("ARB"))
             if not arb or not d.kept.get(arb[-1]):
@@ -586,51 +644,90 @@ def extension_options(deals: list[Deal], years: list[int], inputs: dict, plan: d
             last = arb[-1]
             if any(not d.kept.get(y) for y in d.control if y <= last):
                 continue
-            windows, price_base = [last], d.cost.get(last, 0.0)
-            basis = f"150% of his {last} arbitration salary (an estimate: ${m(price_base)}M)"
-        aav = mult * price_base
+            windows, cba_base = list(range(years[0], last + 1)), d.cost.get(last, 0.0)
+            cba_basis = f"150% of his {last} arbitration salary (an estimate: ${m(cba_base)}M)"
+        kind = "SP" if d.player.role == "SP" else ("RP" if d.player.role == "RP" else "hitter")
         age_then = (d.player.age + (last + 1 - years[0])) if d.player.age is not None else None
         cap = life_cap(age_then, inputs, int(plan["extension"].get("maxAddedYears", 8)))
-        best = None
-        for n in range(1, cap + 1):
-            ys = list(range(last + 1, last + 1 + n))
-            sur = sum(max(ext_value(d, y, years) - aav, -0.5 * aav) for y in ys)
-            if best is None or sur > best[1]:
-                best = (n, sur, ys)
-        if best is None:
-            continue
-        n, sur, ys = best
-        vals = [ext_value(d, y, years) for y in ys]
-        kind = "SP" if d.player.role == "SP" else ("RP" if d.player.role == "RP" else "hitter")
-        war = (sum(vals) / len(vals)) / (base_rate[kind] * 1e6 * decay[min(n, len(decay)) - 1]) if vals else 0.0
+        lengths = [list(range(last + 1, last + 1 + n)) for n in range(1, cap + 1)]
+        vals = {y: ext_value(d, y, years) for y in lengths[-1]}
+
+        def surplus(aav: float, ys: list[int]) -> float:
+            return sum(max(vals[y] - aav, -0.5 * aav) for y in ys)
+
+        # The most 3-year WAR at which some length still clears minSurplus (None: not even FODS's minimum does).
+        up_to = None
+        for ys in lengths:
+            n = len(ys)
+            if surplus(fods_aav(0.0, n, rate[kind], decay, min_aav), ys) < floor:
+                continue
+            lo, hi = 0.0, 100.0
+            for _ in range(60):
+                mid = (lo + hi) / 2
+                lo, hi = (mid, hi) if surplus(fods_aav(mid, n, rate[kind], decay, min_aav), ys) >= floor else (lo, mid)
+            up_to = lo if up_to is None else max(up_to, lo)
+        per_window = []
+        for w in windows:
+            war3, how = fods_war3(d, w, years, plan)
+            opt = {"window": w, "war3": None if war3 is None else round(war3, 2), "war_basis": how,
+                   "worth_up_to_war": None if up_to is None else round(up_to, 1)}
+            if war3 is not None:
+                best = max(((len(ys), surplus(fods_aav(war3, len(ys), rate[kind], decay, min_aav), ys), ys)
+                            for ys in lengths), key=lambda t: t[1])
+                n, sur, ys = best
+                opt.update({"years": n, "from": ys[0], "to": ys[-1], "aav": fods_aav(war3, n, rate[kind], decay, min_aav),
+                            "surplus": sur})
+            per_window.append(opt)
+        priced = [o for o in per_window if "surplus" in o]
+        # The window the plan names: the priced one worth most (ties to the latest, a season more to watch him);
+        # else the first, unpriced.
+        pick = max(priced, key=lambda o: (round(o["surplus"], 2), o["window"])) if priced else per_window[0]
+        n = pick.get("years") or 1
+        ys = lengths[n - 1]
+        aav = pick.get("aav")
+        cba_aav = mult * cba_base
         rows.append({
             "player": d.name, "age": int(d.player.age) if d.player.age else None, "kind": d.kind,
-            "contract_ends": last, "windows": windows, "latest_window": windows[-1],
-            "decide_by": "the end of the " + str(windows[-1]) + " offseason (before Opening Day " + str(windows[-1]) + ")",
+            "confirmed": d.kind == "guaranteed",
+            "contract_ends": last, "windows": windows,
+            "priced_windows": [{"window": o["window"], "surplus_m": m(o["surplus"]), "aav_m": m(o["aav"]),
+                                "from": o["from"], "to": o["to"], "years": o["years"]}
+                               for o in sorted(priced, key=lambda o: (-round(o["surplus"], 2), -o["window"]))],
+            "latest_window": windows[-1], "window_named": pick["window"],
+            "decide_by": "the end of the " + str(pick["window"]) + " offseason (before Opening Day "
+                         + str(pick["window"]) + ")",
             "adds": f"{ys[0]}-{ys[-1]}" if n > 1 else str(ys[0]), "from": ys[0], "to": ys[-1], "years": n,
-            "aav_m": m(aav), "price_basis": basis,
-            "value_m": [m(v) for v in vals], "surplus_m": m(sur),
-            "fods_breakeven_war": round(max(0.0, war), 1),
+            "aav_m": m(aav) if aav is not None else None,
+            "price_basis": (f"FODS's calculator at a 3-year WAR of {pick['war3']:g} ({pick['war_basis']})"
+                            if aav is not None else f"not priced: {pick['war_basis']}"),
+            "war3": pick["war3"], "value_m": [m(vals[y]) for y in ys],
+            "surplus_m": m(pick["surplus"]) if aav is not None else None,
+            "fods_breakeven_war": None if up_to is None else round(up_to, 1),
+            "cba_aav_m": m(cba_aav), "cba_basis": cba_basis,
+            "cba_surplus_m": m(max((surplus(cba_aav, y2) for y2 in lengths), default=0.0)),
+            "by_window": [{k: (m(v) if k in ("aav", "surplus") else v) for k, v in o.items()} for o in per_window],
         })
-    rows.sort(key=lambda r: -(r["surplus_m"] or 0))
+    rows.sort(key=lambda r: (r["surplus_m"] is None, -(r["surplus_m"] or 0), -(r["fods_breakeven_war"] or -1)))
     return rows
 
 
 def pick_extensions(rows: list[dict], plan: dict, inputs: dict) -> list[dict]:
-    """The plan's extensions: worth at least `minSurplus`, two an offseason at most (the CBA), each in its latest
-    window (the same price, a season more to watch him)."""
+    """The plan's extensions: priced by FODS's calculator and worth at least `minSurplus`, two an offseason at most
+    (the CBA), each in its best priced window (ties to the latest)."""
     lim = int(inputs["extension"].get("perOffseason", 2))
     floor = float(plan["extension"].get("minSurplus", 1e6)) / 1e6
     taken: dict[int, int] = {}
     out = []
     for r in rows:
-        if (r["surplus_m"] or 0) < floor:
+        if r.get("surplus_m") is None or r["surplus_m"] < floor:
             continue
-        w = next((y for y in reversed(r["windows"]) if taken.get(y, 0) < lim), None)
-        if w is None:
+        options = r.get("priced_windows") or [{"window": y, "surplus_m": r["surplus_m"]} for y in reversed(r["windows"])]
+        o = next((o for o in options if o["surplus_m"] >= floor and taken.get(o["window"], 0) < lim), None)
+        if o is None:
             continue
-        taken[w] = taken.get(w, 0) + 1
-        out.append({**r, "window": w, "aav": r["aav_m"] * 1e6})
+        taken[o["window"]] = taken.get(o["window"], 0) + 1
+        out.append({**r, **{k: v for k, v in o.items() if k != "window"}, "window": o["window"],
+                    "aav": o.get("aav_m", r["aav_m"]) * 1e6})
     return out
 
 
@@ -948,7 +1045,8 @@ def fixture(run: Run, b: dict) -> dict:
                                for r in b["release_picks"] if r["on_plan"]],
                   "extensions": [{"player": e["player"], "window": e["window"], "from": e["from"], "to": e["to"],
                                   "aavM": e["aav_m"], "surplusM": e["surplus_m"], "basis": e["price_basis"],
-                                  "fodsBreakevenWar": e["fods_breakeven_war"]}
+                                  "fodsBreakevenWar": e["fods_breakeven_war"], "war3": e.get("war3"),
+                                  "unconfirmed": not e.get("confirmed", True)}
                                  for e in pick_extensions(b["extensions"], plan, b["inputs"])],
                   "restructures": [{"player": r["player"], "leagueYear": r["league_year"], "from": r["from"],
                                     "to": r["to"], "amountM": r["amount_m"]} for r in b["restructure_picks"]]},

@@ -46,7 +46,7 @@
     "source": "aaa-cba Contract Restructures: \"Players' contracts can only be restructured one time.\" Woodruff: Dec 12 2026 (above). Cole: FODS shows minus $18M in his 2029, an earlier restructure (Kyle's card Dec 11 2026 chose Woodruff for that reason; still a question for Justin)."
   },
   "credits": {
-    "note": "Negative salaries FODS counts in a season's Total Payroll. Gerrit Cole's 2029 minus $18,000,000 lowers 2029's payroll by $18M on FODS today; whether it is real is question 2 of the questions drafted for Justin (Dec 16). The plan counts it as FODS does and shows 2029 without it beside."
+    "note": "Negative salaries FODS counts in a season's Total Payroll. Gerrit Cole's 2029 minus $18,000,000 lowers 2029's payroll by $18M on FODS. It is real: Justin's answer to question 2 (AAA Slack DM, Dec 29 2026, summarized) is that an old restructure moved $18M from 2029 into 2026. The plan counts it as FODS does (the table without it is kept beside for comparison)."
   },
   "lines": {
     "rule": "aaa-cba Luxury Tax Line: \"Our tax threshold will always be a year behind the real MLB, so we have advanced notice on future years.\" and \"League minimum contracts\" a year behind MLB's too (2027: $780,000 = MLB's 2026). So AAA's 2028 line and minimum are MLB's 2027 ones, which the 2027-31 MLB labor deal sets: MLB locked the players out on Dec 2 2026 and no deal is in place.",
@@ -156,7 +156,34 @@
     "note": "The build's pick: a release goes on the plan when, in its best league year, the payroll it saves beats the production it gives up (the values model's dollars, seasons past 2031 carried from 2031 by age) by $2M or more AND the production given up is at most a quarter of the money saved, so a release never trades real production for room. A contract that clears both is dead weight: the plan dumps it in the earliest league year with the best net, by that year's rollover. A trade that covers up to 50% (aaa-cba Trades) saves more of the current season than a release, but only if a partner takes him: the trade agent's job, not the plan's."
   },
   "extension": {
-    "note": "aaa-cba Contract Extensions (offseason-2027.json extension): two a year, not team-control or arbitration players (an arbitration player once his final arbitration year is decided), at least one year left, 150% of the highest paid year, up to 8 added years. FODS's own calculator (3-year WAR x a base rate x a length decay) can price far lower: which applies is question 7 for Justin, so both are shown, the CBA's price being the one the plan counts.",
+    "note": "aaa-cba Contract Extensions (offseason-2027.json extension): two a year, not team-control or arbitration players (an arbitration player once his final arbitration year is decided), at least one year left, up to 8 added years. The price is FODS's calculator, not the CBA's 150% of the highest paid year: Justin's answer to question 7 (AAA Slack DM, Tue Dec 29 2026 4:51 PM PST, summarized): extensions are priced by FODS's calculator; the CBA is out of date and he will rewrite it (question 13). The 150% price is still shown beside, for reference.",
+    "pricing": "fods",
+    "pricingSource": "Justin's answer to question 7, Dec 29 2026 (memory mlb-justin-answers.md); the calculator is offseason-2027.json extension.fods.",
+    "controlPlayers": "unconfirmed",
+    "controlPlayersNote": "Whether FODS lets a team-control or arbitration player (Holliday) be extended, and from when, is question 17 (arb-extension), which Justin did not answer. The plan prices such an extension in every offseason up to his last arbitration year and counts it, marked unconfirmed (the coordinator's call, Jan 1 2027: young players like Holliday are marked unconfirmed). The added seasons start after his last control year, as the CBA reads.",
+    "qualifyingPa": 400,
+    "warNote": "FODS's calculator takes a 3-year WAR total: Baseball-Reference oWAR for hitters over his last three seasons with 400+ PA (one such season x3, two x1.5), FanGraphs WAR for pitchers (offseason-2027.json extension.fods.rule). PA and innings below are MLB's own (statsapi.mlb.com yearByYear, regular season, a traded player's total row; read Jan 1 2027). WAR is entered by hand only where a source shows it; neither site is read by a script (FanGraphs ToS and Baseball-Reference forbid it). Without a season's WAR the plan does not price that window: it shows the most 3-year WAR at which the extension still clears minSurplus, and counts nothing. A window whose three seasons are not all played yet is never priced (his WAR is not in).",
+    "war": {
+      "Jackson Holliday": {"mlbam": 702616, "seasons": {
+        "2024": {"pa": 208}, "2025": {"pa": 649, "war": 1.0, "warKind": "bWAR, a stand-in for oWAR", "source": "ESPN's stats page (WAR from Baseball-Reference): 2025, 149 G, .242/.314/.375, 1.0; FanGraphs shows 1.3 fWAR. Read Jan 1 2027."},
+        "2026": {"pa": 354}}},
+      "Ketel Marte": {"mlbam": 606466, "seasons": {"2024": {"pa": 583}, "2025": {"pa": 556}, "2026": {"pa": 624}}},
+      "Nasim Nunez": {"mlbam": 683083, "seasons": {"2024": {"pa": 78}, "2025": {"pa": 92}, "2026": {"pa": 493}}},
+      "Nick Sogard": {"mlbam": 686765, "seasons": {"2024": {"pa": 86}, "2025": {"pa": 104}, "2026": {"pa": 277}}},
+      "Daniel Schneemann": {"mlbam": 682177, "seasons": {"2024": {"pa": 221}, "2025": {"pa": 422}, "2026": {"pa": 286}}},
+      "Nathan Lukes": {"mlbam": 664770, "seasons": {"2024": {"pa": 91}, "2025": {"pa": 438}, "2026": {"pa": 450}}},
+      "Tyler Stephenson": {"mlbam": 663886, "seasons": {"2024": {"pa": 515}, "2025": {"pa": 342}, "2026": {"pa": 468}}},
+      "Jake Cronenworth": {"mlbam": 630105, "seasons": {"2024": {"pa": 656}, "2025": {"pa": 515}, "2026": {"pa": 425}}},
+      "Marcus Semien": {"mlbam": 543760, "seasons": {"2024": {"pa": 718}, "2025": {"pa": 534}, "2026": {"pa": 547}}},
+      "DL Hall": {"mlbam": 669084, "seasons": {"2024": {"ip": 43.0}, "2025": {"ip": 38.7}, "2026": {"ip": 61.3}}},
+      "Nick Martinez": {"mlbam": 607259, "seasons": {"2024": {"ip": 142.3}, "2025": {"ip": 165.7}, "2026": {"ip": 180.0}}},
+      "Jason Alexander": {"mlbam": 669920, "seasons": {"2024": {"ip": 0}, "2025": {"ip": 77.3}, "2026": {"ip": 18.3}}},
+      "Landen Roupp": {"mlbam": 694738, "seasons": {"2024": {"ip": 50.3}, "2025": {"ip": 106.7}, "2026": {"ip": 155.0}}},
+      "David Peterson": {"mlbam": 656849, "seasons": {"2024": {"ip": 121.0}, "2025": {"ip": 168.7}, "2026": {"ip": 148.3}}},
+      "Logan Webb": {"mlbam": 657277, "seasons": {"2024": {"ip": 204.7}, "2025": {"ip": 207.0}, "2026": {"ip": 160.7}}},
+      "Joe Musgrove": {"mlbam": 605397, "seasons": {"2024": {"ip": 99.7}, "2025": {"ip": 0}, "2026": {"ip": 0}}},
+      "Gerrit Cole": {"mlbam": 543037, "seasons": {"2024": {"ip": 95.0}, "2025": {"ip": 0}, "2026": {"ip": 127.0}}}
+    },
     "minSurplus": 1000000,
     "minSurplusNote": "The build's pick: an extension goes on the plan when the years it adds are worth at least $1M more than they cost on the values model.",
     "maxAddedYearsNote": "The build's pick: up to the CBA's 8 added years when he is under 30 the first added season, else the life-like caps the planner uses for free agents (offseason-2027.json freeAgency.lifeLike: 3 at 33-35, 2 at 36+). Seasons past 2031 are worth the 2031 value carried forward: the same while he is 29 or younger, 10% less a year at 30-33, 20% less a year from 34."
