@@ -1614,7 +1614,7 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   AAV, to the $10,000 the ask shows, are not asked again, another price is; he is not lost; `REJECT_MEANS` on every ask;
   his card of Dec 24 2026, audit U-07), signed elsewhere, open rows, quiet days for expired and failed
   rows; a bid with `open: "answer"` waits, holding its price, until another team bids or the plan's `lateFrom`
-  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`,
+  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page: open only once it shows the season's TC salary, the calls split by the page's table and FODS's contract words (ARB years off the page), the reminder `remindDays` before the deadline from FODS's calendar (`tenderDeadlineFrom`), `tenderPush`), `offseasonMovesPush`,
   `commitmentText` (each bid's and walk-away's whole commitment beside the AAV in every ask, audit D-28).
 - `apps/worker` `lib/baseball-moves.ts`: `startBaseballMovesIfDue` (today's desk read in, today's plan not saved, the
   offseason not over; the caller adds the global idempotency key `baseball-moves-<Pacific date>`, `-nodesk` added for a
@@ -1623,7 +1623,7 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   (the desk read ≤ 30 h old; `readOffseasonMarket` in the read-only browser; the `baseball-moves-plan` snapshot;
   `decideAndRecord` kinds `offseason_bid` / `restructure`; `recordIntent` `fa_bid` (payload `{player, fodsId, years,
   aav, points, maxAav, source: "offseason"}`) or `restructure`, awaiting approval for 30 h and armed for
-  `hawks-execute-now`, even at `auto`; one push; the tender list once a season, `baseball-moves-pushed`),
+  `hawks-execute-now`, even at `auto`; one push; the tenders' opening push and one reminder before the deadline, `tenders-open:` / `tenders-remind:<season>` in `baseball-moves-pushed`),
   `executeBaseballSubmitted` (every submitted Gwinnett `fa_bid` (any source) and `restructure`: exceptions, pause,
   level, auto-submitted, expiry and fresh-status checks, `bidPayloadProblem`, then the senders; a post the re-read does
   not show raises a non-blocking `unverified-write`; a throw before FODS answered leaves the rest approved),
