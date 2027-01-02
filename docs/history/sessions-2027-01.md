@@ -33,6 +33,18 @@ entries as they were written.
 - Tests: `mlb/tests/test_spring.py` (the count, the keep-or-waive swap), `packages/planner/test/mlb-pickups.test.ts`.
   `pnpm check` passed (3,807 tests, 3 skipped, and the Python suite) before main was merged in.
 
+## A reliever for the room left (Plan Gwinnett's free-agent bids) — Fri Jan 1, 2027, about 7:00-7:30 PM PST: the branch `claude/project-thread-fw7vcs`, from main 74bb538
+- After PR 327 went live (6:30 PM PST), the spring thread's rerun on Justin's answer 4 (no SP/RP dual: Nick Martinez
+  an SP) found only Bednar and Hall as relievers, two of four daily relief slots unused, and asked whether the bid list
+  should change. The bid run now reads the same answer (`bidStrategy.pitcherRoles`, `Strategy.apply_roles`): the
+  "Sale only" list is 1,626 PAR, not 1,651 (Jacksonville 1,592), with $3.26M left of $61.93M. Arms that fit: Abreu 5y
+  $2.58M (about 24 PAR), Baker, Hart, Hicks; Chapman (56 PAR, $5.77M) does not fit. Abreu is on FODS's AAA list (the
+  recorded page 2 of Dec 16).
+- Card to Kyle, "Add Bryan Abreu" recommended; he chose it at 7:08 PM PST. `--only` can now add a named player the list
+  lacks, after its primaries, when he fits the budget; Abreu is `must`'s eighth. The eight cost $61.25M.
+- Also: PR 327 was merged on his "Merge once CI passes" at 6:29 PM PST (main fabc6bc; Deploy jobs run 53236003424 =
+  Trigger.dev 20270102.3, 6:30 PM PST). Rival and spring threads told.
+
 ## Session 6y, continued (Gwinnett's extensions on FODS's calculator) — Fri Jan 1, 2027, about 4:50-6 PM PST: the branch `claude/project-thread-iawaib`, restarted from main 1121c20
 - Justin answered questions 1-13 on Dec 29 (memory `mlb-justin-answers.md`), not the money ones (14-18). What touches the
   money plan: extensions are priced by FODS's calculator, not the CBA's 150% (question 7); Cole's minus $18M in 2029 is

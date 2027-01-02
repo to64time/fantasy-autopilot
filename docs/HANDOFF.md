@@ -26,8 +26,10 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   bids up to the $274M ceiling on his Approve, proposed again since Dec 28 (PR 301). **Qualifying offers:** King, Sale
   and Arozarena carry one (Dec 31); a taxpayer's first QO signing costs its 2nd and 5th picks and $1M, a second its 3rd
   and 6th, and the bid plan now counts it (`docs/BASEBALL-FA-BIDS.md` → Qualifying offers). His card "Sale only" (Jan 1,
-  5:53 PM PST): Arozarena and King off, Luzardo a primary (PR 327, merged 6:14 PM PST; it deploys itself). A bid over a
-  QO must be on FODS before Jan 21, 11:59 PM ET. FODS still stops bids at 5 years (Justin allows 8, will amend it).
+  5:53 PM PST): Arozarena and King off, Luzardo a primary (PR 327, live 6:30 PM PST). His card "Add Bryan Abreu"
+  (7:08 PM PST): with Martinez counted as an SP only (Justin's answer 4), a reliever fills the $3.26M left (the next
+  pull request from "Plan Gwinnett's free-agent bids", for his merge). A bid over a QO must be on FODS before Jan 21,
+  11:59 PM ET. FODS still stops bids at 5 years (Justin allows 8, will amend it).
 - **Justin's answers (Dec 29, questions 1-13) are in the repo:** the intake and draft ruleset (39 of 50 answered, 90 of
   90 quotes; `docs/LEAGUE-INTAKE.md`) cite `leagues/baseball/sources/justin-2026-12-29.txt` and `slack-2026-12-30.txt`,
   both summaries, not his words. The draft board reads slot 24 (his sheet: no lottery odds, about 22 after the tax
@@ -69,7 +71,7 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   only if each clears waivers before MLB FA opens Jan 21, so decide by about **Jan 19**; the 2028-31 savings are the same
   any time before Dec 11 2027. Any extension (the plan's Holliday and Sogard) is his on FODS by Mar 23. Accept
   the baseball ruleset. Sale's and Bohm's bid asks run to 10:40 PM PT tonight; the next morning's
-  plan asks on PR 327's list.
+  plan asks on PR 327's list. The merge of the Abreu pull request (it deploys itself).
 - iPhone notifications (SETUP §14), HypeSeason's PC part (`restart-loop.cmd`), `CRON_SECRET` on Vercel (he pastes it).
 - Open pull requests: 289 (extend nobody), 307, 313, 314, and Dependabot's 283 and 322 (a session runs `pnpm check` first).
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).

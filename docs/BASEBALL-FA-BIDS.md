@@ -183,6 +183,19 @@ those three first"**. Their asks lapsed that night; Bohm's was not affected.
   `bidStrategy.skip` keeps a player Kyle took off out of every later run; `bidStrategy.must` still refuses a plan
   without a player it names.
 
+## A reliever for the room left (Jan 1 2027)
+The spring plan's rerun on Justin's answer 4 of Dec 29 (a pitcher is an SP or an RP, never both: Nick Martinez counts
+as an SP) left Bednar and Hall the only relievers on the 26-man, so two of the four daily relief slots go unused. The
+bid run now reads the same answer (`bidStrategy.pitcherRoles`: Martinez fills SP slots only). On it the "Sale only"
+list is worth 1,626 PAR, not 1,651 (Jacksonville 1,592), and $3.26M of the $61.93M is left. The best arms that fit:
+Bryan Abreu 5y $2.58M (walk-away $3.36M, about 24 PAR), Bryan Baker and Kyle Hart about the same, Jordan Hicks a
+little less; Chapman (about 56 PAR) costs $5.77M and does not fit.
+
+- **Kyle's answer:** his card of Fri Jan 1 2027, 7:08 PM PST, **"Add Bryan Abreu"** on "Use the $3.26M left on
+  Gwinnett's bid list for a cheap reliever?" (Abreu is on FODS's AAA free-agent list). He is the eighth of `must`, written
+  with `--only "Bryan Abreu"` (a named player the list lacks joins after its primaries when he fits the budget). He opens
+  on "answer": he is bid only to top a rival's bid, or at the plan's price from `lateFrom`. The eight cost $61.25M.
+
 ## Rivals with room (2027, under the line plus any 2026 overage)
 Rebuilding teams hold the most room (Scranton $211M, Rochester $210M, Albuquerque $200M, Memphis $182M, Syracuse
 $160M, Durham $160M) but bid less for veterans. The compete teams with room are **Oklahoma City ($191M)**, El Paso
