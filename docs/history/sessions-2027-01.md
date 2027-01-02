@@ -6,6 +6,26 @@ entries as they were written.
 
 ---
 
+## Count SP/RP pitchers as starters (Plan Gwinnett's Opening Day roster) — Fri Jan 1, 2027, about 6:35-7:30 PM PST: the branch `claude/project-thread-pwpjhd`, from main fabc6bc
+- The bid list changed on Kyle's card "Sale only" (Jan 1, 5:53 PM PST; PR 327): Arozarena and King off, Luzardo a
+  primary at 5y $13.57M. `fa-mlb spring` on main: the plan 5,597 (it was 5,651 on Dec 24), 40-man 34/40; Luzardo and
+  Sale head the rotation; with Arozarena gone Lucas Spence (Houston's 40-man, 117 points if up) joins the 40-man and
+  the 26-man, Raley comes up and Pages stays in the 40-man's minors.
+- The commissioner's answers of Dec 29 2026 (answer 4: a pitcher is an SP or an RP, never both, Nick Martinez an SP
+  until he moves to a real-life bullpen; answer 5: only team-control and arbitration players are optioned, a veteran's
+  contract goes down only through waivers). Answer 4 settles who counts against the CBA's six starters: every pitcher
+  FODS lists at SP, one listed at SP and RP too, and he fills SP slots only. FODS's own counter left Martinez out on
+  Dec 16, so it is the stricter count. `spring.py` `sp_tag` / `rp_only`, `spring-2027.json` `roster.spCount`
+  ("sp-listed", its source), `@fa/planner` `fodsSpCounts` (call-ups, IL activations) and the pitching plan's
+  `countsAsSp` (`pitching.ts`, `lib/gwinnett-pitching.ts`) all count them the same way. The pitching plan's slot
+  filling (`fillPitcherSlots`) and the lineup optimizer still let an SP/RP pitcher fill an RP slot: their rebuild
+  waits on the one-SP rotation tutorial (the intake's note).
+- On that count seven starters no longer fit six: the plan 5,443, Martinez ($1.00M, guaranteed, no options) out of the
+  26 as "keep or waive". `moves` now names who goes down if Kyle keeps such a player: a starter when he counts as one
+  and the six are full, one who can be optioned first (Roupp: keeping Martinez and optioning Roupp scores 5,443 too, so
+  no waivers are needed). Still open: whether the six stay once AAA moves to one SP slot and a rotation.
+- Tests: `mlb/tests/test_spring.py` (the count, the keep-or-waive swap), `packages/planner/test/mlb-pickups.test.ts`.
+
 ## Reprice the QO players (Plan Gwinnett's free-agent bids) — Fri Jan 1, 2027, about 4:50-6:05 PM PST: the branch `claude/project-thread-fw7vcs`, from main 1121c20
 - Kyle's card (4:50 PM PST, in "Catch up on Slack and Justin's answers"): "Yes, reprice those three first". King
   (Worcester), Sale and Arozarena (Indianapolis) carry qualifying offers: FODS's pending bids (desk read 8:42 AM PST)

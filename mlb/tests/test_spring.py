@@ -55,11 +55,13 @@ def test_fods_options_column():
     assert SP._opts("") == (None, None)
 
 
-def test_only_a_pitcher_eligible_at_sp_alone_counts_against_the_six():
-    # FODS showed 5/6 on Dec 16 2026 with six SP-eligible pitchers, one of them SP and RP.
+def test_a_pitcher_listed_at_sp_counts_against_the_six_and_is_no_reliever():
+    # The commissioner, Dec 29 2026: a pitcher is an SP or an RP, never both; Nick Martinez (SP and RP) is an SP.
     assert starter("Webb", 300).sp_tag is True
-    assert starter("Martinez", 280, elig=("SP", "RP")).sp_tag is False
-    assert reliever("Hall", 100).sp_tag is False
+    martinez = starter("Martinez", 280, elig=("SP", "RP"))
+    assert martinez.sp_tag is True and martinez.rp_only is False
+    hall = reliever("Hall", 100)
+    assert hall.sp_tag is False and hall.rp_only is True
 
 
 # --- MLB playing time -------------------------------------------------------------------------------------------------
@@ -161,6 +163,21 @@ def test_moves_option_who_can_go_down_and_ask_about_who_cannot():
     rows = {r["player"]: r for r in SP.moves(sc, RULES)}
     assert rows["Vet"]["move"] == "keep or waive" and "cannot be optioned" in rows["Vet"]["why"]
     assert rows["Kid"]["move"] == "option"
+
+
+def test_a_starter_who_cannot_be_optioned_is_kept_in_place_of_a_starter_who_can():
+    # Six starters fill the six; a seventh on a guaranteed deal (listed SP and RP, so an SP) is left out: keeping him
+    # sends a starter down, the weakest one who can be optioned, never a reliever (that would make seven).
+    ms = team(n_sp=0)
+    ms += [starter(f"V{k}", 300 - 10 * k, token="$5.00M", next_token="$5.00M") for k in range(5)]
+    ms.append(starter("Kid SP", 250, token="TC", used=0))
+    ms.append(starter("Swing", 120, elig=("SP", "RP"), token="$1.00M", next_token="UFA"))
+    sc = scenario(ms)
+    SP.choose_26(sc, FAST)
+    assert sum(1 for m in sc.active if m.sp_tag) == RULES.sp_max and "Swing" not in {m.name for m in sc.active}
+    rows = {r["player"]: r for r in SP.moves(sc, RULES)}
+    assert rows["Swing"]["move"] == "keep or waive"
+    assert "in place of Kid SP (the six starters are full" in rows["Swing"]["why"]
 
 
 def test_the_backup_catcher_is_not_the_call_up_bar():
