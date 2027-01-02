@@ -1844,7 +1844,9 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 
 ### Gwinnett's 2027 trade deadline plan (Dec 16 2026; `docs/BASEBALL-DEADLINE.md`)
 - `@fa/planner` `mlb/deadline.ts` (subpath `mlb-deadline`; pure): `parseDeadlineConfig`
-  (`leagues/baseball/deadline-2027.json` + `desk.json`), `deadlineOf` (FODS's calendar row "Trade Deadline" for the
+  (`leagues/baseball/deadline-2027.json` + `desk.json`, and `offseason-2027.json`'s keep list and `bidStrategy.pitcherRoles`,
+  applied to the values by `mlb/strength.ts` `withPitcherRoles`: a pitcher held to SP or RP fills only that role's
+  slots, Justin's answer 4 of Dec 29 2026), `deadlineOf` (FODS's calendar row "Trade Deadline" for the
   season over the working date), `phaseDays` / `phaseOf` (preview, early, scout, deal, last call, closed, over),
   `racesOf` (each team's division and last-wildcard gaps on FODS's standings, a tie half a win; posture buy within
   `buyWithinSd` luck-widths, sell beyond `sellBeyondSd` on every route with `sellMaxGamesLeft` or fewer left, hold
