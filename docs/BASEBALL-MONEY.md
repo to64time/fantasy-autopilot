@@ -132,7 +132,8 @@ Baseball-Reference shows 1.0 WAR for it (ESPN's stats page), FanGraphs 1.3; the 
 oWAR FODS asks for. It pays up to a 3-year total of 9.9, so his 2025 oWAR would have to be above 3.3 to change the call.
 At the CBA's price it was the 2029 winter at about $14.4M ($31.4M of surplus). Waiting is the risk on FODS's price: if
 he hits, 2027-28 put real WAR into the 2029 winter's count and the price climbs. If FODS started his extension right away
-instead of after 2029, 2027 would carry $5.67M in place of his $780K (about $269.4M, still under Kyle's $274M).
+instead of after 2029, 2027 would carry $5.67M in place of his $780K: about $266.7M with the releases' 2027 part, but
+$275.6M without it, $1.6M past Kyle's $274M.
 
 Not priced (no WAR entered), with the most 3-year WAR at which each would pay: Marte 7.8 for 2029 (400+ PA all three years;
 ESPN's Baseball-Reference table shows a 4.4 season and FanGraphs 2.5 for his down 2026: off, as at the CBA's price
