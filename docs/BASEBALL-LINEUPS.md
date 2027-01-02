@@ -145,7 +145,8 @@ for the active player of his side who scores least now (one MLB has in the minor
 of the last two catchers for a non-catcher), when the
 season left times the difference is 15 points or more (`callUps`); option, 40-man and call-up in one `roster_move` row
 for Kyle's Approve. Someone who cannot be optioned is his DFA or release: the push says so and the row has no steps.
-Starters count against the six as FODS counts them (listed at SP alone).
+Starters count against the six as the commissioner counts them (Dec 29 2026): every pitcher listed at SP, one listed
+at SP and RP too (`fodsSpCounts`; `spring-2027.json` `roster.spCount`).
 ## Pickups (`pickupIdeas`, Mondays)
 
 What a player adds to Gwinnett's projected points for the rest of the season, against the man he would replace: a

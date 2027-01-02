@@ -296,6 +296,11 @@ def test_only_rows_reprices_the_named_players_and_moves_backups_up_inside_the_bu
     tight = B.only_rows(old, [], {"Q", "K"}, budget=21e6)  # 11M left: B1 (9M) fits, then B3 (1M), not B2
     assert [r["player"] for r in tight if r["role"] == "primary"] == ["A", "B1", "B3"]
     assert old[3]["role"] == "backup"  # the file's rows are not changed in place
+    fresh = [row("Q", 9e6, "primary"), row("N", 2e6, "backup"), row("M", 5e6, "primary")]
+    grown = B.only_rows(old, fresh, {"N", "M"}, budget=30e6)  # 26M spent: N (2M) joins, M (5M) does not fit
+    assert [(r["player"], r["role"]) for r in grown] == [("A", "primary"), ("Q", "primary"), ("K", "primary"),
+                                                         ("N", "primary"), ("B1", "backup"), ("B2", "backup"),
+                                                         ("B3", "backup")]
 
 
 def test_write_plan_only_keeps_the_other_rows_the_late_date_and_the_note(tmp_path):
@@ -310,3 +315,37 @@ def test_write_plan_only_keeps_the_other_rows_the_late_date_and_the_note(tmp_pat
     assert [r["player"] for r in out["bids"]] == [r["player"] for r in src["bids"] if r["player"] != "Ian Happ"]
     assert out["lateFrom"] == src["lateFrom"] and out["bidsNote"] == src["bidsNote"]
     assert any(x.startswith("  plan: dropped Ian Happ") for x in lines)
+
+
+def test_a_pitcher_the_league_counts_as_a_starter_fills_only_starter_slots():
+    s = B.Strategy.from_inputs(INPUTS)
+    assert ("Nick Martinez", "SP") in s.pitcher_roles
+    assert all(x["source"] for x in INPUTS["bidStrategy"]["pitcherRoles"])
+    dual = PlayerValue(None, "Nick Martinez", 36.0, "P", {"SP", "RP"}, None, SimpleNamespace(start_share=0.5), [])
+    other = PlayerValue(None, "Other Arm", 30.0, "P", {"SP", "RP"}, None, SimpleNamespace(start_share=0.5), [])
+    s.apply_roles([dual, other])
+    assert dual.elig == {"SP"} and other.elig == {"SP", "RP"}
+
+
+def test_the_money_plan_trade_finder_and_offseason_planner_hold_a_pitcher_to_his_one_role():
+    """league.apply_pitcher_roles, which payroll.build, trades.find and offseason.build call on the run's players: the
+    same list as the bid run (Justin's answer 4, Dec 29 2026). Six better starters fill the SP slots; listed SP,RP
+    Martinez relieves, held to SP he sits, and his PAR is the same either way."""
+    from fa_mlb import league as LG
+
+    def arm(name, elig, pts, gs=30.0):
+        return PlayerValue(None, name, 30.0, "P", set(elig), None, SimpleNamespace(start_share=1.0),
+                           [Season(2027, pts_p=pts, gs=gs, start_eq=gs)])
+
+    repl = Replacement({**REPL.rate, "SP": 7.0, "RP": 1.6}, {})
+    six = [arm(f"Starter {i}", {"SP"}, 600.0 - 10 * i) for i in range(6)]
+    martinez = arm("Nick Martinez", {"SP", "RP"}, 400.0)
+    listed = LG.best_lineup(six + [martinez], 0, repl)
+    assert any(c is martinez and sl == "RP" for sl, c, _ in listed.pitchers)
+    LG.apply_pitcher_roles(six + [martinez], INPUTS)
+    assert martinez.elig == {"SP"}
+    held = LG.best_lineup(six + [martinez], 0, repl)
+    assert all(c is not martinez for _, c, _ in held.pitchers)
+    assert held.total == pytest.approx(listed.total - LG.pitcher_par(martinez, martinez.seasons[0], repl))
+    with pytest.raises(ValueError, match="pitcherRoles"):
+        LG.apply_pitcher_roles([martinez], {"bidStrategy": {"pitcherRoles": [{"player": "Nick Martinez", "role": "SP/RP"}]}})

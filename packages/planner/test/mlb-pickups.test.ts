@@ -182,9 +182,9 @@ describe("call-ups (MLB's rosters → FODS's 26-man)", () => {
   const call = (over: Partial<CallUpInput>): CallUpInput => ({ roster, counts: { active: 26, activeMax: 26, forty: 39, fortyMax: 40 }, mlbLevel: new Map(), spMax: 6, restOfSeason: 1, ...over });
   const moves = (i: { steps: Array<{ move: string; player: string }> }) => i.steps.map((s) => [s.move, s.player]);
 
-  it("counts a starter against the six as FODS does: listed at SP alone", () => {
+  it("counts every pitcher listed at SP against the six, an SP/RP one too (the commissioner, Dec 29 2026)", () => {
     expect(fodsSpCounts(p("Logan Webb").rate)).toBe(true);
-    expect(fodsSpCounts(p("Nick Martinez").rate)).toBe(false);
+    expect(fodsSpCounts(p("Nick Martinez").rate)).toBe(true);
     expect(fodsSpCounts(p("DL Hall").rate)).toBe(false);
   });
 

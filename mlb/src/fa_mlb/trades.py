@@ -808,6 +808,7 @@ def respend(run: Run, inputs: dict, b: dict, pk: dict) -> dict:
 def find(run: Run, inputs: dict | None = None, block: list[BlockEntry] | None = None, max_targets: int = 120,
          signed: list[tuple[V.PlayerValue, int]] | None = None, budget_2027: float | None = None) -> dict:
     inputs = inputs or load_inputs()
+    LG.apply_pitcher_roles(run.players, inputs)  # an SP or an RP, never both (Justin, Dec 29 2026, answer 4)
     f = Finder(run, inputs, block, signed, budget_2027)
     ideas = f.get_ideas(max_targets)
     listed = diversify(ideas, f.rz)

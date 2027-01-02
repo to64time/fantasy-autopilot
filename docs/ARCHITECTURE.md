@@ -1763,7 +1763,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   call-up, 40man then 26man for a minor leaguer off the 40-man; an activation options someone first), `callUpIdeas`
   (a minor leaguer MLB has on an active roster up for the active player of his side who scores least now, never one
   of the last two catchers for a non-catcher (also on an IL activation), the
-  starters counted as FODS counts them by `fodsSpCounts`; option, 40-man, call-up; a player who cannot be optioned is
+  starters counted by `fodsSpCounts`, every pitcher listed at SP, SP/RP too (the commissioner, Dec 29 2026); option,
+  40-man, call-up; a player who cannot be optioned is
   a need, no steps; `docs/BASEBALL-SPRING.md`).
 - `apps/worker` `lib/gwinnett.ts` + `trigger/gwinnett-lineup.ts` (task `gwinnett-lineup`, the executor slot, 600 s):
   `gwinnettMorningBooking` (booked by `daily-planner`; in the 7 days before Opening Day a spring roster check:
@@ -1820,15 +1821,20 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   test against every permutation), `hitterPar` (points − games × the slot's replacement rate), `bestPar`,
   `bestLineup` (9 hitter slots, 6 SP, 4 RP; a pitcher tagged RP or untagged relieves), `onTeamIn` (salary, TC, ARB… or
   an unsigned minor leaguer for the season), `playerNameKey` / `valueOf` (by FODS id, else by name among the model
-  run's free agents for an id unknown at the run), `teamStrength`, `leagueStrength`, `leagueFarms`. A copy of
-  `mlb/src/fa_mlb/league.py` `best_lineup`: within 0.3 PAR of the planner's 30 teams on the Dec 10 rosters.
+  run's free agents for an id unknown at the run), `teamStrength`, `leagueStrength`, `leagueFarms`,
+  `parsePitcherRoles` / `withPitcherRoles` (`offseason-2027.json` `bidStrategy.pitcherRoles`: a named pitcher fills
+  only his role's slots; Justin's answer 4 of Dec 29 2026). A copy of `mlb/src/fa_mlb/league.py` `best_lineup`: within
+  0.3 PAR of the planner's 30 teams on the Dec 10 rosters; `league.apply_pitcher_roles` is the Python side of the roles
+  (called by `payroll.build`, `trades.find`, `offseason.build`; the bid run's `Strategy.apply_roles` reads the same list).
 - `@fa/planner` `mlb/weekly-report.ts` (subpath `mlb-weekly-report`; pure): `buildGwinnettReport` (sections race /
   money / farm / moves / league, one push line each), `realCost` (FODS's buy-in to the line, the CBA's tax by band at
   the season's offense), `projectedSeeds` (division leaders, then wild cards), `reportSeason` (November on: next).
 - `tools/build-mlb-values.ts` (`pnpm mlb:values`): the model's values and prospect tables → `fixtures/models/
   mlb-values-<season>.json` (shipped with the jobs by `repo-files.ts`).
 - `apps/worker` `lib/baseball-report.ts`: `gwinnettReportConfig` (`leagues/baseball/report.json` + `desk.json`),
-  `mlbValues`, `newestAndBefore` (a kind's newest snapshot and the newest at least 6 days older, else the oldest
+  `mlbValues` (the values file with the season's offseason plan's pitcher roles applied, for every job that reads it:
+  the report, rivals, bid watch, deadline plan, draft board; no plan file, FODS's lists; a broken role list throws),
+  `newestAndBefore` (a kind's newest snapshot and the newest at least 6 days older, else the oldest
   before it), `gatherGwinnettReport` (rosters, desk reads, the Slack digest's posts, the ledger of league `baseball`
   or any `mlb` league; each part on its own). `trigger/baseball-report.ts` (task `baseball-report`, micro, 2 attempts):
   a `baseball-weekly-report` snapshot (league null) and one push (group `report`, kind `baseball-report`, path
@@ -1861,7 +1867,9 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 
 ### Gwinnett's 2027 trade deadline plan (Dec 16 2026; `docs/BASEBALL-DEADLINE.md`)
 - `@fa/planner` `mlb/deadline.ts` (subpath `mlb-deadline`; pure): `parseDeadlineConfig`
-  (`leagues/baseball/deadline-2027.json` + `desk.json`), `deadlineOf` (FODS's calendar row "Trade Deadline" for the
+  (`leagues/baseball/deadline-2027.json` + `desk.json`, and `offseason-2027.json`'s keep list and `bidStrategy.pitcherRoles`,
+  applied to the values by `mlb/strength.ts` `withPitcherRoles`: a pitcher held to SP or RP fills only that role's
+  slots, Justin's answer 4 of Dec 29 2026), `deadlineOf` (FODS's calendar row "Trade Deadline" for the
   season over the working date), `phaseDays` / `phaseOf` (preview, early, scout, deal, last call, closed, over),
   `racesOf` (each team's division and last-wildcard gaps on FODS's standings, a tie half a win; posture buy within
   `buyWithinSd` luck-widths, sell beyond `sellBeyondSd` on every route with `sellMaxGamesLeft` or fewer left, hold
@@ -1913,6 +1921,25 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   push: group `intel`, kind `baseball-money`, path `/baseball/money`, notice id `baseball-money-<day>`). Run in
   `trigger/baseball-rivals.ts` after the deadline plan (a failure there leaves the rest standing). No Browserless unit.
 - `apps/web` `app/baseball/money/page.tsx`: the newest plan, linked from `/baseball`.
+
+### Gwinnett's Rule V draft plan (Jan 1 2027; `docs/BASEBALL-RULE5.md`)
+- `leagues/baseball/rule5.json`: each rule with its value, status (`fods` / `commissioner` / `working` / `unknown`) and
+  a source it lists; `protectOpen`; the spring plan's planned 40-man adds; the planner's settings (`othersProtect`).
+- `@fa/planner` `mlb/rule5.ts` (subpath `mlb-rule5`; pure): `parseRule5Config` (a rule citing a source not listed
+  throws; pitcher roles by `parsePitcherRoles`), `readEligibleList` (any table: a player column or the first cell, the
+  "R5" badge cut, the team by a cell naming a league team or the team column as FODS shows it, the Rule V year),
+  `roomOf`, `rule5Dates` (FODS's calendar rows naming Rule V), `r5Year`, `buildRule5Plan` (eligibility by the list, else
+  the marks; the other owners' protections guessed from their open 40-man spots; protect / your call / leave / check by
+  rank among the players left; the 40-man at Opening Day with the tender and bid lists; the money line; picks with what
+  each adds to the 2027 lineup; sections; `mattersOf`; a failed push's `untold` told first the next morning).
+- `packages/connectors/fods` `baseballUrls.rule5Eligible`; the desk reads it as window `rule5-eligible`, marked `quiet`
+  in `desk.json` (stored, shown, never a desk matter; `mlb/desk.ts` names at most 12 of Gwinnett's rows on a line).
+- `apps/worker` `lib/baseball-rule5.ts`: `loadRule5Config`, `gatherRule5` (values via `mlbValues`, `offseason-moves.json`
+  bids and tenders, the desk's newest read, the Sunday rosters, the deadline plan's money when under 1.5 days old,
+  yesterday's plan), `runBaseballRule5` (one a Pacific day unless `force`; push, then a `baseball-rule5` snapshot; push
+  group `intel`, kind `baseball-rule5`, path `/baseball/rule5`, notice id `baseball-rule5-<day>`). Run in
+  `trigger/baseball-rivals.ts` after the money plan. No Browserless unit of its own.
+- `apps/web` `app/baseball/rule5/page.tsx`: the newest plan, linked from `/baseball`.
 
 ### Gwinnett's rookie draft day board (Dec 16 2026; `docs/BASEBALL-DRAFT-DAY.md`)
 - `mlb/` `src/fa_mlb/fypd.py` (`fa-mlb fypd --year`): the class file `fixtures/models/mlb-fypd-<year>.json` (every

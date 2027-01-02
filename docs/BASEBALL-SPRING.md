@@ -16,13 +16,19 @@ The league's roster rules, each with its source, are in `leagues/baseball/spring
 
 ## The rules it keeps (AAA CBA "Rosters" and "Options", FODS's roster header)
 - 26-man: at most 26 (28 from 30 days before the season ends); at least 20 by the CBA, 22 by FODS (the plan keeps 22).
-  At most **6 starting pitchers**, counted as FODS counts them: a pitcher listed at SP alone (FODS showed 5/6 on Dec 16
-  with six SP-eligible pitchers, Nick Martinez at SP and RP not counted). A question for Justin.
+  At most **6 starting pitchers**, every pitcher FODS lists at SP counted, one listed at SP and RP too: the
+  commissioner's answer of Dec 29 2026 (a pitcher is an SP or an RP, never both; Nick Martinez counts as an SP until
+  he moves to a real-life bullpen, `spring-2027.json` `roster.spCount`). Such a pitcher fills SP slots only. It is the
+  stricter count: FODS's own counter showed 5/6 on Dec 16 with Martinez left out. Still open: whether the six stay
+  once AAA moves to one SP slot and a rotation (the same answer; a tutorial to come).
 - 40-man: 40, counting the 26-man, the DFA'd, the 10/15-day IL and anyone optioned; the 60-day IL does not count.
 - Minors: the CBA caps the minors off the 40-man at 100; FODS counts every minor leaguer against 125. Both checked.
 - Options: three option years for team-control and arbitration players, one used on the first send-down of a season,
-  five send-downs a season; none in the last arbitration year once it is settled; none on a guaranteed contract (a
-  question for Justin: FODS shows 0yr/0s for them too). An optioned hitter stays down 10 days, a pitcher 15.
+  five send-downs a season; none in the last arbitration year once it is settled; none on a guaranteed contract (the
+  commissioner, Dec 29 2026: only team-control and arbitration players are optioned, a veteran's contract goes down
+  only through waivers). An optioned hitter stays down 10 days, a pitcher 15. A player on the 26-man today who cannot
+  be optioned and is not in the best 26 is Kyle's call ("keep or waive"): keeping him sends down the weakest on his
+  side, a starter when he counts as one and the six are full, one who can be optioned first.
 - A free agent signed needs room within 24 hours. FODS's QO: on the 26-man for games 1-162 (an option breaks it).
 
 ## How the plan picks the 26-man

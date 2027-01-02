@@ -139,6 +139,7 @@ class Strategy:
     qo_signings: tuple[QoSigning, ...] = ()  # what Gwinnett's first, second... QO signing costs (none past the table)
     qo_kept: tuple[str, ...] = ()  # QO players Kyle keeps at their price: the cost is his call, not off the walk-away
     skip: tuple[str, ...] = ()  # players Kyle took off the list: never a target
+    pitcher_roles: tuple[tuple[str, str], ...] = ()  # (player, "SP" | "RP"): a pitcher the league counts as one only
 
     def qo_team(self, name: str) -> str:
         return next((t for p, t in self.qo_made if p == name), "")
@@ -165,7 +166,16 @@ class Strategy:
             qo_signings=qo_signings(inputs) if qo.get("made") else (),
             qo_kept=tuple(s.get("qoCost", {}).get("kept", ())),
             skip=tuple(x["player"] for x in s.get("skip", ())),
+            pitcher_roles=tuple((x["player"], x["role"]) for x in s.get("pitcherRoles", ())),
         )
+
+    def apply_roles(self, players: list[V.PlayerValue]) -> None:
+        """A pitcher the league counts as a starter only (or a reliever only) fills only those slots: the commissioner,
+        Dec 29 2026, answer 4 (a pitcher is an SP or an RP, never both)."""
+        roles = dict(self.pitcher_roles)
+        for p in players:
+            if p.name in roles:
+                p.elig = (set(p.elig) - {"SP", "RP"}) | {roles[p.name]}
 
 
 # --- the rivals ----------------------------------------------------------------------------------------------------
@@ -508,6 +518,7 @@ def build(run: Run, inputs: dict | None = None, rosters_2026_bids: str | None = 
     inputs = inputs or load_inputs()
     money = Money.from_inputs(inputs)
     strat = Strategy.from_inputs(inputs)
+    strat.apply_roles(run.players)
     market = bids_2026(rosters_2026_bids or inputs["freeAgency"]["market2026"]["file"].split(" ")[0])
     rv = rivals(run, inputs, money, market)
     gw = gwinnett_state(run, inputs, money, strat)
@@ -602,7 +613,8 @@ def only_rows(old: list[dict], new: list[dict], only: set[str], budget: float | 
     """The file's list with only the named players' rows taken from the run, each in its old place; every other row
     stays as it is. A named primary the run no longer picks leaves the list, and the file's backups move up in order
     into the room he leaves, each at its own price, while it fits the budget (as when a primary is lost: a backup is
-    asked only into room that is left)."""
+    asked only into room that is left). A named player the file does not have joins as a primary after its primaries,
+    at the run's price, when it fits the budget (the room the list leaves); otherwise he is left out."""
     fresh = {r["player"]: r for r in new}
     out, gone = [], []
     for r in old:
@@ -612,6 +624,13 @@ def only_rows(old: list[dict], new: list[dict], only: set[str], budget: float | 
             out.append(fresh[r["player"]])
         elif r.get("role") == "primary":
             gone.append(r["player"])
+    have = {r.get("player") for r in old}
+    for name in [r["player"] for r in new if r["player"] in only - have]:  # in the run's order
+        spent = sum(r["aav"] for r in out if r.get("role") == "primary")
+        if budget is not None and spent + fresh[name]["aav"] > budget:
+            continue
+        at = max((i for i, r in enumerate(out) if r.get("role") == "primary"), default=-1) + 1
+        out.insert(at, {**fresh[name], "role": "primary"})
     if not gone:
         return out
     left = (budget if budget is not None else float("inf")) - sum(r["aav"] for r in out if r.get("role") == "primary")

@@ -131,6 +131,8 @@ function windowUrl(key: string, leagueId: string): string | undefined {
       return baseballUrls.draftRoom();
     case "rule5":
       return baseballUrls.rule5(leagueId);
+    case "rule5-eligible":
+      return baseballUrls.rule5Eligible(leagueId);
     case "lottery":
       return baseballUrls.lottery(leagueId);
     default:

@@ -356,11 +356,12 @@ export function ilMoveIdeas(input: IlInput): IlMoveIdea[] {
 
 /* ---------------------------------------------------------------- call-ups ---------------------------------------------------------------- */
 
-/** FODS counts a pitcher against the six starters on the 26-man when it lists him at SP alone: its counter showed 5/6 on
- * Dec 16 2026 with six SP-eligible pitchers, Nick Martinez (SP, RP) not counted (leagues/baseball/spring-2027.json). */
+/** A pitcher counts against the six starters on the 26-man when FODS lists him at SP, one listed at SP and RP too: the
+ * commissioner's answer of Dec 29 2026 (a pitcher is an SP or an RP, never both; Nick Martinez counts as an SP until he
+ * moves to a real-life bullpen). The stricter count: FODS's own counter left Martinez out on Dec 16 2026 (5/6)
+ * (leagues/baseball/spring-2027.json `roster.spCount`). */
 export function fodsSpCounts(r?: DayRate): boolean {
-  const e = r?.eligible ?? [];
-  return e.includes("SP") && !e.includes("RP");
+  return (r?.eligible ?? []).includes("SP");
 }
 
 export interface CallUpInput {
@@ -368,7 +369,7 @@ export interface CallUpInput {
   counts: RosterCounts;
   /** Where MLB has each player now, by MLBAM id (`@fa/ingest` `parseMlbPeople`): missing = unknown, left alone. */
   mlbLevel: ReadonlyMap<number, { level: "mlb" | "il" | "minors" | "none"; teamId?: number }>;
-  /** Starting pitchers allowed on the 26-man (6, CBA "Rosters"), as FODS counts them (`fodsSpCounts`). */
+  /** Starting pitchers allowed on the 26-man (6, CBA "Rosters"), every pitcher listed at SP counted (`fodsSpCounts`). */
   spMax: number;
   /** FODS's own "SP on 26-Man" count, when the roster page shows it. */
   spOnActive?: number;

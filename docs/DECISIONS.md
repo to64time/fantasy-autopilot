@@ -1454,6 +1454,11 @@ Kept verbatim so nothing of the old wording is lost.
   price alone): Sale keeps his 2-year $14.74M ask and the cost of his QO (the 2nd and 5th round picks and $1M of pool
   money) is Kyle's (`bidStrategy.qoCost.kept`); Arozarena and King leave the list (`bidStrategy.skip`, out of `must`);
   Luzardo moves up from backup, asked now. The other rows keep the prices he approved (`--only`).
+- 6:14 PM PST, his card **"Merge once CI passes"** on "Merge the 'Sale only' bid list (PR 327) now?": merged 6:29 PM
+  PST (main fabc6bc), live as Trigger.dev 20270102.3 at 6:30 PM PST.
+- 7:08 PM PST, his card **"Add Bryan Abreu"** on "Use the $3.26M left on Gwinnett's bid list for a cheap reliever?":
+  with Nick Martinez counted as an SP only (Justin's answer 4, `bidStrategy.pitcherRoles`) two relief slots were empty;
+  Abreu (RP) joins the list eighth at 5 years, $2.58M (walk-away $3.36M), opening on "answer" (`must`, `--only`).
 
 **Jan 1** (Fri, 5:53 PM PST; the thread "Find Gwinnett's next trades")
 - On the card "Merge the new Gwinnett offer sheet built on Justin's cover answer?": **"Merge it"**. The commissioner
@@ -1461,3 +1466,22 @@ Kept verbatim so nothing of the old wording is lost.
   covered. The trade finder now holds a cover for 2027 only (`offseason-2027.json` `trades.rules.coverSeasons` 1), and
   the trade agent pitches from the sheet of 2027-01-02 (seven gets, stops Jan 23), each pitch still on his Approve
   (PR 325, `docs/BASEBALL-TRADES.md` → Rerun on the commissioner's cover answer).
+- The same evening (9:07 PM PST), on the card "Swap in the refreshed Gwinnett offer sheet, now with Martinez counted
+  as a starter?": **"Merge it"**. The sheet is rerun on PR 331's pitcher roles: six gets, Max Meyer from Tacoma out
+  (PR 332).
+
+**Jan 1** (Fri, 8:27 PM and 8:35 PM PST; the thread "Plan Gwinnett's Rule V draft")
+- His tap **"Gwinnett Rule V draft plan"** on the coordinator's list: "Shows who you could lose, who deserves a 40-man
+  spot, and the best players to take from other teams. Protect and pick calls stay yours." Built as a read-only plan
+  (`docs/BASEBALL-RULE5.md`, `leagues/baseball/rule5.json`): it names who to protect and who to take; Kyle makes both
+  moves on FODS. Justin's Jan 1 "don't protect anyone yet" stands in the plan until he opens protection. No message to
+  Justin about the rules (his Jan 1 "Don't send" stands): each rule says whether Justin posted it.
+- His card **"Read it now"** ("Read FODS's Rule V eligible list now with one cloud read?"): one `fods-page` read request
+  for `/baseball/rule5/eligible`. From then the desk reads the list each morning (the window `rule5-eligible`).
+- The same evening (9:29 PM PST), on the coordinator's post of the plan: **"merge"** (PR 333).
+
+**Jan 1** (Fri, 9:55 PM PST; the project chat, on the coordinator's post naming PR 314 under "Also open")
+- **"merge all"**: PR 314 (the GMs' scouting reports) is merged once its checks pass on main of that evening; it deploys
+  itself. Read with it (the coordinator's reading): the three older notes-only pull requests still open, 289, 313 and
+  307, each brought up to date and merged one at a time after 314, main's newer text kept where they clash; one that
+  changes running code stays open. Dependabot's 283 and 322 are not read as covered.
