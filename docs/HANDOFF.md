@@ -63,7 +63,7 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   `/exceptions`, then **Read from FODS now** on `/l/hawks/cap`.
 - **Gwinnett's tender list never reached Kyle** when FODS opened the tenders (Dec 30, TC salary $780,000): the
   once-a-season push had fired Dec 12, when the rollover listed his TC players before the salary was set. Fixed in PR 323
-  (merged Jan 1 2027, 5:53 PM PST; it deploys itself): the push waits for the TC salary, splits the calls
+  (merged Jan 1 2027, 5:53 PM PST, and deployed itself): the push waits for the TC salary, splits the calls
   as FODS's Team Control page holds them, and reminds once 3 days before the Jan 12 non-tender deadline. He tenders on
   FODS himself. (Gwinnett's bids: proposed since Dec 28, each on his Approve.)
 - **The Hawks' Pick Ledger has had no good read since Mon Dec 21, 11:39 PM PST** (FODS reworded a protected pick's terms).
