@@ -1441,3 +1441,10 @@ Kept verbatim so nothing of the old wording is lost.
   price alone): Sale keeps his 2-year $14.74M ask and the cost of his QO (the 2nd and 5th round picks and $1M of pool
   money) is Kyle's (`bidStrategy.qoCost.kept`); Arozarena and King leave the list (`bidStrategy.skip`, out of `must`);
   Luzardo moves up from backup, asked now. The other rows keep the prices he approved (`--only`).
+
+**Jan 1** (Fri, 5:53 PM PST; the thread "Find Gwinnett's next trades")
+- On the card "Merge the new Gwinnett offer sheet built on Justin's cover answer?": **"Merge it"**. The commissioner
+  (Justin), Slack DM to Kyle, Dec 29 2026: covered salary counts for the current season only; future years can't be
+  covered. The trade finder now holds a cover for 2027 only (`offseason-2027.json` `trades.rules.coverSeasons` 1), and
+  the trade agent pitches from the sheet of 2027-01-02 (seven gets, stops Jan 23), each pitch still on his Approve
+  (PR 325, `docs/BASEBALL-TRADES.md` → Rerun on the commissioner's cover answer).

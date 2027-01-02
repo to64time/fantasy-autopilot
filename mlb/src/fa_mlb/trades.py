@@ -24,10 +24,12 @@ largest leads: the split a negotiation lands near. A deal that looks one-sided o
 is flagged, since the commissioner reverses a trade "deemed lopsided".
 
 The CBA's trade rules (aaa-cba, Trades): players, ISBP money and Competitive Balance picks can be traded, regular
-draft picks cannot; a team may cover up to 50% of a player's salary (the finder assumes for every year left: a
-question for Justin); this year's FYPD players cannot be traded before the World Series after their draft. ISBP money
-is a sweetener the finder does not price (it buys international amateurs, which the values model does not see), and
-neither are prospects without a projection (the draft and prospect board adds them).
+draft picks cannot; a team may cover up to 50% of a player's salary, and the cover holds for the current season only,
+never a later year (the commissioner, Justin, in a Slack DM to Kyle, Dec 29 2026; `trades.rules.coverSeasons`): the
+finder charges a covered player's later years in full to the team that gets him; this year's FYPD players cannot be
+traded before the World Series after their draft. ISBP money is a sweetener the finder does not price (it buys
+international amateurs, which the values model does not see), and neither are prospects without a projection (the
+draft and prospect board adds them).
 """
 
 from __future__ import annotations
@@ -66,6 +68,8 @@ class Realism:
     max_per_partner: int = 2
     lopsided: float = 10e6
     cover: float = 0.5
+    # The seasons a cover holds, from the current one (Justin, Dec 29 2026: the current season only).
+    cover_seasons: int = 1
     # Round 2 (Dec 16 2026): a GM also compares what he gives and gets as players, salary aside; a rebuilding team
     # wants youth back; a team whose block note asks for prospects gets none of Gwinnett's veterans; and a get must fill
     # a 2027 need (Kyle's "Compete for the NL East").
@@ -92,6 +96,7 @@ class Realism:
                    max_per_give=int(r.get("maxPerGive", 2)), max_per_partner=int(r.get("maxPerPartner", 2)),
                    lopsided=float(r.get("lopsided", 10e6)),
                    cover=float(t.get("rules", {}).get("coverMax", 0.5)),
+                   cover_seasons=int(t.get("rules", {}).get("coverSeasons", 1)),
                    talent_floor=float(r.get("talentFloor", 0.0)),
                    min_lineup_2027=None if lineup is None else float(lineup),
                    rebuild_youth=bool(r.get("rebuildYouth", False)), core_gives=bool(r.get("coreGives", True)),
@@ -227,14 +232,16 @@ def salary(p: V.PlayerValue, yi: int) -> float:
     return max(0.0, p.seasons[yi].salary or 0.0) if on_contract(p, yi) else 0.0
 
 
-def surplus_view(p: V.PlayerValue, direction: str, retain: float = 0.0) -> float:
-    """A GM's reading of a player: weighted contract surplus, his holder paying (1 - retain) of each salary."""
+def surplus_view(p: V.PlayerValue, direction: str, retain: float = 0.0, cover_seasons: int = 1) -> float:
+    """A GM's reading of a player: weighted contract surplus, his holder paying (1 - retain) of each salary in the
+    seasons a cover holds (the first `cover_seasons`, the current season only by the league's rule) and all of it
+    after."""
     w = V.DIRECTIONS[direction]
     total = 0.0
     for i, s in enumerate(p.seasons[:YEARS]):
         if not on_contract(p, i):
             continue
-        sal = max(0.0, s.salary or 0.0) * (1.0 - retain)
+        sal = max(0.0, s.salary or 0.0) * (1.0 - (retain if i < cover_seasons else 0.0))
         if s.status == "guaranteed":
             keep = 0.75 if i == 0 else 0.5
             total += w[i] * max(s.value - sal, -keep * sal)
@@ -253,7 +260,8 @@ def receive_view(ps: list[tuple[V.PlayerValue, float]], direction: str, rz: Real
     """What a team makes of the players it receives (each with the share of salary the sender keeps paying): the most
     valuable counts in full, the others at the depth discount; a rebuilding team halves players of 30 or more. A
     negative reading (a bad contract) always counts in full."""
-    vals = sorted((surplus_view(p, direction, r) * age_factor(p, direction, rz) for p, r in ps), reverse=True)
+    vals = sorted((surplus_view(p, direction, r, rz.cover_seasons) * age_factor(p, direction, rz) for p, r in ps),
+                  reverse=True)
     pos = [v for v in vals if v > 0]
     neg = [v for v in vals if v <= 0]
     return (pos[0] + rz.depth * sum(pos[1:]) if pos else 0.0) + sum(neg)
@@ -292,21 +300,23 @@ class Side:
     rosters: list[list[V.PlayerValue]]
     par: list[float]
     w: list[float]
+    cover_seasons: int = 1
 
     @classmethod
     def of(cls, run: Run, team: str, direction: str,
-           signed: list[tuple[V.PlayerValue, int]] | None = None) -> "Side":
+           signed: list[tuple[V.PlayerValue, int]] | None = None, cover_seasons: int = 1) -> "Side":
         """`signed`: free agents the team plans to sign, each with his years (in its lineup those seasons)."""
         rosters = [LG.roster(run.players, team, yi) + [p for p, n in (signed or []) if yi < n]
                    for yi in range(YEARS)]
         par = [LG.best_lineup(r, yi, run.repl).total for yi, r in enumerate(rosters)]
-        return cls(run, team, rosters, par, weights(direction, YEARS))
+        return cls(run, team, rosters, par, weights(direction, YEARS), cover_seasons)
 
     def gain(self, out: list[V.PlayerValue], inc: list[V.PlayerValue], out_cover: dict[int, float] | None = None,
              in_cover: dict[int, float] | None = None) -> tuple[float, list[float], list[float]]:
         """The weighted gain: lineup value change less salary change, each season. `out_cover`: the share of salary
         this team keeps paying on players it sends; `in_cover`: the share the sender keeps paying on players it
-        receives. Returns (gain, PAR change by season, salary change by season)."""
+        receives. A cover holds only in the first `cover_seasons` seasons (the current one); later salary moves in
+        full. Returns (gain, PAR change by season, salary change by season)."""
         out_cover, in_cover = out_cover or {}, in_cover or {}
         gone = {id(p) for p in out}
         price = self.run.price["per_par"]
@@ -314,8 +324,9 @@ class Side:
         for yi in range(YEARS):
             roster = [p for p in self.rosters[yi] if id(p) not in gone] + [p for p in inc if on_contract(p, yi)]
             par = LG.best_lineup(roster, yi, self.run.repl).total
-            ds = (sum((1.0 - in_cover.get(id(p), 0.0)) * salary(p, yi) for p in inc)
-                  - sum((1.0 - out_cover.get(id(p), 0.0)) * salary(p, yi) for p in out))
+            held = yi < self.cover_seasons
+            ds = (sum((1.0 - (in_cover.get(id(p), 0.0) if held else 0.0)) * salary(p, yi) for p in inc)
+                  - sum((1.0 - (out_cover.get(id(p), 0.0) if held else 0.0)) * salary(p, yi) for p in out))
             dpar.append(par - self.par[yi])
             dsal.append(ds)
             total += self.w[yi] * ((par - self.par[yi]) * price - ds)
@@ -348,10 +359,11 @@ class Idea:
         return min(self.gw_gain, self.partner_gain)
 
 
-def neutral_balance(gets: list[V.PlayerValue], gives: list[V.PlayerValue], retain: dict[int, float]) -> float:
+def neutral_balance(gets: list[V.PlayerValue], gives: list[V.PlayerValue], retain: dict[int, float],
+                    cover_seasons: int = 1) -> float:
     """Gwinnett's side minus the partner's on a neutral reading: positive = Gwinnett gets more on paper."""
     return (sum(surplus_view(p, NEUTRAL) for p in gets)
-            - sum(surplus_view(p, NEUTRAL, retain.get(id(p), 0.0)) for p in gives))
+            - sum(surplus_view(p, NEUTRAL, retain.get(id(p), 0.0), cover_seasons) for p in gives))
 
 
 def give_options(gw: Side, rz: Realism) -> list[tuple[V.PlayerValue, float]]:
@@ -379,7 +391,7 @@ class Finder:
         self.teams = team_profiles(run, inputs, self.block)
         self.signed = signed or []
         self.budget_2027 = budget_2027
-        self.gw = Side.of(run, GWINNETT, "compete", self.signed)
+        self.gw = Side.of(run, GWINNETT, "compete", self.signed, self.rz.cover_seasons)
         self.sides: dict[str, Side] = {}
         self.on_block = {b.fods_id for b in self.block}
         signed_ids = {id(p) for p, _ in self.signed}
@@ -396,7 +408,7 @@ class Finder:
 
     def side(self, team: str) -> Side:
         if team not in self.sides:
-            self.sides[team] = Side.of(self.run, team, self.teams[team].direction)
+            self.sides[team] = Side.of(self.run, team, self.teams[team].direction, cover_seasons=self.rz.cover_seasons)
         return self.sides[team]
 
     def partner_reading(self, team: str, gets: list[V.PlayerValue], gives: list[V.PlayerValue],
@@ -468,7 +480,7 @@ class Finder:
     def consolidates(self, gets: list[V.PlayerValue], combo) -> bool:
         """When Gwinnett asks for the best player in the deal, it sends one worth at least `consolidation` of him."""
         best_get = max(surplus_view(p, NEUTRAL) for p in gets)
-        best_give = max(surplus_view(p, NEUTRAL, r) for p, r in combo)
+        best_give = max(surplus_view(p, NEUTRAL, r, self.rz.cover_seasons) for p, r in combo)
         return best_get <= 0 or best_give >= self.rz.consolidation * best_get
 
     def targets(self, max_targets: int, min_add: float) -> list[tuple[float, V.PlayerValue]]:
@@ -532,7 +544,8 @@ class Finder:
                 pg, sur, lin = self.partner_reading(t.name, [x], out, ret)
                 if pg < need:
                     continue
-                best.append(Idea("get", t.name, [x], out, ret, g, pg, sur, lin, neutral_balance([x], out, ret),
+                best.append(Idea("get", t.name, [x], out, ret, g, pg, sur, lin,
+                                 neutral_balance([x], out, ret, self.rz.cover_seasons),
                                  dpar[0], dsal, x.fods.fods_id in self.on_block,
                                  [self.core[id(p)] for p in out if id(p) in self.core],
                                  self.talent_ratio(t.name, [x], out), self.fills(out, [x])))
@@ -579,7 +592,7 @@ class Finder:
                     if pg < MIN_GAIN:
                         continue
                     per_team.append(Idea("move", t.name, [], gives, ret, g, pg, sur, lin,
-                                         neutral_balance([], gives, ret), dpar[0], dsal, False,
+                                         neutral_balance([], gives, ret, self.rz.cover_seasons), dpar[0], dsal, False,
                                          [self.core[id(c)] for c in gives if id(c) in self.core]))
                     break
             per_team.sort(key=lambda i: -i.score)
@@ -658,7 +671,8 @@ class Finder:
                     continue
                 g, dpar, dsal = self.gw.gain(gives, [], ret)
                 if best is None or g > best.gw_gain:
-                    best = Idea("move", t.name, [], gives, ret, g, pg, sur, lin, neutral_balance([], gives, ret),
+                    best = Idea("move", t.name, [], gives, ret, g, pg, sur, lin,
+                                neutral_balance([], gives, ret, self.rz.cover_seasons),
                                 dpar[0], dsal, False, [self.core[id(c)] for c in gives if id(c) in self.core])
                 break
         return best

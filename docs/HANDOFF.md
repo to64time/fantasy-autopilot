@@ -112,8 +112,9 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
    matchup's `matchupPlayers` also takes injury tags only since the roster read and a Fantrax "no game" day (BUG-007).
 6. The morning after the tender fix merges (it deploys itself), about 9:30 AM PST: "Gwinnett: tenders are open on FODS"
    (9 tenders, 7 non-tenders); Sat Jan 9 the reminder if FODS still lists calls; none after Jan 12.
-7. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and merge it (the merge
-   deploys it).
+7. The Gwinnett offer sheet asOf 2027-01-02 (the commissioner's answer: a cover holds for 2027 only; seven gets) stops
+   Jan 23: rerun `fa-mlb trades --today --offers` before then, or once FODS's rosters or block change, and merge it (the
+   merge deploys it).
 8. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
    pinned tests moved; a two-way player then gets a hitter's rate, audit BUG-052) and merge before Mar 24 (the merge
    deploys); `inSeason.on` is already true and acts from Mar 25. Mar 17-23: the spring mornings only say who would come
