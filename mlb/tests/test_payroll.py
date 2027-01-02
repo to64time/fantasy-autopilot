@@ -131,26 +131,80 @@ def test_release_goes_on_the_plan_only_when_it_gives_up_little():
 
 # --- extensions ----------------------------------------------------------------------------------------------------
 
-def test_extension_costs_150_percent_of_the_top_year_and_waits_for_the_latest_window():
+def with_war(war: dict) -> dict:
+    """The plan with its own WAR table (money-plan.json extension.war)."""
+    return {**PLAN, "extension": {**PLAN["extension"], "war": war}}
+
+
+def test_fods_calculator_prices_an_extension_from_three_year_war():
+    # Justin, Dec 29 2026: FODS's calculator, not the CBA's 150%. A hitter with three 400+ PA seasons: their sum.
     star = guaranteed("Star", {2027: 15.2e6, 2028: 15.2e6}, [39e6, 34e6, 30e6, 27e6, 25e6], age=33.0)
-    rows = P.extension_options([star], YEARS, INPUTS, PLAN)
-    r = rows[0]
-    assert r["aav_m"] == pytest.approx(22.8) and r["windows"] == [2027, 2028]
-    assert r["from"] == 2029 and r["years"] == 3  # 35 in his first added season: three at most (life-like)
-    pick = P.pick_extensions(rows, PLAN, INPUTS)
-    assert pick[0]["window"] == 2028
+    star.player.role = "H"
+    plan = with_war({"Star": {"seasons": {"2024": {"pa": 600, "war": 4.0}, "2025": {"pa": 550, "war": 3.0},
+                                          "2026": {"pa": 500, "war": 1.0}}}})
+    r = P.extension_options([star], YEARS, INPUTS, plan)[0]
+    rate = INPUTS["extension"]["fods"]["baseRateMillionsPerWar"]["hitter"]
+    decay = INPUTS["extension"]["fods"]["decay"]
+    assert r["war3"] == pytest.approx(8.0) and r["window_named"] == 2027 and r["confirmed"]
+    assert r["aav_m"] == pytest.approx(round(8.0 * rate * decay[r["years"] - 1], 2))
+    assert r["cba_aav_m"] == pytest.approx(22.8)  # the CBA's 150%, kept for reference
+    # 2028's window needs his 2027 WAR, not played yet: shown, never priced.
+    later = [o for o in r["by_window"] if o["window"] == 2028][0]
+    assert later["war3"] is None and "not played" in later["war_basis"]
 
 
-def test_arbitration_player_extends_after_his_last_arbitration_year_for_up_to_eight():
+def test_fods_calculator_counts_only_400_pa_seasons_and_scales_them():
+    def hitter(name):
+        d = guaranteed(name, {2027: 5e6}, [20e6] * 5, age=27.0)
+        d.player.role = "H"
+        return d
+    one = with_war({"One": {"seasons": {"2024": {"pa": 200}, "2025": {"pa": 600, "war": 2.0}, "2026": {"pa": 350}}}})
+    assert P.fods_war3(hitter("One"), 2027, YEARS, one)[0] == pytest.approx(6.0)  # one season x3
+    two = with_war({"Two": {"seasons": {"2024": {"pa": 450, "war": 1.0}, "2025": {"pa": 600, "war": 2.0},
+                                        "2026": {"pa": 100}}}})
+    assert P.fods_war3(hitter("Two"), 2027, YEARS, two)[0] == pytest.approx(4.5)  # two seasons x1.5
+    none = with_war({"None": {"seasons": {"2024": {"pa": 50}, "2025": {"pa": 90}, "2026": {"pa": 300}}}})
+    war, how = P.fods_war3(hitter("None"), 2027, YEARS, none)
+    assert war == 0.0 and "minimum" in how
+    missing = with_war({"Gap": {"seasons": {"2024": {"pa": 500}, "2025": {"pa": 600, "war": 2.0}, "2026": {"pa": 10}}}})
+    assert P.fods_war3(hitter("Gap"), 2027, YEARS, missing)[0] is None  # 2024 qualifies but has no WAR
+    # A pitcher: FanGraphs WAR over the three seasons; a season with no MLB innings counts nothing.
+    arm = guaranteed("Arm", {2027: 5e6}, [20e6] * 5)
+    arms = with_war({"Arm": {"seasons": {"2024": {"ip": 90, "war": 1.5}, "2025": {"ip": 0}, "2026": {"ip": 120, "war": 2.0}}}})
+    assert P.fods_war3(arm, 2027, YEARS, arms)[0] == pytest.approx(3.5)
+
+
+def test_unpriced_extension_shows_the_most_war_at_which_it_pays_and_is_never_picked():
+    star = guaranteed("Star", {2027: 15.2e6, 2028: 15.2e6}, [39e6, 34e6, 30e6, 27e6, 25e6], age=33.0)
+    star.player.role = "H"
+    r = P.extension_options([star], YEARS, INPUTS, with_war({}))[0]
+    assert r["aav_m"] is None and r["surplus_m"] is None and r["fods_breakeven_war"] > 0
+    assert P.pick_extensions([r], PLAN, INPUTS) == []
+    # At exactly that 3-year WAR the extension clears the $1M rule, a little above it does not.
+    up_to = r["fods_breakeven_war"]
+    for war, ok in ((up_to - 0.1, True), (up_to + 0.2, False)):
+        plan = with_war({"Star": {"seasons": {"2024": {"pa": 600, "war": war}, "2025": {"pa": 10}, "2026": {"pa": 10}}}})
+        plan["extension"]["war"]["Star"]["seasons"]["2024"]["war"] = war / 3  # one qualifying season, x3
+        got = P.extension_options([star], YEARS, INPUTS, plan)[0]
+        assert (got["surplus_m"] >= 1.0) is ok
+
+
+def test_control_player_extends_after_his_last_arbitration_year_unconfirmed():
     kid = control("Kid", {2027: "TC", 2028: "ARB1", 2029: "ARB2"}, [20e6] * 5, age=23.0)
     kid.kept = {2027: True, 2028: True, 2029: True}
     kid.cost = {2027: 780_000, 2028: 3.6e6, 2029: 5.4e6}
-    r = P.extension_options([kid], YEARS, INPUTS, PLAN)[0]
-    assert r["windows"] == [2029] and r["aav_m"] == pytest.approx(8.1)
+    kid.player.role = "H"
+    plan = with_war({"Kid": {"seasons": {"2024": {"pa": 100}, "2025": {"pa": 600, "war": 1.0}, "2026": {"pa": 300}}}})
+    r = P.extension_options([kid], YEARS, INPUTS, plan)[0]
+    assert r["windows"] == [2027, 2028, 2029] and not r["confirmed"]  # question 17 is open
+    assert r["window_named"] == 2027 and r["from"] == 2030  # the only window whose WAR is in
     assert r["years"] == 8 and r["to"] == 2037  # under 30: the CBA's 8 added years
+    assert r["cba_aav_m"] == pytest.approx(8.1)
     assert P.life_cap(26.0, INPUTS) == 8 and P.life_cap(34.0, INPUTS) == 3 and P.life_cap(36.0, INPUTS) == 2
+    picked = P.pick_extensions([r], PLAN, INPUTS)
+    assert picked[0]["window"] == 2027 and picked[0]["aav"] == pytest.approx(r["aav_m"] * 1e6)
     kid.kept[2029] = False
-    assert P.extension_options([kid], YEARS, INPUTS, PLAN) == []
+    assert P.extension_options([kid], YEARS, INPUTS, plan) == []
 
 
 def test_two_extensions_an_offseason_at_most():

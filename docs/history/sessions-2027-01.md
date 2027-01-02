@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Count SP/RP pitchers as starters (Plan Gwinnett's Opening Day roster) — Fri Jan 1, 2027, about 6:35-7:30 PM PST: the branch `claude/project-thread-pwpjhd`, from main fabc6bc
+## Count SP/RP pitchers as starters (Plan Gwinnett's Opening Day roster) — Fri Jan 1, 2027, about 6:35-7:30 PM PST: the branch `claude/project-thread-pwpjhd`, from main fabc6bc (main 74bb538 merged in)
 - The bid list changed on Kyle's card "Sale only" (Jan 1, 5:53 PM PST; PR 327): Arozarena and King off, Luzardo a
   primary at 5y $13.57M. `fa-mlb spring` on main: the plan 5,597 (it was 5,651 on Dec 24), 40-man 34/40; Luzardo and
   Sale head the rotation; with Arozarena gone Lucas Spence (Houston's 40-man, 117 points if up) joins the 40-man and
@@ -24,7 +24,66 @@ entries as they were written.
   26 as "keep or waive". `moves` now names who goes down if Kyle keeps such a player: a starter when he counts as one
   and the six are full, one who can be optioned first (Roupp: keeping Martinez and optioning Roupp scores 5,443 too, so
   no waivers are needed). Still open: whether the six stay once AAA moves to one SP slot and a rotation.
+- Answer 5 is recorded as settled (`spring-2027.json` `options.answer`); the plan's summary now lists only the open
+  questions (the six SP after the rotation change, Rule V: Justin said Jan 1 not to protect anyone yet). With Martinez
+  an SP, Bednar and Hall are the only relievers and two of the four relief slots go unused each day: the next relievers
+  (31 to 45 points) add less than the last bench bat (Raley, 49), so a reliever worth about 50 points or more would add
+  to the plan (told the bids thread). The plan doc (Claude Doc) and the project files' `mlb-spring` tables are
+  refreshed; the old-count run is kept in `mlb-spring/before-sp-ruling-2027-01-02/`.
 - Tests: `mlb/tests/test_spring.py` (the count, the keep-or-waive swap), `packages/planner/test/mlb-pickups.test.ts`.
+  `pnpm check` passed (3,807 tests, 3 skipped, and the Python suite) before main was merged in.
+
+## Session 6y, continued (Gwinnett's extensions on FODS's calculator) — Fri Jan 1, 2027, about 4:50-6 PM PST: the branch `claude/project-thread-iawaib`, restarted from main 1121c20
+- Justin answered questions 1-13 on Dec 29 (memory `mlb-justin-answers.md`), not the money ones (14-18). What touches the
+  money plan: extensions are priced by FODS's calculator, not the CBA's 150% (question 7); Cole's minus $18M in 2029 is
+  real; trade coverage holds for the current season only; fees about $100 at Gwinnett's payroll (the plan's buy-in is
+  $97.60). Only the first changes a call. The coordinator's call (Jan 1): rebuild now, mark young players unconfirmed.
+- `payroll.py`: `fods_aav`, `fods_war3`, a new `extension_options` (each winter priced from the 3-year WAR in
+  `money-plan.json` extension.war; a winter not played or without WAR shows the most WAR at which it pays and counts
+  nothing; team-control and arbitration players unconfirmed) and `pick_extensions` (the best priced winter). PA and
+  innings from statsapi.mlb.com (a traded player's total row; the first read double-counted Peterson's 2026); WAR only
+  where a page shows it: Holliday's 2025, 1.0 (Baseball-Reference via ESPN; FanGraphs 1.3). Searches for the others'
+  oWAR gave unlabeled or partial rows, so they are left unpriced with their thresholds.
+- Result: Holliday now (2027 offseason, to Mar 23) for 2030-37 at $5.67M, $100.0M of surplus, pays up to a 3-year WAR of
+  9.9 (was the 2029 winter at about $14.4M); Sogard now for 2031-33 at FODS's $760K minimum (no 400-PA season), $1.5M;
+  both unconfirmed. Marte stays off. 2030 planned $114.1M (was $122.8M), 2031 $106.1M (was $114.0M); 2027-29 the same.
+- The fixture now records its inputs (the money file's `inputs`); the $157,555 against $157,683 gap stays (BUG-072).
+- Planner: the extension schema takes `war3` and `unconfirmed`; the extension lines name FODS's calculator and the WAR
+  mark. Tests: `test_payroll.py` four new extension tests; `mlb-money.test.ts` one.
+- Later that evening main gained PR 323 (the tender push) and PR 327 (Kyle's "Sale only": Arozarena and King off the
+  bid list, Luzardo a primary, $58.67M of AAV); merged in both times, both sides of the handoff and this log kept. The
+  bid list is an input, so the plan was rerun on it: moves the same (the three releases, Holliday and Sogard); 2027 as it
+  stands $270.7M ($3.3M under the $274M ceiling; $12.2M with the releases' 2027 part); 2028 planned $237.6M ($6.4M
+  under the line, was $3.6M); 2029-31 planned $98.5M / $111.4M / $103.4M; PAR 1,640 / 1,254 / 648 / 548 / 423. At the
+  walk-aways the one 2028 restructure is now Luzardo's ($9.1M into 2029), leaving 2028 $10.9M over.
+
+## Catch up on Slack and Justin's answers — Fri Jan 1, 2027, about 4:40-5:30 PM PST: the branch `claude/project-thread-4fylq5`, from main 1121c20
+- Kyle (4:40 PM PST): get up to date on everything in Slack, baseball first; Justin answered his questions. Read: the AAA
+  Slack from his PC's built-in browser (Justin's DM, #league-announcements, #transactions-feed, Dec 29 to Jan 1), the
+  stored `baseball-slack-messages` and `slack-messages` snapshots, the Hawks DMs through 4:42 PM PST (nothing new since
+  the GM session's 8:15 AM read), and the live ledger (reads only).
+- **Justin answered questions 1-13** (DM, Tue Dec 29, 4:51 PM PST), not 14-18, the money follow-ups. Kyle thanked him
+  as if all were answered. Kyle's card "Don't send" (4:49 PM PST): no follow-up to Justin.
+- What the answers settle, summarized in `leagues/baseball/sources/justin-2026-12-29.txt` (never his words; the repo is
+  public): fees about $100 at Gwinnett's payroll; Cole's 2029 -$18M is real; IBB 1.5 in all (fielding points still open);
+  AAA moves to 1 SP and a rotation, tutorial to come; a pitcher is SP or RP; options only for TC and ARB players;
+  extensions at FODS's calculator price; bids up to 8 years; a trade covers salary for the current season only; the
+  2024-25 CBA is not current; the draft is straight, in the FODS room, a 4-hour clock frozen overnight, an empty queue
+  skips the pick. His text put Gwinnett among the top lottery odds, but his own sheet lists it with the 12 playoff teams
+  (24th, about 22 after five teams' tax slides); the build follows the sheet. Gwinnett holds no CB pick.
+- His league posts (Dec 30-Jan 1, `sources/slack-2026-12-30.txt`): the 2027 calendar, TC salary $780K, extensions and
+  restructures open Dec 31, real-life extensions at Spotrac payroll numbers, a new #transactions-feed, QOs on King
+  (Worcester), Sale and Arozarena (Indianapolis), the league full again (Lehigh).
+- Kyle's card "Yes, reprice those three first" (4:50 PM PST): a QO signing's pick cost is counted before King, Sale and
+  Arozarena are bid on; their asks lapse. Handed to the thread "Plan Gwinnett's free-agent bids". The trade finder's
+  covered-salary fix went to "Find Gwinnett's next trades", the tender push to "Build Gwinnett's offseason autopilot",
+  the money facts to "Plan Gwinnett's money beyond 2027".
+- Built: `intake.json` (two sources, fees and the calendar answered, `roster.starters` a doubt for the 1-SP change, six
+  new provisions: the CBA out of date, one role per pitcher, current-season trade cover, 8-year bids, the TC salary, the
+  draft room and clock), the re-promoted `ruleset.v1.json` (still a draft), `draft.json` (slot 24, plans 22-24, three
+  questions left), their tests, `docs/LEAGUE-INTAKE.md`, `docs/BASEBALL-DRAFT-DAY.md`, the handoff, the decisions.
+- Hawks: the extension, G-League FA and two-way window closes Jan 1, 9:59:59 PM PT (Memphis, Dec 31); "extend nobody"
+  stands.
 
 ## Reprice the QO players (Plan Gwinnett's free-agent bids) — Fri Jan 1, 2027, about 4:50-6:05 PM PST: the branch `claude/project-thread-fw7vcs`, from main 1121c20
 - Kyle's card (4:50 PM PST, in "Catch up on Slack and Justin's answers"): "Yes, reprice those three first". King

@@ -12,7 +12,10 @@ cadence, saves, pushes, the trade agent's hook), task `apps/worker/src/trigger/b
 From the AAA CBA (`leagues/baseball/cba/aaa-cba.txt`):
 - The FYPD is the year's Rule 4 class ("any player that was SELECTED and SIGNED"), six rounds; a lottery for the top
   six, the rest by record, playoff teams 19-30 (the World Series runner-up 29, the champion 30). Gwinnett won its
-  division in 2026 and lost before the final: **slots 19-28**, read from Justin's Sep 30 payouts.
+  division in 2026 and lost before the final: slots 19-28 from Justin's Sep 30 payouts, narrowed by his own draft sheet
+  (Dec 29 2026): Gwinnett is 24th of the 12 playoff teams with no lottery odds, and five teams $40M or more over the
+  tax line slide 10 places, so its first pick is about 22 and the later rounds 24th (`draft.json` `order`).
+  Source: `leagues/baseball/sources/justin-2026-12-29.txt` (a summary, not his words).
 - Each team has a **bonus pool "based on draft slot"**; each pick's real signing bonus comes out of it; "Any draft
   selection that puts your bonus pool allotment in the negative will be reversed with the loss of the draft pick in
   question." Leftover pool money can sign MiLB free agents.
@@ -20,15 +23,15 @@ From the AAA CBA (`leagues/baseball/cba/aaa-cba.txt`):
   original team holding the draft pick rights." So the only way to trade up or down is another team's
   competitive-balance pick; the board never suggests moving Gwinnett's own picks.
 
-When and how it runs is not known yet (Dec 16, evening PST): FODS's `/baseball/draft-room` says "Draft Room is Closed. The
-commissioner team has not opened the draft room yet", the FYPD lottery page has 404'd since the Dec 12 rollover, and
-Justin's Slack posts (Sep 22, Nov 4) tie the draft's start to filling the league, full since Kyle took Gwinnett on
-Dec 10. The open questions are in `draft.json` `questions` and in Q10 of the questions for Justin
-(`/mnt/project-files/mlb-justin/questions-2026-12-16.md`, waiting on Kyle's OK).
+How it runs (Justin's answer to Q10, Dec 29 2026): a straight draft in the FODS draft room, a 4-hour pick clock that
+freezes overnight in the US, and a pick whose clock runs out with an empty queue is skipped, so keep Gwinnett's queue
+filled. The lottery runs Jan 12 2027 (the 2027 calendar, `leagues/baseball/intake.json` `calendar.keyDates`); the pool
+is set after it. Gwinnett holds no competitive-balance pick. Still open (`draft.json` `questions`): the pool amount,
+whether a CB pick brings its slot money, and whether leftover pool money goes to the MiLB balance.
 
 ## Working readings until FODS or Justin says
-- Gwinnett's slot: 24 (the middle of 19-28) until the room lists its picks; set `order.slot` by hand once known. The same
-  slot every round (the CBA names no snake; `order.straight`).
+- Gwinnett's slot: 24 (Justin's sheet; plans for 22-24 cover the slides) until the room lists its picks. The same slot
+  every round (Justin: a straight draft; `order.straight`).
 - The pool: the real 2026 draft's slot values at Gwinnett's overall picks (about $8.18M at slot 24, $7.98M at 25)
   until the room shows a pool (read from its table or words) or `pool.amount` is set by hand.
 - A competitive-balance pick brings its slot's money into the holder's pool (`cbPicks.addPool`, as in MLB): asked.
@@ -56,7 +59,7 @@ Each build reads the room (a live read or the desk's morning read) and:
   the pool cannot pay is left unmade, never pushed. Candidates: the 10 most valuable the pool can pay with the later
   picks still made, plus the best value per dollar, **only those with at least a 15% chance of lasting** to Gwinnett's
   pick. Ranked, they are the order to take them in: the first still there.
-- **Before the order is known**: a plan for each slot 19-28 (the six picks with the most value inside that slot's pool
+- **Before the order is known**: a plan for each slot in `order.slotRange` (22-24 since Dec 29; 19-28 before; the six picks with the most value inside that slot's pool
   if the league took players in the real draft's order). On Dec 16: slot 19 $44.1M of value for $9.18M of a $9.28M
   pool; slot 24 $37.6M for $6.96M of $8.18M (Ace Reese, Tyson LeBlanc, Caden Ferraro, Josh McDevitt, Cal Randall,
   Aidan Brainard); slot 28 $36.3M for $6.12M of $7.44M. Mostly college players after the first round, as the curve

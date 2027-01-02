@@ -1431,9 +1431,15 @@ Kept verbatim so nothing of the old wording is lost.
 
 ## January 2027
 
-**Jan 1** (Fri, 4:50 PM PST; the thread "Catch up on Slack and Justin's answers")
+**Jan 1** (Fri, 4:49-4:50 PM PST; the thread "Catch up on Slack and Justin's answers")
+- His card **"Don't send"** ("Send Justin the follow-up above from your Slack?"): Justin answered questions 1-13 on Dec
+  29 and left 14-18 (the money follow-ups) and the fielding-points link open; no follow-up goes to him. Not offered again
+  unless Kyle asks. The release of Woodruff, Cortes and Winker stays his call (Dec 21's "wait to hear from Justin" is
+  not resolved by an answer): `docs/HANDOFF.md` → Waiting on Kyle.
 - His card **"Yes, reprice those three first"** ("Count the draft picks a QO signing costs before bidding on King,
-  Sale, Arozarena?"): their asks lapse, and the bid plan counts what a QO signing costs before free agency opens Jan 21
+  Sale, Arozarena?"): the three got QOs on Dec 31, so signing one costs a taxpayer its 2nd and 5th picks and $1M ISBP, a
+  second its 3rd and 6th (`leagues/baseball/cba/aaa-cba.txt`, the QO table). Their asks lapse, and the bid plan counts
+  what a QO signing costs before free agency opens Jan 21
   (`mlb/src/fa_mlb/bids.py`, `leagues/baseball/offseason-2027.json` `qualifyingOffer.signing` and `bidStrategy.qoCost`;
   `docs/BASEBALL-FA-BIDS.md` → Qualifying offers). Bohm's ask is unaffected.
 - 5:53 PM PST, his card **"Sale only"** on "Which qualifying-offer players should Gwinnett still bid on?" (the thread

@@ -67,7 +67,23 @@ const fileSchema = z.object({
   deals: z.array(dealSchema),
   moves: z.object({
     releases: z.array(z.object({ player: z.string(), year: num, release_by: z.string(), saves_m: num, gives_up_m: num, net_m: num })),
-    extensions: z.array(z.object({ player: z.string(), window: num, from: num, to: num, aavM: num, surplusM: num, basis: z.string(), fodsBreakevenWar: num })),
+    extensions: z.array(
+      z.object({
+        player: z.string(),
+        window: num,
+        from: num,
+        to: num,
+        aavM: num,
+        surplusM: num,
+        basis: z.string(),
+        /** The most 3-year WAR at which the extension still clears the plan's $1M rule on FODS's calculator. */
+        fodsBreakevenWar: num,
+        /** The 3-year WAR the price was reached at (FODS's calculator). */
+        war3: num.nullable().optional(),
+        /** A team-control or arbitration player: whether FODS lets him be extended is open (question 17). */
+        unconfirmed: z.boolean().optional(),
+      }),
+    ),
     restructures: z.array(z.object({ player: z.string(), leagueYear: num, from: num, to: num, amountM: num })),
   }),
   strength: z.array(z.object({ season: num, gwinnett_par: num, gwinnett_par_without_bids: num, league_rank: num, division_rank: num, best_rival: z.string(), best_rival_par: num, holes: z.array(z.string()) })),
@@ -321,8 +337,8 @@ function sectionsOf(p: Omit<MoneyPlan, "sections" | "matters">, input: MoneyInpu
     title: "Extensions",
     lines: p.extensions.length
       ? [
-          ...p.extensions.map((e) => `${e.player}: in the ${e.window} offseason (FODS's rollover, about Dec 12 ${e.window - 1}, to Opening Day ${e.window}), ${e.from === e.to ? e.from : `${e.from}-${e.to}`} at ${money(e.aavM * M)} a year, ${e.basis}. On the model the added seasons are worth ${money(e.surplusM * M)} more than they cost; FODS's own calculator gives that price at about ${e.fodsBreakevenWar} WAR over his last 3 seasons.`),
-          "The CBA allows two a winter, at 150% of the highest paid year (an arbitration player's once his last arbitration year is set). The plan waits for the latest winter: the same price, a season more to watch him.",
+          ...p.extensions.map((e) => `${e.player}${e.unconfirmed ? " (unconfirmed: Justin has not said whether a team-control or arbitration player can be extended)" : ""}: in the ${e.window} offseason (FODS's rollover, about Dec 12 ${e.window - 1}, to Opening Day ${e.window}), ${e.from === e.to ? e.from : `${e.from}-${e.to}`} at ${money(e.aavM * M)} a year, ${e.basis}. On the model the added seasons are worth ${money(e.surplusM * M)} more than they cost; it still pays while his 3-year WAR is at most ${e.fodsBreakevenWar}.`),
+          "Two a winter (the CBA). The price is FODS's calculator (Justin, Dec 29 2026), not the CBA's 150%: his last three seasons' WAR times a rate, less for longer deals, so each winter's price moves with his WAR. A winter whose WAR is not in yet is not priced.",
         ]
       : ["No extension on the plan."],
   });
@@ -377,7 +393,7 @@ function mattersOf(p: Omit<MoneyPlan, "sections" | "matters">, input: MoneyInput
     if (Number.isFinite(wide)) out.push(`${later[1]!.season} on: at least ${money(wide)} of room a season (the reload).`);
     const due = p.releases.filter((r) => r.status === "due");
     if (due.length) out.push(`Release by ${longDay(due[0]!.releaseBy)}: ${due.map((r) => r.player).join(", ")} (saves ${money(due.reduce((s, r) => s + r.saves, 0))}).`);
-    if (p.extensions.length) out.push(`Extend: ${p.extensions.map((e) => `${e.player} in the ${e.window} offseason`).join(", ")}.`);
+    if (p.extensions.length) out.push(`Extend: ${p.extensions.map((e) => `${e.player} in the ${e.window} offseason${e.unconfirmed ? " (unconfirmed)" : ""}`).join(", ")}.`);
     return out;
   }
   for (const r of p.releases) {
