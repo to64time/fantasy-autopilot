@@ -218,12 +218,18 @@ def cmd_bids(client: PoliteClient, args) -> None:
         t = p.t
         print(f"  {p.role:7s} {t.timing:6s} {t.name:24s} {t.years}y ${t.aav / 1e6:6.2f}M ({t.points:5.1f} pts) "
               f"walk ${t.walk_aav / 1e6:6.2f}M ({t.walk_points:5.1f}); likely {t.likely:5.1f} high {t.high:5.1f} "
-              f"{t.top.team if t.top else '-'}")
+              f"{t.top.team if t.top else '-'}" + (f"; {t.qo_team}'s QO " + (f"costs ${t.qo_cost / 1e6:.1f}M" if t.qo_cost else "kept by Kyle")
+                 if t.qo_team else ""))
+    picked = {p.t.name for p in b["picks"]}
+    for t in b["targets"]:
+        if t.qo_team and t.name not in picked:
+            print(f"  not in the plan: {t.name}: {t.why}")
     for k, pth in paths.items():
         print(f"  {k}: {pth}")
     if args.write_plan:
+        only = {n.strip() for n in args.only.split(",") if n.strip()} if args.only else None
         try:
-            print(f"  plan: {B.write_plan(b, args.write_plan, force=args.force)}")
+            print(f"  plan: {B.write_plan(b, args.write_plan, force=args.force, only=only)}")
         except B.PlanRefused as e:
             print(f"  plan: {e}")
             raise SystemExit(2)
@@ -452,6 +458,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--write-plan", default=None, help="rewrite this offseason-moves.json's bid list")
     p.add_argument("--force", action="store_true",
                    help="with --write-plan: write a list that is empty, drops a must target or loses over half the file's targets")
+    p.add_argument("--only", default=None,
+                   help="with --write-plan: comma-separated players whose rows are repriced; every other row stays")
     p = sub.add_parser("prospects")
     p.add_argument("--rosters", default=None)
     p.add_argument("--out", default="/mnt/project-files/mlb-prospects/")
