@@ -57,9 +57,11 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   was cleared that morning (10:46 AM PST, his card "Yes, clear it now") and the 11:43 AM desk read signed in. Not yet
   seen: a sign-in more than a day after the last one. If it is refused again: **Resolved** on "FODS needs a sign-in" on
   `/exceptions`, then **Read from FODS now** on `/l/hawks/cap`.
-- **No Gwinnett bid was proposed on Dec 23 and 24:** FODS changed its empty pending-bids page and its name search found none
-  of the 11 targets. Fixed in PR 301, live since Dec 24, 10:20 AM PST; the first plan (about 9 AM PST) after FODS lets the
-  cloud in should show Sale and Bohm for his Approve and close the `baseball-market-unread` notice.
+- **Gwinnett's tender list never reached Kyle** when FODS opened the tenders (Dec 30, TC salary $780,000): the
+  once-a-season push had fired Dec 12, when the rollover listed his TC players before the salary was set. Fixed on the
+  branch `claude/project-thread-s4tii7` (Jan 1 2027, for his merge): the push waits for the TC salary, splits the calls
+  as FODS's Team Control page holds them, and reminds once 3 days before the Jan 12 non-tender deadline. He tenders on
+  FODS himself. (Gwinnett's bids: proposed since Dec 28, each on his Approve.)
 - **The Hawks' Pick Ledger has had no good read since Mon Dec 21, 11:39 PM PST** (FODS reworded a protected pick's terms).
   The fix (PR 299) is live and has not met the site yet: the sign-in hold came first. The old read ran out on Dec 24 at
   11:39 PM; until the next good one, swap and protected-pick ideas stop and a pick already tied up in another deal can be
@@ -103,20 +105,22 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
    `hawks-execute` heartbeat each pass; the nightly G-League read still reads (a `GleaguePageChangedError` means FODS
    renamed something: add its words to `parseGleagueFaPage`; no "PERIOD CLOSED" page is captured yet). Since PR 318 the
    matchup's `matchupPlayers` also takes injury tags only since the roster read and a Fantrax "no game" day (BUG-007).
-6. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and merge it (the merge
+6. The morning after the tender fix merges (it deploys itself), about 9:30 AM PST: "Gwinnett: tenders are open on FODS"
+   (9 tenders, 7 non-tenders); Sat Jan 9 the reminder if FODS still lists calls; none after Jan 12.
+7. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and merge it (the merge
    deploys it).
-7. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
+8. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
    pinned tests moved; a two-way player then gets a hitter's rate, audit BUG-052) and merge before Mar 24 (the merge
    deploys); `inSeason.on` is already true and acts from Mar 25. Mar 17-23: the spring mornings only say who would come
    up (BUG-042); the first call-ups for his Approve come on Mar 24.
-8. Mar 25 2027 on, the first game day with a locked and an injured row: capture FODS's Lineup page into
+9. Mar 25 2027 on, the first game day with a locked and an injured row: capture FODS's Lineup page into
    `fixtures/baseball/fods/`, pass the reader's test on it and set `lineups.json` `gameDayCapture` (audits X-04,
    BUG-039: the planner already holds a kept row's slot). Until then every Gwinnett lineup waits for his Approve.
-9. The money file records its inputs since the Jan 1 run, and still prices a point at $157,555 against the values
+10. The money file records its inputs since the Jan 1 run, and still prices a point at $157,555 against the values
    run's $157,683 (BUG-072): rerun `pnpm mlb:values` and `fa-mlb money --write-fixture` on the same day to find why.
-10. Jul 1 2027: the Hawks' jobs plan season 2028 on an empty schedule and box scores and last season's rosters until its
+11. Jul 1 2027: the Hawks' jobs plan season 2028 on an empty schedule and box scores and last season's rosters until its
    files exist (audit BUG-047); check the first summer night's plan, trade ideas and contracts board.
-11. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, a chat on this repo runs the **new
+12. Aug 2027: the planner says once that HypeSeason is still paused. Before Unpause, a chat on this repo runs the **new
    NFL season checklist** (`docs/RULES-IN-DETAIL.md` → HypeSeason): the new Yahoo league id (`platformLeagueId`),
    ruleset, schedule and team names, the season's crosswalk, `SEASON` on Trigger.dev and a PC loop restart. Not yet run
    end to end on a real new season.
