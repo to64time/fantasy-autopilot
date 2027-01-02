@@ -1459,3 +1459,6 @@ Kept verbatim so nothing of the old wording is lost.
   covered. The trade finder now holds a cover for 2027 only (`offseason-2027.json` `trades.rules.coverSeasons` 1), and
   the trade agent pitches from the sheet of 2027-01-02 (seven gets, stops Jan 23), each pitch still on his Approve
   (PR 325, `docs/BASEBALL-TRADES.md` → Rerun on the commissioner's cover answer).
+- The same evening (9:07 PM PST), on the card "Swap in the refreshed Gwinnett offer sheet, now with Martinez counted
+  as a starter?": **"Merge it"**. The sheet is rerun on PR 331's pitcher roles: six gets, Max Meyer from Tacoma out
+  (PR 332).
