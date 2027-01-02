@@ -101,7 +101,9 @@ Every reading is the model's (`fa-mlb values`, the model of Dec 24 2026, `docs/B
   and whether the player would otherwise help a division buyer.
 - **A pitcher is an SP or an RP, never both** (the commissioner, Slack DM to Kyle, Dec 29 2026, answer 4): a pitcher the
   bid run's `bidStrategy.pitcherRoles` names (Nick Martinez: SP) fills only his role's slots in every team's lineup here
-  (`withPitcherRoles`, read from `offseason-2027.json` by the job and the preview alike). FODS still lists eight other
+  (`withPitcherRoles`, read from `offseason-2027.json` by the job and the preview alike; since Jan 1 2027 the jobs'
+  shared values read, `lib/baseball-report.ts` `mlbValues`, applies it for every page: the rival tracker, the report
+  and the bid watch too). FODS still lists eight other
   rostered pitchers as RP,SP; they keep both until the league sets their role. His PAR stays the model's; only his slot
   changes.
 - Regular picks never move (the CBA); ISBP and a 50% salary cover are Kyle's to add by hand. A cover holds for the

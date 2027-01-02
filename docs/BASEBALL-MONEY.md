@@ -196,7 +196,9 @@ signing landing, a season crossing the line, 2027 past the ceiling, FODS's later
 The bid list or the tender list changes (`fa-mlb bids --write-plan`, the spring thread's tender list), a signing lands or
 a primary is lost, a trade or a release changes Gwinnett's contracts (update `money-plan.json` gwinnettRead: the
 check stops the run when Gwinnett's guaranteed money differs from FODS's Total Payroll by more than $1), the values model
-changes, the commissioner answers a question, or MLB's deal sets the line:
+changes, the commissioner answers a question (answer 4 of Dec 29 2026: `payroll.build` holds each pitcher
+`bidStrategy.pitcherRoles` names to his one role, `league.apply_pitcher_roles`, since Jan 1 2027; the fixture of Jan 2
+predates it, so its PAR counts Martinez relieving until the next rerun), or MLB's deal sets the line:
 `cd mlb && .venv/bin/fa-mlb money --write-fixture ../fixtures/models/mlb-money-2027.json`, commit, deploy.
 
 ## Limits

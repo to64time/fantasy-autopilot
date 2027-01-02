@@ -797,6 +797,7 @@ def plan_restructures(deals: list[Deal], years: list[int], reading: Reading, mov
 def build(run: Run, inputs: dict | None = None, plan: dict | None = None, moves: dict | None = None,
           today: date | None = None) -> dict:
     inputs = inputs or load_inputs()
+    LG.apply_pitcher_roles(run.players, inputs)  # an SP or an RP, never both (Justin, Dec 29 2026, answer 4)
     plan = plan or load_plan()
     moves = load_moves() if moves is None else moves
     today = today or date.today()

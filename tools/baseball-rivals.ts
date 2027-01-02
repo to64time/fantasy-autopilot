@@ -14,7 +14,7 @@ import { resolve } from "node:path";
 import type { BaseballDeskRead } from "../packages/planner/src/mlb/desk";
 import { type PlannedBid, type RivalOffer, type RostersSnapshot, buildRivalTracker, parseRivalsConfig } from "../packages/planner/src/mlb/rivals";
 import { GWINNETT_MONEY_SOURCE, gwinnettMoney } from "../packages/rules/src/baseball-money";
-import { MLB_VALUES_FILE, type MlbValuesFile } from "../packages/planner/src/mlb/strength";
+import { MLB_VALUES_FILE, type MlbValuesFile, parsePitcherRoles, withPitcherRoles } from "../packages/planner/src/mlb/strength";
 import { fromProjectFile, rolloverLog } from "./lib/baseball-roster-file";
 import { numberArg } from "./lib/cli-args";
 
@@ -36,7 +36,8 @@ const deskPath = arg("desk");
 const desk = deskPath ? (JSON.parse(readFileSync(deskPath, "utf8")) as BaseballDeskRead) : "meta" in rawRosters ? rolloverLog(rosters) : undefined;
 // The tax line and Kyle's allowance come from the offseason plan file, the one place they are written (audit H-14).
 const config = parseRivalsConfig(json("leagues/baseball/rivals.json"), json("leagues/baseball/desk.json"), gwinnettMoney(json(GWINNETT_MONEY_SOURCE), 2027));
-const values = json(MLB_VALUES_FILE(2027)) as MlbValuesFile;
+// A pitcher the league counts in one role fills only that role's slots, as in the job (Justin's answer 4, Dec 29 2026).
+const values = withPitcherRoles(json(MLB_VALUES_FILE(2027)) as MlbValuesFile, parsePitcherRoles(json("leagues/baseball/offseason-2027.json")));
 const moves = json("leagues/baseball/offseason-moves.json") as { bids?: PlannedBid[]; tenders?: { tender?: Array<{ expected?: number }> } };
 const plan = moves.bids ?? [];
 const planTenders = (moves.tenders?.tender ?? []).reduce((s, t) => s + (t.expected ?? 0), 0);

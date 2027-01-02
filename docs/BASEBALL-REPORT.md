@@ -23,16 +23,18 @@ the whole report on a page. It **reads only** what the jobs stored and decides n
 ## What it says
 `@fa/planner` `mlb/weekly-report.ts` `buildGwinnettReport`, five sections, each with one push line:
 
-1. **NL East race.** In the offseason it is the model's projected lineup strength (`mlb/strength.ts`): the points
-   above replacement (PAR) of each team's best daily lineup (C, 1B, 2B, SS, 3B, three OF, UT; six SP, the active
-   roster's cap; four RP), the slots filled by an exact assignment. It is the offseason planner's own number
-   (`mlb/src/fa_mlb/league.py` `best_lineup`): on the Dec 10 rosters this copy gives every team within 0.3 PAR of the
-   planner's table (Gwinnett 967.3, 18th; Jacksonville 1,243.4, 9th). It lists the division in order with each
-   team's rank of 30 and its change since the last roster read, Gwinnett's gap to the leader, its NL rank and the
-   playoff line by projection (the CBA's six per league: three division winners, then three wild cards), the
-   lineup's thin spots (a starting slot under 15 PAR, or none above replacement), and who joined or left each NL East
-   roster with what he is worth at his best slot (players signed for 2027 only: a contract that ended at FODS's
-   rollover is in the league's week, not a loss).
+1. **NL East race.** In the offseason it is the model's projected lineup strength (`mlb/strength.ts`): the points above
+   replacement (PAR) of each team's best daily lineup (C, 1B, 2B, SS, 3B, three OF, UT; six SP, the active roster's cap;
+   four RP), the slots filled by an exact assignment; a pitcher the offseason plan's `bidStrategy.pitcherRoles` names
+   (Nick Martinez: SP, Justin's answer 4 of Dec 29 2026: an SP or an RP, never both) fills only his role's slots
+   (`strength.ts` `withPitcherRoles`, applied where the jobs read the values: `lib/baseball-report.ts` `mlbValues`). It
+   is the offseason planner's own number (`mlb/src/fa_mlb/league.py` `best_lineup`): on the Dec 10 rosters this copy
+   gives every team within 0.3 PAR of the planner's table (Gwinnett 967.3, 18th; Jacksonville 1,243.4, 9th). It lists
+   the division in order with each team's rank of 30 and its change since the last roster read, Gwinnett's gap to the
+   leader, its NL rank and the playoff line by projection (the CBA's six per league: three division winners, then three
+   wild cards), the lineup's thin spots (a starting slot under 15 PAR, or none above replacement), and who joined or
+   left each NL East roster with what he is worth at his best slot (players signed for 2027 only: a contract that ended
+   at FODS's rollover is in the league's week, not a loss).
 2. **Money: 2027 against the tax line.** FODS's own 2027 payroll and line (Gwinnett's roster page, read each morning),
    the change over the week, Kyle's ceiling (the line plus $30M: his card of Dec 16 2026, 8:56 PM PST, "Go to $30M over ($274M)", raising
    Dec 10's "Up to $20M over if needed"), the real dollars at this payroll and at the ceiling (FODS's buy-in of $0.40 per $1M up to the line, plus

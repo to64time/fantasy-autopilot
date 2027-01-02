@@ -54,7 +54,10 @@ player).
 ## How it reads a deal (`mlb/src/fa_mlb/trades.py`)
 
 - **Gwinnett** (`Side.gain`): the change in its best daily lineup each season 2027-31 (`league.best_lineup`) x the
-  league's price per PAR, less the salary change, compete weights. Built on the roster after the plan's signings.
+  league's price per PAR, less the salary change, compete weights. Built on the roster after the plan's signings. A
+  pitcher `bidStrategy.pitcherRoles` names fills only his role's slots on every team (`league.apply_pitcher_roles`,
+  called by `trades.find` since Jan 1 2027; Justin's answer 4 of Dec 29 2026: Nick Martinez an SP). The sheet of Jan 2
+  was built before it.
 - **The partner** (`Finder.partner_reading`): the smaller of its contract-surplus reading (`surplus_view`,
   `receive_view`) and its own lineup reading, both by its direction: what it said (`trades.directions`, a block note
   with "rebuild"), else its 2027 strength rank (1-10 compete, 11-20 retool, 21-30 rebuild).

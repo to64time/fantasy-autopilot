@@ -6,6 +6,25 @@ entries as they were written.
 
 ---
 
+## Martinez an SP in the rival tracker, the report, the bid watch and the Python plans (Plan Gwinnett's 2027 trade deadline) — Fri Jan 1, 2027, about 8:25-9:00 PM PST: the branch `claude/project-thread-l8csee`, from main 9da6e35
+- PR 330 merged on Kyle's card "Merge now" (8:23 PM PST, main 9da6e35), live 8:24 PM PST (Deploy jobs run
+  53247717384, Trigger.dev 20270102.8). The project chat then asked to match the rival tracker, and any other place a
+  pitcher still filled both roles, outside the lineup and pitching rebuild that waits on Justin's one-SP tutorial;
+  Kyle wrote "merge it" on that (8:26 PM PST). The rival tracker's thread had no open work (no open pull request).
+- TypeScript: `strength.ts` `parsePitcherRoles`; the worker's shared values read (`lib/baseball-report.ts`
+  `mlbValues`) applies `bidStrategy.pitcherRoles` for every job that reads the values (rival tracker, report, bid
+  watch, deadline plan, draft board; no plan file for the season, FODS's lists; a broken list throws); the rival
+  preview tool the same. Python: `league.apply_pitcher_roles`, called by `payroll.build`, `trades.find` and
+  `offseason.build` (the bid run already did it). `par_of` values a pitcher the same at either label, so only slots
+  change. Not touched: the spring plan (its own count takes every SP-listed pitcher as SP), the in-season lineup and
+  pitching slot filling (the tutorial rebuild).
+- The rival preview (Dec 10 rosters): Gwinnett 1,106 -> 1,086 as it stands; the plan 1,667 -> 1,650; Sale +140 -> +133,
+  Luzardo +128 -> +127, Bednar +48 -> +51, Abreu +15 -> +24. Jacksonville's best reply (Yandy Diaz +60, 1,652) now leads
+  the plan by 2 (the plan led by 15). The money fixture and the offer sheet (both Jan 2) predate the Python change;
+  their next reruns pick it up.
+- Tests: the worker's values read (roles from the repo, none without a plan file, a broken list throws), the Python
+  helper (Martinez relieves when listed SP,RP and sits held to SP; a bad role raises).
+
 ## The deadline plan on the Jan 1 bid list, Martinez an SP only (Plan Gwinnett's 2027 trade deadline) — Fri Jan 1, 2027, about 8:00-8:45 PM PST: the branch `claude/project-thread-l8csee`, from main c762b2b
 - Kyle's yes (8:02 PM PST, through the project chat) to rerun the deadline plan on the new bid list (PR 327's "Sale
   only", PR 329's Abreu) and check it against Justin's Dec 29 answers; the rerun only.

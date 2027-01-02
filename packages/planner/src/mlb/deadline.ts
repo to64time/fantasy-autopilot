@@ -22,7 +22,7 @@
  */
 import { z } from "zod";
 import { type BaseballCalendar, type BaseballDeskRead, type BaseballRosterPage, type BaseballRosterPlayer, type BaseballStandings, type BaseballStandingsRow, calendarDay, money } from "./desk";
-import { type MlbValue, type MlbValuesFile, type PitcherRole, bestLineup, bestPar, leagueFarms, onTeamIn, playerNameKey, valueOf, withPitcherRoles } from "./strength";
+import { type MlbValue, type MlbValuesFile, type PitcherRole, bestLineup, bestPar, leagueFarms, onTeamIn, parsePitcherRoles, playerNameKey, valueOf, withPitcherRoles } from "./strength";
 import { type TradeSheet, type TradeSheetOffer, parseTradeProtections } from "./trade-agent";
 import { pacificDay } from "@fa/core";
 
@@ -81,14 +81,9 @@ export function parseDeadlineConfig(raw: unknown, desk: unknown, offseason?: unk
   const d = (desk ?? {}) as { myTeam?: { id: string; name: string }; division?: { name: string; teams: string[] } };
   if (!d.myTeam?.id || !d.myTeam.name || !d.division?.teams?.length) throw new Error("desk.json needs myTeam and division");
   const keep = [...new Set([...r.data.core.keep, ...(offseason !== undefined ? parseTradeProtections(offseason, raw).keep : [])])];
-  const roles = offseason !== undefined ? rolesFile.safeParse(offseason) : undefined;
-  if (roles && !roles.success) throw new Error(`offseason plan: ${roles.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
-  const pitcherRoles = roles?.data.bidStrategy?.pitcherRoles ?? [];
+  const pitcherRoles = offseason !== undefined ? parsePitcherRoles(offseason) : [];
   return { ...r.data, core: { ...r.data.core, keep }, myTeam: d.myTeam, division: d.division, ...(pitcherRoles.length ? { pitcherRoles } : {}) };
 }
-
-/** The offseason plan's pitcher roles (`bidStrategy.pitcherRoles`): each one names its player and one role. */
-const rolesFile = z.object({ bidStrategy: z.object({ pitcherRoles: z.array(z.object({ player: z.string().min(1), role: z.enum(["SP", "RP"]) })).optional() }).optional() });
 
 /** The model's dynasty readings by FODS id (`pnpm mlb:dynasty`): [age, 2027 surplus, compete, retool, rebuild, retool talent], $M. */
 export type DynastyRow = [number, number, number, number, number, number];
