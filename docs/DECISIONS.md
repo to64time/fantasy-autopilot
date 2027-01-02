@@ -1383,6 +1383,9 @@ Kept verbatim so nothing of the old wording is lost.
   standard Linux machines are free here". For the deploys: they use none of the 2,000 minutes while it stays public, and
   no longer wait for Jan 1 (the first public-repo run, CI run 52167257711 at 12:30 PM PST, went through and passed with
   December's minutes spent); the 2-minute and 1,600 figures apply only if it is private again.
+- 12:58 PM PST, his card **"Merge and deploy main once"** on "Merge PR 309 so merges that change the jobs deploy by
+  themselves?" (over "Merge it now" and "Wait"): PR 309 merged (main 8bafa20) and Deploy jobs run once by hand, which put
+  20261227.1 live at 1:00 PM PST from GitHub (PRs 308 and 310 with it), no PC.
 
 **Dec 27** (Sun, 12:17 PM PST; the thread "Turn pull request tests back on")
 - "This repo is public since Dec 27 2026, so GitHub's standard Linux machines are free here. Turn the tests back on for
