@@ -1428,3 +1428,16 @@ Kept verbatim so nothing of the old wording is lost.
   - Settled from the CBA without him (the audit's note): the sign-and-trade check's "over the first apron" means above
     $209,015,000 (the Salary Bands table starts Tax Apron #1 at $209,015,001), so a payroll of exactly that is under it
     (BUG-010).
+
+## January 2027
+
+**Jan 1** (Fri, 4:49-4:50 PM PST; the thread "Catch up on Slack and Justin's answers")
+- His card **"Don't send"** ("Send Justin the follow-up above from your Slack?"): Justin answered questions 1-13 on Dec
+  29 and left 14-18 (the money follow-ups) and the fielding-points link open; no follow-up goes to him. Not offered again
+  unless Kyle asks. The release of Woodruff, Cortes and Winker stays his call (Dec 21's "wait to hear from Justin" is
+  not resolved by an answer): `docs/HANDOFF.md` → Waiting on Kyle.
+- His card **"Yes, reprice those three first"** ("Count the draft picks a QO signing costs before bidding on King,
+  Sale, Arozarena?"): the three got QOs on Dec 31, so signing one costs a taxpayer its 2nd and 5th picks and $1M ISBP, a
+  second its 3rd and 6th (`leagues/baseball/cba/aaa-cba.txt`, the QO table). Their bid asks lapse; the bid plan counts
+  the pick cost before Jan 21 (the thread "Plan Gwinnett's free-agent bids", `mlb/src/fa_mlb/bids.py`). Bohm's is
+  unaffected.
