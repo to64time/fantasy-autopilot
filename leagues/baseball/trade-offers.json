@@ -86,18 +86,53 @@
           "fodsId": "fdcbf623-378d-4271-b173-443589cf4af7"
         }
       ],
-      "gwinnettGainM": 11.33,
+      "gwinnettGainM": 11.43,
       "partnerGainM": 18.12,
       "neutralBalanceM": -6.47,
       "mayLookLopsided": false,
       "salary2027M": -7.44,
-      "lineupPar2027": 78.9,
+      "lineupPar2027": 79.5,
       "fills2027": "OF",
       "partnerTalentRatio": 1.1,
       "givesCore": [],
       "onTradeBlock": true,
       "partnerSaid": "The Syracuse rebuild is underway.",
       "priority": 1
+    },
+    {
+      "key": "nashville-sounds:landen-roupp+nasim-nunez>heliot-ramos",
+      "source": "package",
+      "kind": "get",
+      "team": "Nashville Sounds",
+      "teamId": "f4651f87-fce8-4173-b640-ba77dffa0c54",
+      "teamDirection": "retool",
+      "give": [
+        {
+          "name": "Nasim Nunez",
+          "fodsId": "425de42f-3fe9-4495-94fa-20ba5d1367f9"
+        },
+        {
+          "name": "Landen Roupp",
+          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
+        }
+      ],
+      "get": [
+        {
+          "name": "Heliot Ramos",
+          "fodsId": "ed6b1449-78cf-41c7-85e1-34d0ad39dffc"
+        }
+      ],
+      "gwinnettGainM": 2.98,
+      "partnerGainM": 1.52,
+      "neutralBalanceM": -6.47,
+      "mayLookLopsided": false,
+      "salary2027M": 2.44,
+      "lineupPar2027": 23.3,
+      "fills2027": "OF",
+      "partnerTalentRatio": 0.81,
+      "givesCore": [],
+      "onTradeBlock": false,
+      "priority": 2
     },
     {
       "key": "lehigh-valley-ironpigs:joe-musgrove@50+landen-roupp>kody-clemens",
@@ -123,18 +158,18 @@
           "fodsId": "649534ca-6657-4367-b602-ed3954c15742"
         }
       ],
-      "gwinnettGainM": 6.21,
+      "gwinnettGainM": 6.88,
       "partnerGainM": 6.42,
       "neutralBalanceM": -0.19,
       "mayLookLopsided": false,
       "salary2027M": -1.78,
-      "lineupPar2027": 40.4,
+      "lineupPar2027": 42.4,
       "fills2027": "OF",
       "partnerTalentRatio": 1.17,
       "givesCore": [],
       "onTradeBlock": false,
       "partnerSaid": "Am going rebuild. ONLY want very good or top prospects near MLB",
-      "priority": 2
+      "priority": 3
     },
     {
       "key": "charlotte-knights:lucas-spence+nasim-nunez>ben-brown",
@@ -159,49 +194,14 @@
           "fodsId": "228bf4ad-d132-480a-a263-d069342bd939"
         }
       ],
-      "gwinnettGainM": 4.06,
+      "gwinnettGainM": 4.58,
       "partnerGainM": 3.56,
       "neutralBalanceM": -9.77,
       "mayLookLopsided": false,
       "salary2027M": 0.82,
-      "lineupPar2027": 36.1,
+      "lineupPar2027": 39.3,
       "fills2027": "RP",
       "partnerTalentRatio": 0.97,
-      "givesCore": [],
-      "onTradeBlock": false,
-      "priority": 3
-    },
-    {
-      "key": "nashville-sounds:landen-roupp+nasim-nunez>heliot-ramos",
-      "source": "idea",
-      "kind": "get",
-      "team": "Nashville Sounds",
-      "teamId": "f4651f87-fce8-4173-b640-ba77dffa0c54",
-      "teamDirection": "retool",
-      "give": [
-        {
-          "name": "Nasim Nunez",
-          "fodsId": "425de42f-3fe9-4495-94fa-20ba5d1367f9"
-        },
-        {
-          "name": "Landen Roupp",
-          "fodsId": "a38ec2d4-733c-4d3f-80ad-7f392b42c7f1"
-        }
-      ],
-      "get": [
-        {
-          "name": "Heliot Ramos",
-          "fodsId": "ed6b1449-78cf-41c7-85e1-34d0ad39dffc"
-        }
-      ],
-      "gwinnettGainM": 2.52,
-      "partnerGainM": 1.52,
-      "neutralBalanceM": -6.47,
-      "mayLookLopsided": false,
-      "salary2027M": 2.44,
-      "lineupPar2027": 22.6,
-      "fills2027": "OF",
-      "partnerTalentRatio": 0.81,
       "givesCore": [],
       "onTradeBlock": false,
       "priority": 4
@@ -230,55 +230,18 @@
           "fodsId": "273220b3-5f17-476d-b9d8-45e2acfd6ee6"
         }
       ],
-      "gwinnettGainM": 2.48,
+      "gwinnettGainM": 3.1,
       "partnerGainM": 5.69,
       "neutralBalanceM": -8.92,
       "mayLookLopsided": false,
       "salary2027M": -2.78,
-      "lineupPar2027": 40.4,
+      "lineupPar2027": 44.2,
       "fills2027": "RP",
       "partnerTalentRatio": 0.86,
       "givesCore": [],
       "onTradeBlock": true,
       "partnerSaid": "prospects / position player",
       "priority": 5
-    },
-    {
-      "key": "tacoma-rainiers:lucas-spence+nathan-lukes@50>max-meyer",
-      "source": "alternative",
-      "kind": "get",
-      "team": "Tacoma Rainiers",
-      "teamId": "19b67844-8107-4065-a295-b1ee85e8be58",
-      "teamDirection": "retool",
-      "give": [
-        {
-          "name": "Nathan Lukes",
-          "fodsId": "ac122ab0-e31f-478d-8acf-4809850dd65a",
-          "cover": 0.5
-        },
-        {
-          "name": "Lucas Spence",
-          "fodsId": "50cf6266-9e9f-4c80-84c2-02ccaa9c52e7"
-        }
-      ],
-      "get": [
-        {
-          "name": "Max Meyer",
-          "fodsId": "0304a283-c377-4cba-b96c-3cc7a7c8e5e7"
-        }
-      ],
-      "gwinnettGainM": 1.92,
-      "partnerGainM": 1.92,
-      "neutralBalanceM": -1.92,
-      "mayLookLopsided": false,
-      "salary2027M": -2.69,
-      "lineupPar2027": 20.3,
-      "fills2027": "SP",
-      "partnerTalentRatio": 0.92,
-      "givesCore": [],
-      "onTradeBlock": true,
-      "partnerSaid": "Looking for MILB or recently called up talent. Not interested in multiple prospects that probably won't make the MLB",
-      "priority": 6
     },
     {
       "key": "reno-aces:lucas-spence+tanner-houck>grayson-rodriguez",
@@ -303,17 +266,17 @@
           "fodsId": "613d32d6-ba28-47bd-8545-d43d47e2fe09"
         }
       ],
-      "gwinnettGainM": 2.96,
+      "gwinnettGainM": 3.48,
       "partnerGainM": 1.8,
       "neutralBalanceM": -5.64,
       "mayLookLopsided": false,
       "salary2027M": -0.84,
-      "lineupPar2027": 30.5,
+      "lineupPar2027": 33.6,
       "fills2027": "RP",
       "partnerTalentRatio": 1.3,
       "givesCore": [],
       "onTradeBlock": false,
-      "priority": 7
+      "priority": 6
     }
   ]
 }

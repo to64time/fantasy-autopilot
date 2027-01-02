@@ -66,8 +66,8 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   about even on salary; Sale to El Paso if it came to selling. The first run with it is Sat Jan 2's morning.
 - **The rival tracker with Martinez an SP** (the pull request after 330; Dec 10 rosters): the plan 1,650, and
   Jacksonville 1,652 if it spends its room well (Yandy Diaz +60), 2 ahead (it read 15 behind while Martinez could
-  relieve). The money fixture (Jan 2) and the offer sheet (Jan 2) were built before the Python side held him to SP:
-  their next reruns pick it up.
+  relieve). The money fixture (Jan 2) was built before the Python side held him to SP: its next rerun picks it up. The
+  offer sheet was rerun on it the same evening (six gets: Max Meyer from Tacoma out).
 - **Gwinnett's tender list never reached Kyle** when FODS opened the tenders (Dec 30): the once-a-season push had fired
   Dec 12, before the TC salary was set. Fixed in PR 323 (merged Jan 1, 5:54 PM PST; it deploys itself): the push waits
   for the TC salary, splits the calls as FODS's Team Control page holds them, and reminds once 3 days before the Jan 12
@@ -92,7 +92,7 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
    9:30 AM PST: "Gwinnett: tenders are open on FODS" (9 tenders, 7 non-tenders); Sat Jan 9 the reminder if FODS still
    lists calls; none after Jan 12.
 2. Jan 12: the AAA draft lottery (the board reads the room: set `draft.json` `order.slot` if it differs from 24) and
-   the non-tender deadline. The offer sheet (asOf Jan 2, a cover holds for 2027 only, PR 325) stops Jan 23: rerun
+   the non-tender deadline. The offer sheet (asOf Jan 2, a cover holds for 2027 only, Martinez an SP; six gets) stops Jan 23: rerun
    `fa-mlb trades --today --offers` before then, or once FODS's rosters or block change, and merge it.
 3. Jan 15: the Hawks' trade deadline (no pitch after 9 PM PT); AAA 40-man locks and Rule V (don't protect yet, Justin).
 4. Jan 19-21: the releases call; Jan 20 QO deadline and MiLB FA; Jan 21 MLB FA (Sale's bid over his QO in by 11:59 PM
