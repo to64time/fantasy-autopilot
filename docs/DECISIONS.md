@@ -1339,6 +1339,10 @@ Kept verbatim so nothing of the old wording is lost.
 - His card "Merge batch 2 after batch 1, and turn its season parts on?": "Merge, on for Opening Day" (merged after
   batch 1; `lineups.json` `inSeason.on` true, acting from Mar 25 2027; the day rates rebuilt on Mar 18 2027, the
   spring model's first day, and deployed before Mar 24; `docs/BASEBALL-MODEL-V5.md`).
+- His card "What should I build next?", 10:36 AM PST (relayed from the project chat): "Reliever roles" (fix 8 of the
+  deep dive; "Baseball changes only go in if they beat today's model in testing"). Pre-registered in
+  `mlb/studies/PREREG-reliever-roles.md`; it lost 2023 by a hair in both frames, so it was not adopted
+  (`docs/BASEBALL-MODEL-V5.md` → After batch 2: reliever roles).
 - 10:14 AM PST (the thread "Plan Gwinnett's free-agent bids"), his card "Merge and deploy from my PC" on "Merge the
   free-agent lookup fix (PR 301) and deploy it from your PC?": PR 301 merged (main 80b4735) and deployed from his PC,
   Trigger.dev 20261224.1, live 10:20 AM PST (he pasted the one PowerShell line).

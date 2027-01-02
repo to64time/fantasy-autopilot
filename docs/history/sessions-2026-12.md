@@ -6,6 +6,17 @@ entries as they were written.
 
 ---
 
+## Merges on "merge all" — Fri Jan 1, 2027, about 10:00-10:30 PM PST: the thread "Scout the other Hawks league GMs"
+- Kyle's "merge all" on the coordinator's post naming PR 314; the coordinator read it as 314 plus the three older
+  notes pull requests (289, 313, 307), not Dependabot's 283 and 322.
+- PR 314 brought up to date with main 672eff3 (clean), `pnpm check` 3,849 passed, CI passed; merged 10:09 PM PST (main
+  29d4732); Deploy jobs run 53258251054 passed at 10:10 PM PST. The first `hawks-scouting` reports come with the
+  10:40 PM league sweep.
+- 289 (the Dec 22 "Extend nobody" record) and 313 (PR 309's merge and first GitHub deploy): notes only, main merged
+  in clean, merged (main 50ba800, 01d1aa2). 307 (the reliever-roles study, not adopted): study scripts under
+  `mlb/studies` and docs, nothing the running model or the jobs import; main merged in clean, `pnpm check:mlb
+  --require` passed (the Python tests), merged with this handoff line.
+
 ## Cap the absorbs' asks too (Get Hawks trade values right) — Tue Dec 29, 2026, about 10:00-10:30 AM PST: the branch `claude/project-thread-wy9qxc`, from main b4d08fb
 - The weekly MV-c count (the scheduled check-in): 5 #woj-bombs trades since Dec 22, 11:25 AM PST (PG to NYK, LeBron to
   ORL, Mann to LAL, Fox to LAL, Barnes to SAS for two SA 1sts with Murphy and Raynaud), checked in the stored feed and in
@@ -267,6 +278,25 @@ entries as they were written.
   (the week's moves expire, no push, no trade ideas or role changes); the weekly report leaves its section out; the
   watchdog stops its roster-import and PC-loop checks. Hawks and Gwinnett code paths are untouched. Tests for each.
 
+---
+
+## Session 7n, reliever roles (RR1) — Thu Dec 24, 2026, about 10:40 AM-12:15 PM PST: the branch `claude/project-thread-vcb0e3`
+- Kyle's card (10:36 AM PST, "What should I build next?"): "Reliever roles". Read how the build projects relief items
+  (`project.REL_RATES`, Marcel's 3/2/1 rates per relief appearance, `REL_REG` 30) and what MLB's day lines hold
+  (`/mnt/project-files/mlb-pitching/day-lines/`, 2015-2026: about 15-16k relief appearances, 1,250 saves and 2,600
+  holds a season). Pre-registered RR1 before any code (`mlb/studies/PREREG-reliever-roles.md`, b2e2f86): 21 features,
+  four Poisson tree models with monotone limits, walk-forward on 2016-2026 but 2020, a winter frame against AA2 and a
+  spring frame against SP1, stage 6's gate.
+- Code (study only): `mlb/studies/relief_roles.py` (the relief seasons from the day lines, the 40-man clubs on a day,
+  each club's bullpen order, the features, the fit, `apply`), `mlb/studies/reliever_roles.py` (the harness), and a
+  `post` hook in `model_v5.project_aa` (runs after the rate fits, before scoring).
+- Result: both frames better pooled (winter PAR 23.753 -> 23.738, spring 23.605 -> 23.585), in 2024-26, every group
+  and the later seasons, relievers' PAR -1.1% / -1.5%; both lose 2023 by 0.005 / 0.008 PAR, so rule 2 fails and
+  neither is adopted (no fallback: that one is for rule 4). Rerun from scratch after moving the code: the same numbers.
+  `mlb/studies/results/reliever-roles-2026-12-24.json`; `docs/BASEBALL-MODEL-V5.md` → After batch 2.
+- Nothing in force changes; no deploy. Told the deadline thread (its PR #304 owns the dynasty and values fixtures).
+
+---
 
 ## The Dec 22 audit's thread, continued (the deploy of 7182999; the FODS sign-in that fails after a day) — Thu Dec 24, 11:42 AM PST, to Fri Dec 25, 2026, about 12:15 AM PST: the branch `claude/project-thread-85s77t`, restarted from main 7182999
 - Kyle ran the PC deploy ("done", 11:42 AM PST). A read-only check on his PC: `fa-deploy` clean at 7182999, production
@@ -285,6 +315,8 @@ entries as they were written.
   sign-in a day); it now keeps it. Tests: the connector's (kept jar and `FODS_COOKIE`) and the worker's (the new session
   replaces the old one, the next run types nothing); both fail without the fix. Nothing ran against FODS.
 - The coordinator, not Kyle, said to build it while he was away and stop before the merge; his merge and deploy are open.
+
+---
 
 ## Session 7o, continued (PR #301 live; Reject on a bid means "not at this price") — Thu Dec 24, 2026, about 10:15-11:15 AM PST: the branch `claude/project-thread-fw7vcs`, restarted from main 0836a1c
 - Kyle's card "Merge and deploy from my PC" (10:14 AM PST). The Python tests were run again on the PR's main merge
@@ -306,6 +338,8 @@ entries as they were written.
   second Reject, past the walk-away, other years, a planner withdrawal, `bidsOut`) and the worker's run (Reject on the
   site, the next morning's read, the raise at a new price).
 
+---
+
 ## Session 6t, part 4 (the deadline plan on the Dec 24 model) — Thu Dec 24, 2026, about 10:35-11 AM PST: the branch `claude/project-thread-l8csee`
 - The plan went live with the Dec 21 PC deploy (20261222.1, main c32b14b): first build and push "Gwinnett deadline plan
   is on" Dec 21 8:26 PM PST (Slack); the Dec 22 9:01 AM build changed nothing and pushed nothing.
@@ -317,6 +351,8 @@ entries as they were written.
   Hernandez + Bodendorf; Gwinnett 1,661, Jacksonville 1,592). A throwaway run without Stowers: $7.3M of room, rentals
   Adell, Rutschman, Kwan, Joe Ryan, Nootbaar.
 
+---
+
 ## Session 7p (the second tap, audit U-09) — Thu Dec 24, 2026, about 10:35-11:10 AM PST: the branch `claude/project-thread-imffyk`
 - Kyle's card "Add a second tap" (about 10:35 AM PST): Approve on a move that cannot be taken back asks "Yes, send it".
   Built from main `0836a1c` in PR 306: `@fa/core` `SECOND_TAP_TYPES` (messages sent as him, trade answers, bids,
@@ -325,6 +361,8 @@ entries as they were written.
   and `decideFromSite` refuses an Approve without it; the link's page says so. `two_way` and `restructure` stay one
   tap (the card named messages, bids, offers and drops). `pnpm check` 357 files, 3,689 pass.
 - Waits on his merge and one jobs deploy; Slack messages sent before it keep one tap until they expire.
+
+---
 
 ## Session 6y, continued (Gwinnett's money plan on the baseball model's batches 1 and 2) — Thu Dec 24, 2026, about 10:30-11:15 AM PST: the branch `claude/project-thread-iawaib`, restarted from main 0836a1c
 - PR #303 (this rerun) merged Dec 24 on Kyle's card "Merge now" (10:54 AM PST), after main's PR 299 (the one-page
@@ -340,6 +378,8 @@ entries as they were written.
   about $14.4M (was $13.1M); the releases give up $11.5M (was $17.0M); 2029-31 with the plan $101.2M / $122.8M /
   $114.0M; strength on contracts held falls fast after 2028 (1,243 / 624 / 512 / 377 PAR, 2nd in the NL East from
   2029). 2027 and 2028 money unchanged ($273.5M; $259.1M as it stands, $240.4M with the releases).
+
+---
 
 ## Session 7o (Gwinnett's free-agent lookup, again) — Thu Dec 24, 2026, about 9:45-10:45 AM PST: the branch `claude/project-thread-fw7vcs`
 - The scheduled check after FODS's sign-in came back: the desk read worked (8:43 AM PST), and the morning run (9:10 AM
