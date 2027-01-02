@@ -414,8 +414,11 @@
     "maxTargets": 60,
     "maxSignings": 8,
     "backups": 3,
-    "must": ["Chris Sale", "Ramon Laureano", "Ian Happ", "Alec Bohm", "David Bednar"],
+    "must": ["Chris Sale", "Ramon Laureano", "Ian Happ", "Alec Bohm", "David Bednar", "Bryan Abreu"],
     "mustNote": "Free agents Kyle wants first, in order, at the likely price; the rest are picked by value per 2027 dollar. Kyle's card in the rival tracker's thread, Wed Dec 16 2026 1:01 PM PST: \"Swap Sale in for Luzardo\" on \"Swap Chris Sale in for Jesus Luzardo in Gwinnett's bid plan?\" (Sale, Arozarena, Happ, Bednar, Bohm, Rico Garcia for $55.0M: 1,453 PAR, 71 ahead of Jacksonville's best reply). Then the seven of the list Kyle kept, in its order (his card Wed Dec 16 2026 7:15 PM PST: \"Keep the current list\" on \"Reprice Gwinnett's free-agent bids with the new pitcher projections?\"), priced on the values in force when the ceiling rose to $274M.",
+    "pitcherRoles": [
+      {"player": "Nick Martinez", "role": "SP", "source": "The commissioner (Justin), Slack DM to Kyle, Tue Dec 29 2026, answer 4 (summarized): no SP/RP dual eligibility; Martinez counts as an SP until he moves to a real-life bullpen, then can be switched to RP. FODS lists him RP,SP (day-rates-2027.json). Read in the bid run only: he fills SP slots, so Gwinnett's relief slots need their own arms (the spring plan's finding, Jan 1 2027)."}
+    ],
     "skip": [
       {"player": "Randy Arozarena", "why": "Kyle's card of Fri Jan 1 2027, 5:53 PM PST: \"Sale only\" on \"Which qualifying-offer players should Gwinnett still bid on?\" (the plan with the picks counted at the draft board's full value, thread \"Plan Gwinnett's free-agent bids\"): he left the list, so no bid is asked and he is never a target"},
       {"player": "Michael King", "why": "Kyle's card of Fri Jan 1 2027, 5:53 PM PST: \"Sale only\" on \"Which qualifying-offer players should Gwinnett still bid on?\" (the plan with the picks counted at the draft board's full value, thread \"Plan Gwinnett's free-agent bids\"): he left the list, so no bid is asked and he is never a target"}
