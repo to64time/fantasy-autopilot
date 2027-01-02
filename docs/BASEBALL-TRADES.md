@@ -124,8 +124,12 @@ Hinds and Davis Martin, gone are Round Rock's Jhoan Duran and Toledo's Zack Gelo
   Roupp + Musgrove at 50% to Lehigh Valley for Clemens (Dec 27). Under the answer Columbus would have paid Peterson's
   2028-32 in full: its reading on today's values falls from -$3.0M to -$19.7M. Lehigh Valley's is unchanged (Musgrove's
   contract ends after 2027); that get is second on the new sheet.
+- **Refreshed the same evening with Martinez an SP** (Fri Jan 1, about 9 PM PST; PR 331's `league.apply_pitcher_roles`
+  holds each pitcher in `bidStrategy.pitcherRoles` to one role, Justin's answer 4): six gets. Max Meyer from Tacoma
+  drops out: with Martinez in the rotation, Meyer adds 12.7 lineup points in 2027 (was 20.3) and Gwinnett gains
+  +$0.7M, under the $1M floor. Heliot Ramos moves up to second; each other get gains Gwinnett $0.1-0.6M more.
 - Tables: `/mnt/project-files/mlb-trades/` (plan; the earlier ones in `before-2027-01-02/`) and `today/` (the sheet's;
-  Dec 22's in `today-2026-12-22/`).
+  Dec 22's in `today-2026-12-22/`, the seven-get sheet's in `today-2027-01-02/`).
 
 ## Rerun on the audit's code (Mon Dec 21 2026, PST)
 
