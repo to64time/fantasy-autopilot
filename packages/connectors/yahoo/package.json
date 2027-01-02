@@ -14,7 +14,7 @@
     "@fa/players": "workspace:*",
     "@fa/rules": "workspace:*",
     "drizzle-orm": "0.45.4",
-    "node-html-parser": "7.0.1"
+    "node-html-parser": "7.1.0"
   },
   "devDependencies": {
     "@fa/models": "workspace:*",

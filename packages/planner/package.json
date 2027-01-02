@@ -70,6 +70,6 @@
     "@fa/connector-fantrax": "workspace:*",
     "@fa/connector-fods": "workspace:*",
     "@fa/connector-yahoo": "workspace:*",
-    "fast-check": "4.10.2"
+    "fast-check": "4.11.1"
   }
 }
