@@ -1,4 +1,4 @@
-# Handoff — Fri Jan 1, 2027, about 5:30 PM PST
+# Handoff — Fri Jan 1, 2027, about 6:00 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -42,9 +42,16 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   on for Opening Day"; `docs/BASEBALL-MODEL-V4.md`, `-V5.md`) and live, the worker part too; nothing in batch 2 acts
   before Mar 17 2027.
 - **Gwinnett:** the desk, bids, bid watch, rivals, money, news, draft board and trade agent run each morning
-  (`docs/BASEBALL-*.md`); bids up to the $274M ceiling, each on his Approve. The money plan on the new model (PR 303)
-  and the deadline plan on the Dec 24 model (PR 304) are live. Justin's Dec 29 answers: extensions are priced by FODS's
-  calculator, not 150%; the plan priced on it (Holliday now, 2030-37 at $5.67M, unconfirmed) waits on Kyle's merge. Reject on a bid means "not at this price" (PR 305, audit U-07).
+  (`docs/BASEBALL-*.md`); bids up to the $274M ceiling, each on his Approve. The money plan on the new model (PR 303,
+  his card "Merge now": Marte's extension off, Holliday about $14.4M from 2030) and the deadline plan on the Dec 24 model
+  (PR 304) are live. Reject on a bid means "not at this price" (PR 305, audit U-07). Sale and Bohm were first asked
+  Dec 28 (PR 301's list read found all 11 targets). **Qualifying offers** (Jan 1 2027): King, Sale and Arozarena carry
+  one (46.30 points; a taxpayer's first QO signing costs its 2nd and 5th picks and $1M, a second its 3rd and 6th), so
+  the bid plan now counts that cost (`docs/BASEBALL-FA-BIDS.md` → Qualifying offers). His card "Sale only" (Jan 1,
+  5:53 PM PST): Arozarena and King off, Luzardo a primary (PR 327, merged on his card "Merge once CI passes", 6:14 PM
+  PST; it deploys itself). A bid over a QO must be on FODS before Jan 21, 11:59 PM ET.
+  Justin's Dec 29 answers: extensions are priced by FODS's calculator, not 150%; the plan priced on it (PR 326:
+  Holliday now, 2030-37 at $5.67M, unconfirmed) waits on Kyle's merge.
 - **A second tap** ("Yes, send it") before a message as Kyle, a bid, an offer or a drop goes out (PR 306, audit U-09).
 - **CI runs on every pull request again** (Kyle, Dec 27: the repo is public, so GitHub's standard runs are free): the
   typecheck and tests, not for markdown-only changes, a newer push cancelling the older run (`.github/workflows/ci.yml`).
@@ -58,8 +65,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   seen: a sign-in more than a day after the last one. If it is refused again: **Resolved** on "FODS needs a sign-in" on
   `/exceptions`, then **Read from FODS now** on `/l/hawks/cap`.
 - **Gwinnett's tender list never reached Kyle** when FODS opened the tenders (Dec 30, TC salary $780,000): the
-  once-a-season push had fired Dec 12, when the rollover listed his TC players before the salary was set. Fixed on the
-  branch `claude/project-thread-s4tii7` (Jan 1 2027, for his merge): the push waits for the TC salary, splits the calls
+  once-a-season push had fired Dec 12, when the rollover listed his TC players before the salary was set. Fixed in PR 323
+  (merged Jan 1 2027, 5:53 PM PST, and deployed itself): the push waits for the TC salary, splits the calls
   as FODS's Team Control page holds them, and reminds once 3 days before the Jan 12 non-tender deadline. He tenders on
   FODS himself. (Gwinnett's bids: proposed since Dec 28, each on his Approve.)
 - **The Hawks' Pick Ledger has had no good read since Mon Dec 21, 11:39 PM PST** (FODS reworded a protected pick's terms).
@@ -107,8 +114,9 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
    matchup's `matchupPlayers` also takes injury tags only since the roster read and a Fantrax "no game" day (BUG-007).
 6. The morning after the tender fix merges (it deploys itself), about 9:30 AM PST: "Gwinnett: tenders are open on FODS"
    (9 tenders, 7 non-tenders); Sat Jan 9 the reminder if FODS still lists calls; none after Jan 12.
-7. The Gwinnett offer sheet stops Jan 12: rerun `fa-mlb trades --today --offers` before then and merge it (the merge
-   deploys it).
+7. The Gwinnett offer sheet asOf 2027-01-02 (the commissioner's answer: a cover holds for 2027 only; seven gets) stops
+   Jan 23: rerun `fa-mlb trades --today --offers` before then, or once FODS's rosters or block change, and merge it (the
+   merge deploys it).
 8. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
    pinned tests moved; a two-way player then gets a hitter's rate, audit BUG-052) and merge before Mar 24 (the merge
    deploys); `inSeason.on` is already true and acts from Mar 25. Mar 17-23: the spring mornings only say who would come

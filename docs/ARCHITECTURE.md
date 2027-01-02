@@ -1689,6 +1689,9 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `young_age`, `core_allowed` (`Finder.may_give`: a core player goes only when named; `trade_offers` marks such an
   offer `allowCore`), `keep` (never offered, core or not; wins over `core_allowed`); `Finder.unrealistic` (the floor, youth for rebuilders and retoolers, prospect block notes),
   `talent_ratio`, `fills`; 120 targets; the block from the newest `trade-block-aaa-*` (`.json` from the desk too).
+- `mlb/src/fa_mlb/trades.py`, Jan 1 2027: `Realism.cover_seasons` (`trades.rules.coverSeasons` 1, the commissioner's
+  answer of Dec 29 2026): a cover holds for the current season only in `Side.gain`, `surplus_view`, `receive_view` and
+  `neutral_balance`; the team that gets the player pays his later years in full.
 - `apps/worker` `lib/pitch-send.ts`: `recordPitch` keeps an optional `why` in the explanation and
   `pushWaitingPitches` adds it after the tank line, then `cannotSend` (round 2). Since Dec 11:
   `recordPitch`, `pushWaitingPitches` and `sendSubmittedPitches` take a `leagueId`
