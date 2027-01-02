@@ -102,8 +102,9 @@ export function planPitchers(page: LineupPage, rates: DayRates, mlbamByFods?: Re
       sp,
       rp,
       ...(rate ? { rate } : {}),
-      // FODS counts a pitcher against the six starters when it lists him at SP alone (spring-2027.json, Dec 16 2026).
-      countsAsSp: r.positions.includes("SP") && !r.positions.includes("RP"),
+      // Every pitcher listed at SP counts against the six starters, SP/RP too (the commissioner, Dec 29 2026;
+      // spring-2027.json `roster.spCount`).
+      countsAsSp: r.positions.includes("SP"),
     });
   }
   return out;
@@ -212,7 +213,7 @@ export function pitcherGainFor(input: { page: LineupPage; rates: DayRates; roste
     if ((r.pts ?? 0) < floor) out = { gain: 0, why: `SP: his ${Math.round(r.pts ?? 0)} projected points are well under Gwinnett's weakest active starter's` };
     else {
       priced++;
-      const cand: PlanPitcher = { id, name: c.name, ...(c.mlbam !== undefined ? { mlbam: c.mlbam } : {}), sp, rp, rate: r, countsAsSp: sp && !rp };
+      const cand: PlanPitcher = { id, name: c.name, ...(c.mlbam !== undefined ? { mlbam: c.mlbam } : {}), sp, rp, rate: r, countsAsSp: sp };
       const g = slotAwareGain(pitchers, cand, { spCap: input.spCap, rpCap: input.rpCap, daysLeft: input.daysLeft, spMax: input.spMax, activeFull });
       out = { gain: g.gain, why: g.why, ...(g.replaces ? { replaces: { name: g.replaces.name, fodsId: g.replaces.id, pts: g.replaces.pts ?? 0 } } : {}) };
     }

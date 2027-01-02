@@ -1,4 +1,4 @@
-# Handoff — Fri Jan 1, 2027, about 7:00 PM PST
+# Handoff — Fri Jan 1, 2027, about 7:30 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -46,9 +46,12 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   bill, arb extensions, the repeat-offender reset). Kyle's card Jan 1 "Don't send": no follow-up. Don't offer it again.
 - **AAA moves to 1 SP and a rotation** (Justin; his tutorial is coming). The lineups and pitching plan still use the CBA's
   2 SP and 6 active SP (`intake.json` `roster.starters` is a doubt). The rebuild waits on the tutorial. A pitcher is SP
-  or RP, never both.
-- **Options, for the spring plan:** only TC and ARB players can be optioned; a guaranteed deal must clear waivers to go
-  down. `docs/BASEBALL-SPRING.md` is not changed for it yet.
+  or RP, never both: the spring plan, the call-ups and the pitching plan count every pitcher FODS lists at SP against
+  the six (`spring-2027.json` `roster.spCount`, PR 328); the slot filling does not yet.
+- **Options:** only TC and ARB players can be optioned; a guaranteed deal must clear waivers to go down. The spring plan
+  goes by both answers: on the bid list in force (with Abreu, PR 329) it scores 5,507 (5,443 without him), Nick
+  Martinez ($1.00M guaranteed) is a keep or waive in place of Roupp, and Pages waits in the minors as the second catcher
+  (`docs/BASEBALL-SPRING.md`; tables in the project files' `mlb-spring`).
 - **Extensions are priced by FODS's calculator**, not the CBA's 150% (the CBA is out of date; Justin will rewrite it).
   The money plan prices them that way since PR 326 (merged on Kyle's "merge", Jan 1 6:50 PM PST; it deploys itself),
   rerun on the "Sale only" list: Holliday now, 2030-37 at $5.67M, and Sogard at $760K, both unconfirmed (no word on
@@ -85,8 +88,8 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
    ET).
 5. After each merge that changes the jobs: its Deploy jobs run passed (`gh api`, free). A migration stops at the
    migration check: Set up database on Kyle's OK, then Run workflow.
-6. Justin's 1-SP tutorial: rebuild the lineup and pitching plans, settle `roster.starters`; add the options rule to the
-   spring plan. A fielding-points reading is still open (`scoring.rules`).
+6. Justin's 1-SP tutorial: rebuild the lineup and pitching plans (their slot filling still lets an SP/RP pitcher take
+   an RP slot), settle `roster.starters`. A fielding-points reading is still open (`scoring.rules`).
 7. Mar 18 2027: rebuild the day rates (`fa-mlb values`, `pnpm baseball:rates`) and merge before Mar 24; Mar 17-23 the
    spring mornings only say who would come up (BUG-042). Mar 23: the AAA extension deadline.
 8. Mar 25 on: capture FODS's Lineup page on the first game day with a locked and an injured row and set `lineups.json`

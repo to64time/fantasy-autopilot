@@ -1745,7 +1745,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   call-up, 40man then 26man for a minor leaguer off the 40-man; an activation options someone first), `callUpIdeas`
   (a minor leaguer MLB has on an active roster up for the active player of his side who scores least now, never one
   of the last two catchers for a non-catcher (also on an IL activation), the
-  starters counted as FODS counts them by `fodsSpCounts`; option, 40-man, call-up; a player who cannot be optioned is
+  starters counted by `fodsSpCounts`, every pitcher listed at SP, SP/RP too (the commissioner, Dec 29 2026); option,
+  40-man, call-up; a player who cannot be optioned is
   a need, no steps; `docs/BASEBALL-SPRING.md`).
 - `apps/worker` `lib/gwinnett.ts` + `trigger/gwinnett-lineup.ts` (task `gwinnett-lineup`, the executor slot, 600 s):
   `gwinnettMorningBooking` (booked by `daily-planner`; in the 7 days before Opening Day a spring roster check:

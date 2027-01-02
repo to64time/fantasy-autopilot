@@ -6,6 +6,36 @@ entries as they were written.
 
 ---
 
+## Count SP/RP pitchers as starters, PR 328 (Plan Gwinnett's Opening Day roster) — Fri Jan 1, 2027, about 6:35-7:30 PM PST: the branch `claude/project-thread-pwpjhd`, from main fabc6bc (main 74bb538 merged in)
+- The bid list changed on Kyle's card "Sale only" (Jan 1, 5:53 PM PST; PR 327): Arozarena and King off, Luzardo a
+  primary at 5y $13.57M. `fa-mlb spring` on main: the plan 5,597 (it was 5,651 on Dec 24), 40-man 34/40; Luzardo and
+  Sale head the rotation; with Arozarena gone Lucas Spence (Houston's 40-man, 117 points if up) joins the 40-man and
+  the 26-man, Raley comes up and Pages stays in the 40-man's minors.
+- The commissioner's answers of Dec 29 2026 (answer 4: a pitcher is an SP or an RP, never both, Nick Martinez an SP
+  until he moves to a real-life bullpen; answer 5: only team-control and arbitration players are optioned, a veteran's
+  contract goes down only through waivers). Answer 4 settles who counts against the CBA's six starters: every pitcher
+  FODS lists at SP, one listed at SP and RP too, and he fills SP slots only. FODS's own counter left Martinez out on
+  Dec 16, so it is the stricter count. `spring.py` `sp_tag` / `rp_only`, `spring-2027.json` `roster.spCount`
+  ("sp-listed", its source), `@fa/planner` `fodsSpCounts` (call-ups, IL activations) and the pitching plan's
+  `countsAsSp` (`pitching.ts`, `lib/gwinnett-pitching.ts`) all count them the same way. The pitching plan's slot
+  filling (`fillPitcherSlots`) and the lineup optimizer still let an SP/RP pitcher fill an RP slot: their rebuild
+  waits on the one-SP rotation tutorial (the intake's note).
+- On that count seven starters no longer fit six: the plan 5,443, Martinez ($1.00M, guaranteed, no options) out of the
+  26 as "keep or waive". `moves` now names who goes down if Kyle keeps such a player: a starter when he counts as one
+  and the six are full, one who can be optioned first (Roupp: keeping Martinez and optioning Roupp scores 5,443 too, so
+  no waivers are needed). Still open: whether the six stay once AAA moves to one SP slot and a rotation.
+- Answer 5 is recorded as settled (`spring-2027.json` `options.answer`); the plan's summary now lists only the open
+  questions (the six SP after the rotation change, Rule V: Justin said Jan 1 not to protect anyone yet). With Martinez
+  an SP, Bednar and Hall are the only relievers and two of the four relief slots go unused each day: the next relievers
+  (31 to 45 points) add less than the last bench bat (Raley, 49), so a reliever worth about 50 points or more would add
+  to the plan (told the bids thread). The bids thread added Bryan Abreu (RP, 5y up to $2.58M, a primary; PR 329, live
+  about 7:27 PM PST), merged in here: the plan 5,507, 17 H / 9 P, 40-man 35/40, Abreu in the bullpen and Pages back to
+  the 40-man's minors (one catcher on the 26-man; Pages and Salazar next up). The plan doc (Claude Doc) and the project
+  files' `mlb-spring` tables are refreshed; the old-count run is kept in `mlb-spring/before-sp-ruling-2027-01-02/`.
+- Tests: `mlb/tests/test_spring.py` (the count, the keep-or-waive swap), `packages/planner/test/mlb-pickups.test.ts`.
+  `pnpm check` passed (3,807 tests, 3 skipped, and the Python suite) before main was merged in, and again after each
+  merge of main (PRs 324 and 326, then 329).
+
 ## A reliever for the room left (Plan Gwinnett's free-agent bids) — Fri Jan 1, 2027, about 7:00-7:30 PM PST: the branch `claude/project-thread-fw7vcs`, from main 74bb538
 - After PR 327 went live (6:30 PM PST), the spring thread's rerun on Justin's answer 4 (no SP/RP dual: Nick Martinez
   an SP) found only Bednar and Hall as relievers, two of four daily relief slots unused, and asked whether the bid list

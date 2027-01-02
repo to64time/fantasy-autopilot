@@ -8,7 +8,8 @@ saves itself (tier auto, `docs/BASEBALL-LINEUPS.md`) and a pickup is still an `f
 ## What the league makes of a "two-start week"
 The AAA league plays one- and two-day matchups, not weeks: Mon/Tue, Wed/Thu, Fri, Sat, Sun (CBA "Regular Season
 Schedule"), daily lineups with SP and RP slots (the CBA says 2 SP; FODS's Lineup page footnote says 1: a question for
-Justin, the plan uses the page's number), six starters at most on the 26-man as FODS counts them (listed at SP alone).
+Justin, the plan uses the page's number), six starters at most on the 26-man, every pitcher listed at SP counted,
+SP/RP too (the commissioner, Dec 29 2026; `countsAsSp`).
 So what matters is the SP slot-days: each day, are there starts to fill the SP slots, and are good starts left on
 the bench. The plan shows the Mon-Sun week's two-start pitchers too, because that is how MLB's rotations read.
 
