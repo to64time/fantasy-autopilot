@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Count SP/RP pitchers as starters (Plan Gwinnett's Opening Day roster) — Fri Jan 1, 2027, about 6:35-7:30 PM PST: the branch `claude/project-thread-pwpjhd`, from main fabc6bc (main 74bb538 merged in)
+## Count SP/RP pitchers as starters, PR 328 (Plan Gwinnett's Opening Day roster) — Fri Jan 1, 2027, about 6:35-7:30 PM PST: the branch `claude/project-thread-pwpjhd`, from main fabc6bc (main 74bb538 merged in)
 - The bid list changed on Kyle's card "Sale only" (Jan 1, 5:53 PM PST; PR 327): Arozarena and King off, Luzardo a
   primary at 5y $13.57M. `fa-mlb spring` on main: the plan 5,597 (it was 5,651 on Dec 24), 40-man 34/40; Luzardo and
   Sale head the rotation; with Arozarena gone Lucas Spence (Houston's 40-man, 117 points if up) joins the 40-man and

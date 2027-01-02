@@ -45,7 +45,7 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
 - **AAA moves to 1 SP and a rotation** (Justin; his tutorial is coming). The lineups and pitching plan still use the CBA's
   2 SP and 6 active SP (`intake.json` `roster.starters` is a doubt). The rebuild waits on the tutorial. A pitcher is SP
   or RP, never both: the spring plan, the call-ups and the pitching plan count every pitcher FODS lists at SP against
-  the six (`spring-2027.json` `roster.spCount`, branch `claude/project-thread-pwpjhd`); the slot filling does not yet.
+  the six (`spring-2027.json` `roster.spCount`, PR 328); the slot filling does not yet.
 - **Options:** only TC and ARB players can be optioned; a guaranteed deal must clear waivers to go down. The spring plan
   goes by both answers: on the "Sale only" list it scores 5,443 (5,597 on the old count), Nick Martinez ($1.00M
   guaranteed) is a keep or waive in place of Roupp, and two of the four relief slots go unused
