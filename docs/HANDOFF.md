@@ -1,4 +1,4 @@
-# Handoff — Fri Jan 1, 2027, about 6:35 PM PST
+# Handoff — Fri Jan 1, 2027, about 7:00 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -47,9 +47,11 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   or RP, never both.
 - **Options, for the spring plan:** only TC and ARB players can be optioned; a guaranteed deal must clear waivers to go
   down. `docs/BASEBALL-SPRING.md` is not changed for it yet.
-- **Extensions are priced by FODS's calculator**, not the CBA's 150% (the CBA is out of date; Justin will rewrite it): the
-  money plan's extension part is wrong. The money thread has the card "Rebuild the extension plan on FODS's calculator
-  price now?".
+- **Extensions are priced by FODS's calculator**, not the CBA's 150% (the CBA is out of date; Justin will rewrite it).
+  The money plan prices them that way since PR 326 (merged on Kyle's "merge", Jan 1 6:50 PM PST; it deploys itself),
+  rerun on the "Sale only" list: Holliday now, 2030-37 at $5.67M, and Sogard at $760K, both unconfirmed (no word on
+  extending TC or ARB players); 2027 $270.7M, 2028 planned $237.6M, $6.4M under the line. The deadline plan
+  (`docs/BASEBALL-DEADLINE.md`, $273.5M and $537K of room) is still on the old bid list.
 - **Gwinnett's tender list never reached Kyle** when FODS opened the tenders (Dec 30): the once-a-season push had fired
   Dec 12, before the TC salary was set. Fixed in PR 323 (merged Jan 1, 5:54 PM PST; it deploys itself): the push waits
   for the TC salary, splits the calls as FODS's Team Control page holds them, and reminds once 3 days before the Jan 12
@@ -62,7 +64,8 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
 - **Gwinnett:** tenders and non-tenders on FODS by **Jan 12** (list in `offseason-moves.json`); the release of
   Woodruff, Cortes and Winker (his Dec 21 "wait to hear from Justin"; Justin never answered it): the 2027 part counts
   only if each clears waivers before MLB FA opens Jan 21, so decide by about **Jan 19**; the 2028-31 savings are the same
-  any time before Dec 11 2027. Accept the baseball ruleset. Sale's and Bohm's bid asks run to 10:40 PM PT tonight; the next morning's
+  any time before Dec 11 2027. Any extension (the plan's Holliday and Sogard) is his on FODS by Mar 23. Accept
+  the baseball ruleset. Sale's and Bohm's bid asks run to 10:40 PM PT tonight; the next morning's
   plan asks on PR 327's list.
 - iPhone notifications (SETUP §14), HypeSeason's PC part (`restart-loop.cmd`), `CRON_SECRET` on Vercel (he pastes it).
 - Open pull requests: 289 (extend nobody), 307, 313, 314, and Dependabot's 283 and 322 (a session runs `pnpm check` first).
@@ -86,5 +89,7 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
    spring mornings only say who would come up (BUG-042). Mar 23: the AAA extension deadline.
 8. Mar 25 on: capture FODS's Lineup page on the first game day with a locked and an injured row and set `lineups.json`
    `gameDayCapture` (X-04, BUG-039). Until then every Gwinnett lineup waits for his Approve.
-9. A session with the MLB data: `fa-mlb money --write-fixture fixtures/models/mlb-money-2027.json` (BUG-072).
+9. The morning after PR 326's deploy: the `baseball-money` snapshot shows Holliday and Sogard, unconfirmed, and 2027
+   $270.7M. The money file records its inputs since Jan 1 and still prices a point at $157,555 against the values run's
+   $157,683 (BUG-072): rerun `pnpm mlb:values` and `fa-mlb money --write-fixture` the same day to find why.
 10. Jul 1 2027: check the Hawks' first summer plan (BUG-047). Aug 2027: the new NFL season checklist before Unpause.
