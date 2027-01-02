@@ -5,9 +5,9 @@
   "teams": 30,
   "order": {
     "straight": true,
-    "slot": null,
-    "slotRange": [19, 28],
-    "evidence": "CBA (leagues/baseball/cba/aaa-cba.txt): \"Playoff teams are slotted 19-30 based on their finish in the playoffs (by regular season record). This means that the World Series runner-up will always pick #29, with the Champion picking #30.\" Justin's payouts (AAA Slack, Sep 30 2026): Gwinnett a division winner; Worcester champion, Oklahoma City runner-up. So Gwinnett picks 19-28 until FODS's room shows the order. The CBA names no snake: the same slot each round."
+    "slot": 24,
+    "slotRange": [22, 24],
+    "evidence": "The commissioner's draft sheet (a screenshot in his AAA Slack DM to Kyle, Dec 29 2026; summarized in leagues/baseball/sources/justin-2026-12-29.txt): the 18 lottery teams, then the 12 playoff teams with no lottery odds, Gwinnett 24th. His message called Gwinnett tied for the best odds; his sheet does not, and the board follows the sheet. The first picks of Columbus (14), Las Vegas (10) and Round Rock (23), Louisville and Reno slide back ten slots for $40M+ over the tax, so Gwinnett's first pick is about 22 and its later picks 24th in each round. Straight order (his answer 10: as in real life). The lottery is Jan 12 2027; the board reads FODS's room over this once it shows the order. Before: CBA, playoff teams slotted 19-30."
   },
   "pool": {
     "amount": null,
@@ -15,7 +15,7 @@
   },
   "cbPicks": {
     "addPool": true,
-    "evidence": "CBA: \"Competitive Balance Round A or B draft picks CAN be traded only by the original team holding the draft pick rights.\" Whether such a pick brings its slot's money into the pool (as in MLB) is not written: a question for Justin; read as yes."
+    "evidence": "CBA: \"Competitive Balance Round A or B draft picks CAN be traded only by the original team holding the draft pick rights.\" The 2027 FYPD's (the commissioner's sheet, Dec 29 2026): Round A Memphis, Louisville (from Oklahoma City), Albuquerque, Nashville; Round B Las Vegas, St. Paul, Toledo, Louisville. Gwinnett has none. Whether such a pick brings its slot's money into the pool (as in MLB) is not written and was not answered: read as yes."
   },
   "availability": {
     "sigma": 0.5,
@@ -33,7 +33,7 @@
     "maxPerDay": 24,
     "closedCheckHourPT": 17,
     "slackMinutes": 30,
-    "note": "Each live read is one Browserless session (about 1 unit). While the room is open: hourly 7 AM-11 PM PT, every 15 minutes when Gwinnett is 3 picks or fewer away, 24 a day at most (a week of draft at most about 170 units). While it is closed: the desk's morning read, one more at 5 PM PT (about 30 a month) and one after any commissioner Slack post about the draft."
+    "note": "Each live read is one Browserless session (about 1 unit). While the room is open: hourly 7 AM-11 PM PT, every 15 minutes when Gwinnett is 3 picks or fewer away, 24 a day at most (a week of draft at most about 170 units). While it is closed: the desk's morning read, one more at 5 PM PT (about 30 a month) and one after any commissioner Slack post about the draft. The clock (the commissioner, Dec 29 2026): 4 hours a pick, frozen overnight (US); when it runs out and the team's queue is empty, the pick is skipped, so Gwinnett's queue in FODS's room must never be empty while it is on deck."
   },
   "pushPicksAway": [3, 1, 0],
   "trade": {
@@ -42,11 +42,8 @@
     "holderMarginM": 0.5
   },
   "questions": [
-    "When does the FYPD start, and does it run in FODS's draft room?",
-    "How long is each pick's clock, and what happens when it runs out?",
-    "Where does Gwinnett pick, and is the order straight or snake?",
-    "What is each team's bonus pool (or the table by slot)?",
-    "Are there competitive-balance picks this year, who has them, and does a CB pick add its slot money to the pool?",
+    "What is each team's bonus pool (or the table by slot)? (The commissioner, Dec 29 2026: known once the Jan 12 lottery is done.)",
+    "Does a competitive-balance pick add its slot money to the pool?",
     "Does leftover pool money go to the MiLB balance (Gwinnett shows $277,600 now)?"
   ]
 }

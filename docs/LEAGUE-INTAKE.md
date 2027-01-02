@@ -15,9 +15,12 @@ cites; when nothing required is unknown, it becomes the draft ruleset Kyle accep
   sections: League, Scoring, Roster, Lineups, Transactions, Contracts & cap, Draft, Calendar, Takeover; 12 required for
   a ruleset). Another sport gets its own template the same way.
 - `leagues/baseball/intake.json`: Kyle's league, the Gwinnett Stripers in the Moneyball Dynasty AAA league (Dec 10
-  2026): 38 of 50 answered, 4 doubts and 2 open questions for the commissioner, every required field answered, 83 of
-  83 quotes found in `leagues/baseball/cba/aaa-cba.txt` (the AAA CBA), `sources/fods-2026-12-10.txt` (FODS's
-  scoring, lineup, ids, calendar), `sources/slack-2026-12-09.txt` and `sources/kyle-2026-12-08.txt`. Its draft
+  2026; Justin's answers added Jan 1 2027): 39 of 50 answered, 4 doubts and 2 open questions for the commissioner,
+  every required field answered, 90 of 90 quotes found in `leagues/baseball/cba/aaa-cba.txt` (the AAA CBA, which
+  Justin says is out of date), `sources/fods-2026-12-10.txt` (FODS's scoring, lineup, ids, calendar),
+  `sources/slack-2026-12-09.txt`, `sources/kyle-2026-12-08.txt`, `sources/justin-2026-12-29.txt` (a summary of his
+  DM answers, not his words: the repo is public) and `sources/slack-2026-12-30.txt` (his league posts and the 2027
+  calendar). Its draft
   ruleset is `leagues/baseball/ruleset.v1.json` (`--promote`; the tests check the two stay in step). The Dec 9 intake
   is kept as `fixtures/rules/baseball-intake-2026-12-09.json` for the tests that fill an intake by hand.
 - `@fa/rules` `intake.ts`: the format (`LeagueIntake`), `checkIntake`, `quoteMatch`, `promoteIntake`.
