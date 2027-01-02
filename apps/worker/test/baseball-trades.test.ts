@@ -142,25 +142,39 @@ describe("Gwinnett's trade agent", () => {
     // A deal that adds 2027 salary: FODS's payroll from the desk's read plus the open bids against the ceiling.
     const adds = { ...sheet, offers: [{ ...sheet.offers[0]!, salary2027M: 5 }] };
     const open = { keep: [], core: [], ceiling: 264_000_000, season: 2027 };
+    // No tenders in the plan for these first checks (the real plan's are below, audit BUG-071).
+    const noTenders = { season: 2027, team: { name: "Gwinnett Stripers" }, tenders: { tender: [] } };
     const b = await setup();
-    expect((await planBaseballPitches(b.db, { ...b.deps, sheet: adds, anyHour: true, protect: open })).result?.skipped.map((s) => s.why)).toEqual([expect.stringMatching(/2027 payroll is not known/)]);
-    const desk = (payroll: number) =>
-      saveSnapshot(b.db, {
+    const bdeps = { ...b.deps, offseasonMoves: noTenders as unknown };
+    expect((await planBaseballPitches(b.db, { ...bdeps, sheet: adds, anyHour: true, protect: open })).result?.skipped.map((s) => s.why)).toEqual([expect.stringMatching(/2027 payroll is not known/)]);
+    const desk = (db: typeof b.db, payroll: number, agoMs = 60_000) =>
+      saveSnapshot(db, {
         source: "fods",
         kind: BASEBALL_DESK_READ_KIND,
-        fetchedAt: new Date(NOW.getTime() - 60_000),
-        payload: { readAt: new Date(NOW.getTime() - 60_000).toISOString(), myTeam: { team: "Gwinnett Stripers", players: [{ id: "p-cron", name: "Jake Cronenworth" }, { id: "p-mus", name: "Joe Musgrove" }], financials: { "Total Payroll": { "2027": payroll } } }, activity: [], calendars: [], windows: {}, missed: [] },
+        fetchedAt: new Date(NOW.getTime() - agoMs),
+        payload: { readAt: new Date(NOW.getTime() - agoMs).toISOString(), myTeam: { team: "Gwinnett Stripers", players: [{ id: "p-cron", name: "Jake Cronenworth", contract: { "2027": 11_000_000 } }, { id: "p-mus", name: "Joe Musgrove" }], financials: { "Total Payroll": { "2027": payroll } } }, activity: [], calendars: [], windows: {}, missed: [] },
       });
-    await desk(252_000_000);
+    await desk(b.db, 252_000_000);
     // An open bid of $8M holds its place: 252 + 8 + 5 is over 264.
     const bid = await recordIntent(b.db, { leagueId: GWINNETT, period: { season: 2027, date: "2026-12-11" }, type: "fa_bid", payload: { player: "Chris Sale", years: 1, aav: 8_000_000 }, actor: "baseball-offseason", firstStep: { to: "awaiting_approval", actor: "notifier" } });
     expect(await openBidsHeld(b.db)).toBe(8_000_000);
-    const over = await planBaseballPitches(b.db, { ...b.deps, sheet: adds, anyHour: true, protect: open });
+    const over = await planBaseballPitches(b.db, { ...bdeps, sheet: adds, anyHour: true, protect: open });
     expect(over.result?.skipped.map((s) => s.why)).toEqual([expect.stringMatching(/would take 2027 payroll to \$265\.0M with the open bids, over the \$264\.0M ceiling/)]);
-    // The bid rejected, the same deal fits.
+    // A tender FODS does not carry yet counts as the bids count it (audit BUG-071); one already on his row does not.
     await applyDecision(b.db, { actionIds: [bid.action.id], decision: "reject", actor: "kyle:site" });
-    expect((await planBaseballPitches(b.db, { ...b.deps, sheet: adds, anyHour: true, protect: open })).recorded).toHaveLength(1);
+    const tenders = (pages: number) => ({ ...noTenders, tenders: { tender: [{ player: "Jake Cronenworth", expected: 11_000_000 }, { player: "Pedro Pages", expected: pages }] } });
+    const tendered = await planBaseballPitches(b.db, { ...bdeps, offseasonMoves: tenders(8_000_000), sheet: adds, anyHour: true, protect: open });
+    expect(tendered.result?.skipped.map((s) => s.why)).toEqual([expect.stringMatching(/would take 2027 payroll to \$265\.0M with the open bids and \$8\.0M of tenders not on FODS's payroll yet, over the \$264\.0M ceiling/)]);
+    // The bid rejected and the tender smaller, the same deal fits.
+    expect((await planBaseballPitches(b.db, { ...bdeps, offseasonMoves: tenders(2_000_000), sheet: adds, anyHour: true, protect: open })).recorded).toHaveLength(1);
     await b.close();
+
+    // A desk read past the bids' 30 hours: the payroll is not stood on, and the skip says why.
+    const c = await setup();
+    await desk(c.db, 200_000_000);
+    const stale = await planBaseballPitches(c.db, { ...c.deps, now: new Date(NOW.getTime() + 31 * 3_600_000), offseasonMoves: noTenders, sheet: adds, anyHour: true, protect: open });
+    expect(stale.result?.skipped.map((s) => s.why)).toEqual(["adds 2027 salary, and Gwinnett's 2027 payroll is not known (the desk's last read of it is 1 day old, past the 30 hours the bids allow): not pitched until it is"]);
+    await c.close();
   });
 
   it("pitches nothing when the kept names cannot be read, and reads them from the plan files", async () => {

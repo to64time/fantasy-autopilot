@@ -11,7 +11,7 @@ import { DEFAULT_GLEAGUE_POLICY } from "@fa/planner";
 import { actions, autopilotDecisions, history, leagues, openExceptions, recordIntent, resumeEverything, snapshots, stopEverything, transition } from "@fa/db";
 import { insertActions, openMemoryDb } from "@fa/db/testing";
 import { and, eq } from "drizzle-orm";
-import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, dropBlocked, executeGleagueSubmitted, gleagueMyTeam, gleagueOutcomePush, gleaguePolicy, planGleagueRun, rosterFrom, twoWayBlocked } from "../src/lib/hawks-gleague";
+import { GLEAGUE_PLAN_KIND, GLEAGUE_READ_KIND, contractSalaried, dropBlocked, executeGleagueSubmitted, gleagueMyTeam, gleagueOutcomePush, gleaguePolicy, planGleagueRun, rosterFrom, twoWayBlocked } from "../src/lib/hawks-gleague";
 import { DROP_TYPE, dropTarget, gleagueDrops, recordGleagueDrops } from "../src/lib/hawks-gleague-drops";
 
 type Db = Awaited<ReturnType<typeof openMemoryDb>>["db"];
@@ -22,6 +22,9 @@ const NOW = new Date("2026-12-08T03:00:00Z");
 const CHOMCHE = "7f559d1d-0890-4042-8e28-d909b034f6ee";
 const chomche = { player: "Ulrich Chomche", source: "Kyle, Dec 7 2026: card pick \"Drop Chomche\"" };
 
+/** My Team's contract years as FODS shows them (Dec 28 2026 read): a rookie deal carries salaries, a bid contract none. */
+const ROOKIE_DEAL = [{ season: "2026-27", salary: 2_000_000 }, { season: "2027-28", salary: 2_100_000 }];
+const BID_CONTRACT = [{ season: "2026-27", salary: null }, { season: "2027-28", salary: null }];
 /** My Team of Sun Dec 6, 11:39 PM PST: six G-League contracts, all league-drafted or sent down. */
 const myTeam = {
   page: {
@@ -31,8 +34,8 @@ const myTeam = {
       {
         unit: "g-league",
         contracts: [
-          { id: "586f57e9-96f6-4e47-8bd1-810e05981887", name: "Narcisse Ngoy", tags: ["UP/DOWN ELIG"] },
-          { id: "5182e738-ccff-47b3-b09d-7d7a8534f836", name: "Darryn Peterson", tags: ["UP/DOWN ELIG"] },
+          { id: "586f57e9-96f6-4e47-8bd1-810e05981887", name: "Narcisse Ngoy", tags: ["UP/DOWN ELIG"], years: ROOKIE_DEAL },
+          { id: "5182e738-ccff-47b3-b09d-7d7a8534f836", name: "Darryn Peterson", tags: ["UP/DOWN ELIG"], years: ROOKIE_DEAL },
         ],
       },
     ],
@@ -144,7 +147,7 @@ describe("an approved drop on FODS", () => {
 
   async function approved(db: Db) {
     // My Team read after the win: the executor checks his contract on it before the waive is sent (audit B-07).
-    await snap(db, "fods-my-team", "2026-12-08T02:50:00Z", { page: { ...myTeam.page, units: [{ unit: "g-league", contracts: [...myTeam.page.units[0]!.contracts, { id: CHOMCHE, name: "Ulrich Chomche", tags: [] }] }] } });
+    await snap(db, "fods-my-team", "2026-12-08T02:50:00Z", { page: { ...myTeam.page, units: [{ unit: "g-league", contracts: [...myTeam.page.units[0]!.contracts, { id: CHOMCHE, name: "Ulrich Chomche", tags: [], years: BID_CONTRACT }] }] } });
     await recordGleagueDrops(db, { now: NOW, drops: [chomche], notify: async () => undefined });
     const [row] = await drops(db);
     await transition(db, { actionId: row!.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
@@ -189,10 +192,72 @@ describe("an approved drop on FODS", () => {
       await snap(db, "fods-my-team", "2026-12-08T02:50:00Z", { page: { units: [{ unit: "g-league", contracts: [{ id: CHOMCHE, name: "Ulrich Chomche" }] }, { unit: "two-way", contracts: [{ id: "t1", name: "Two Way", tags: [] }] }] } });
       expect(await dropBlocked(db, "Ulrich Chomche", NOW)).toMatch(/no contract tags/);
       expect(await dropBlocked(db, "Two Way", NOW)).toMatch(/not on a G-League contract/);
-      await snap(db, "fods-my-team", "2026-12-08T02:55:00Z", { page: { units: [{ unit: "g-league", contracts: [{ id: CHOMCHE, name: "Ulrich Chomche", tags: [] }] }] } });
+      await snap(db, "fods-my-team", "2026-12-08T02:55:00Z", { page: { units: [{ unit: "g-league", contracts: [{ id: CHOMCHE, name: "Ulrich Chomche", tags: [], years: BID_CONTRACT }] }] } });
       expect(await dropBlocked(db, "Ulrich Chomche", NOW)).toBeUndefined();
       // The same read three days on is too old to answer.
       expect(await dropBlocked(db, "Ulrich Chomche", new Date(NOW.getTime() + 3 * 86_400_000))).toMatch(/over two days ago/);
+    } finally {
+      await close();
+    }
+  });
+
+  it("by contract, not by badge: a rookie deal past its UP/DOWN window, a read with no contract years and an untouchable name are never dropped (audit BUG-040)", async () => {
+    const { db, close } = await setup();
+    try {
+      // The Dec 28 2026 read: a bid signing shows no salary in any year; a drafted rookie's deal shows his salaries.
+      expect(contractSalaried({ salary: null, years: BID_CONTRACT })).toBe(false);
+      expect(contractSalaried({ salary: 6_001_080, years: [{ salary: 6_001_080 }, { salary: 6_301_440 }] })).toBe(true);
+      expect(contractSalaried({ salary: null, years: [{ salary: null }, { salary: 8_200_000 }] })).toBe(true);
+      expect(contractSalaried({})).toBeUndefined();
+      await snap(db, "fods-my-team", "2026-12-08T02:50:00Z", {
+        page: {
+          capacity: myTeam.page.capacity,
+          gLeagueBudget: 100_000,
+          units: [
+            {
+              unit: "g-league",
+              contracts: [
+                // Past the 2-year window FODS takes the UP/DOWN ELIG badge off; the rookie deal runs on.
+                { id: "f52c3110-44e1-4e6a-9ca8-31345d4704d4", name: "Trentyn Flowers", tags: [], years: ROOKIE_DEAL },
+                { id: CHOMCHE, name: "Ulrich Chomche", tags: [] },
+                { id: "906977fc-50a7-471f-aff5-a2787f0103c3", name: "Zuby Ejiofor", tags: [], years: BID_CONTRACT },
+              ],
+            },
+          ],
+        },
+      });
+      expect(await dropBlocked(db, "Trentyn Flowers", NOW)).toMatch(/NBA salary.*never dropped/);
+      expect(await dropBlocked(db, "Ulrich Chomche", NOW)).toMatch(/no contract years/);
+      expect(await dropBlocked(db, "Zuby Ejiofor", NOW)).toMatch(/untouchable/);
+      const roster = rosterFrom((await gleagueMyTeam(db))?.payload, undefined);
+      expect(roster?.players.map((p) => [p.name, p.salaried])).toEqual([
+        ["Trentyn Flowers", true],
+        ["Ulrich Chomche", undefined],
+        ["Zuby Ejiofor", false],
+      ]);
+      expect(dropTarget({ player: "Trentyn Flowers", source: "x" }, { players: roster!.players })).toMatchObject({ skip: expect.stringMatching(/salaried contract/) });
+      expect(dropTarget({ player: "Zuby Ejiofor", source: "x" }, { players: roster!.players, untouchable: ["Zuby Ejiofor"] })).toMatchObject({ skip: expect.stringMatching(/never dropped/) });
+    } finally {
+      await close();
+    }
+  });
+
+  it("a waive that may have gone stops the rest of the same pass: the next approved drop is not sent (audit BUG-019)", async () => {
+    const { db, close } = await setup();
+    try {
+      const SMITH = "0282e74e-3ee7-46b7-a93d-f2e6c1310ac1";
+      const bidSigning = (id: string, name: string) => ({ id, name, tags: [], years: BID_CONTRACT });
+      await snap(db, "fods-my-team", "2026-12-08T02:50:00Z", { page: { ...myTeam.page, units: [{ unit: "g-league", contracts: [...myTeam.page.units[0]!.contracts, bidSigning(CHOMCHE, "Ulrich Chomche"), bidSigning(SMITH, "Tyler Smith")] }] } });
+      await recordGleagueDrops(db, { now: NOW, drops: [chomche, { player: "Tyler Smith", source: "x" }], notify: async () => undefined });
+      for (const row of await drops(db)) await transition(db, { actionId: row.id, from: "awaiting_approval", to: "submitted", actor: "kyle:site" });
+      const b = new RecordedBrowser({ [waiveUrl(CHOMCHE)]: waive, [waiveUrl(SMITH)]: waive, [playerUrl]: player }, () => {
+        throw new Error("net::ERR_TIMED_OUT");
+      });
+      const out = await executeGleagueSubmitted(db, { browser: () => b, now: NOW, policy: DEFAULT_GLEAGUE_POLICY });
+      expect(out.map((r) => r.outcome)).toEqual(["failed", "skipped"]);
+      expect(out[0]).toMatchObject({ posted: true, note: expect.stringMatching(/unverified/) });
+      expect(out[1]?.note).toMatch(/open exception\(s\) hold automation: unverified-write/);
+      expect(b.posts).toHaveLength(1);
     } finally {
       await close();
     }
@@ -256,7 +321,7 @@ describe("the auto drop after a win (Kyle, Dec 7: \"if you find better players a
   const playerUrl = `https://frontofficedynastysports.com/nba/player/${CHOMCHE}`;
   const NGOY = "586f57e9-96f6-4e47-8bd1-810e05981887";
   const POLICY = { ...DEFAULT_GLEAGUE_POLICY, fillTo: 10, twoWays: 0, openingBid: 2_000, raiseStep: 2_000, maxBid: 15_000, autoSwap: true };
-  const contract = (id: string, name: string, tags: string[] = []) => ({ id, name, tags });
+  const contract = (id: string, name: string, tags: string[] = []) => ({ id, name, tags, years: tags.length ? ROOKIE_DEAL : BID_CONTRACT });
   /** A full unit: six league-drafted players and four bid signings, Chomche the weakest of those. */
   const full = {
     page: {

@@ -141,6 +141,22 @@ def best_lineup(players: list[PlayerValue], yi: int, repl: Replacement) -> Lineu
     return lu
 
 
+def apply_pitcher_roles(players: list[PlayerValue], inputs: dict) -> None:
+    """A pitcher the league counts as a starter only, or a reliever only, fills only those slots in `best_lineup`: the
+    commissioner (Justin), Slack DM to Kyle, Dec 29 2026, answer 4 (a pitcher is an SP or an RP, never both; Nick
+    Martinez counts as an SP until he moves to a real-life bullpen). FODS may still list him as both. The list is the
+    offseason plan's `bidStrategy.pitcherRoles` (the bid run reads the same one), matched by name. Only his slots
+    change: `par_of` values a pitcher the same whatever he is listed at. A role that is neither SP nor RP raises."""
+    roles = {}
+    for x in inputs.get("bidStrategy", {}).get("pitcherRoles", ()):
+        if x.get("role") not in ("SP", "RP") or not x.get("player"):
+            raise ValueError(f"offseason plan: bidStrategy.pitcherRoles: {x!r} needs a player and SP or RP")
+        roles[x["player"]] = x["role"]
+    for p in players:
+        if p.name in roles:
+            p.elig = (set(p.elig) - {"SP", "RP"}) | {roles[p.name]}
+
+
 def roster(players: list[PlayerValue], team: str, yi: int) -> list[PlayerValue]:
     return [p for p in players if on_team(p, team, yi)]
 

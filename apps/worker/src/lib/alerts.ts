@@ -5,7 +5,8 @@
  * move the ladder does not allow is alerted with Open Yahoo / Done / Skip and waits in `alerted`.
  */
 import { executionPolicy, needsSecondTap } from "@fa/core";
-import { type Db, type LeagueSettings, actions, raiseException, resolveOpenExceptions, snapshots } from "@fa/db";
+import { playersUrl, teamPageUrl } from "@fa/connector-yahoo";
+import { type Db, type LeagueSettings, actions, leagues, raiseException, resolveOpenExceptions, snapshots } from "@fa/db";
 import { type FreshnessResult, saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
 import { and, eq, inArray } from "drizzle-orm";
@@ -29,6 +30,18 @@ export async function secondTapFor(db: Db, actionIds: ReadonlyArray<string | und
   } catch {
     return true;
   }
+}
+
+/**
+ * The Yahoo pages a push opens, from the league's own row (`platformLeagueId`, written from leagues.json by Set up
+ * database; audit BUG-049 of Dec 27 2026: the plan and lock-check pushes named 751011, the 2026 league, whatever the
+ * row said). Undefined when the row names no Yahoo league: no button rather than a button to last season's league.
+ */
+export async function yahooLinks(db: Db, leagueId: string, team: number): Promise<{ team: string; players: string } | undefined> {
+  const [row] = await db.select({ platform: leagues.platform, platformLeagueId: leagues.platformLeagueId }).from(leagues).where(eq(leagues.id, leagueId));
+  if (!row || row.platform !== "yahoo" || !row.platformLeagueId) return undefined;
+  const ref = { leagueId: row.platformLeagueId };
+  return { team: teamPageUrl(ref, team), players: playersUrl(ref) };
 }
 
 /** Alerted moves grouped by what the ladder lets the executor do with them: Approve/Reject for executable ones, Done/Skip for the rest. */
@@ -100,11 +113,17 @@ const dataTime = (d: Date, tz: string) => `${new Intl.DateTimeFormat("en-US", { 
  * own time in Pacific (stable while the source stays put, so one open exception per stale spell), the push says which
  * run held and what Kyle can do.
  */
-export function stalePush(leagueId: string, reason: string, r: FreshnessResult, tz: string): { title: string; body: string; message: string } {
+export function stalePush(leagueId: string, reason: string, r: FreshnessResult, tz: string, roster?: { periodKey: string; season: number }): { title: string; body: string; message: string } {
+  // A roster read from an earlier season (audit BUG-067): the new season has not been read yet, so "start the PC loop" is
+  // not the advice; the executors read its first week by themselves.
+  const lastSeason = !!roster && /^\d{4}-w\d{2}$/.test(roster.periodKey) && Number(roster.periodKey.slice(0, 4)) < roster.season;
+  const rosterLine = lastSeason
+    ? `The newest roster read is last season's (${roster!.periodKey}): no roster read this season yet. The PC loop and the cloud read before each plan read the new season's first week by themselves; if this repeats, check that one of them runs and Yahoo is signed in (docs/RULES-IN-DETAIL.md → New NFL season checklist). `
+    : "The rosters were last read from Yahoo then: no executor has run since. Start the PC loop (or the cloud browser) so Yahoo is read again. ";
   const lines = r.stale.map((s) => s.otherPeriod ? `${s.source}: the page is for another week (${s.otherPeriod})` : `${s.source}: data from ${dataTime(s.asOf ?? s.fetchedAt, tz)}${s.basis === "scrape-date" ? " (scrape date)" : s.basis === "last-modified" ? " (last update upstream)" : ""}, older than its ${s.limitHours}h limit`);
   return {
     title: `${leagueId}: ${reason} held, data stale`,
-    body: `${lines.map((l) => `• ${l}`).join("\n")}\nNothing is proposed from stale data. ${r.stale.some((s) => s.source === "yahooRosterImport") ? "The rosters were last read from Yahoo then: no executor has run since. Start the PC loop (or the cloud browser) so Yahoo is read again. " : ""}If a kickoff is near, set the lineup on Yahoo yourself; the next run plans again once the source updates.`,
+    body: `${lines.map((l) => `• ${l}`).join("\n")}\nNothing is proposed from stale data. ${r.stale.some((s) => s.source === "yahooRosterImport") ? rosterLine : ""}If a kickoff is near, set the lineup on Yahoo yourself; the next run plans again once the source updates.`,
     message: lines.join("; "),
   };
 }
@@ -116,9 +135,9 @@ export function stalePush(leagueId: string, reason: string, r: FreshnessResult, 
  */
 export async function holdOnStale(
   db: Db,
-  input: { leagueId: string; reason: string; mode: "observe" | "recommend"; fresh: FreshnessResult; tz: string; send: (p: { title: string; body: string }) => Promise<unknown>; warn?: (message: string, data: Record<string, unknown>) => void },
+  input: { leagueId: string; reason: string; mode: "observe" | "recommend"; fresh: FreshnessResult; tz: string; send: (p: { title: string; body: string }) => Promise<unknown>; warn?: (message: string, data: Record<string, unknown>) => void; roster?: { periodKey: string; season: number } },
 ): Promise<{ message: string; pushed: boolean }> {
-  const p = stalePush(input.leagueId, input.reason, input.fresh, input.tz);
+  const p = stalePush(input.leagueId, input.reason, input.fresh, input.tz, input.roster);
   await raiseException(db, { leagueId: input.leagueId, kind: "stale-data", message: p.message, blocks: false });
   if (input.mode === "observe") return { message: p.message, pushed: false };
   try {

@@ -3,7 +3,10 @@
  * the ones about a week before (or the oldest there is, in the first weeks), the league Slack's posts, the baseball
  * league's ledger only, the report's settings and the model's values from the repo.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { MLB_VALUES_FILE } from "@fa/planner/mlb-strength";
 import { leagues, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
@@ -70,5 +73,22 @@ describe("the report's settings and values from the repo", () => {
     expect(v?.season).toBe(2027);
     expect(Object.keys(v?.players ?? {}).length).toBeGreaterThan(1000);
     expect(mlbValues(2031)).toBeUndefined();
+  });
+
+  it("holds each pitcher the offseason plan names to his one role, for every job that reads the values (Justin's answer 4)", () => {
+    const martinez = (v: ReturnType<typeof mlbValues>) => Object.values(v?.players ?? {}).find((p) => p.name === "Nick Martinez");
+    // The repo's files: FODS lists him RP,SP; the offseason plan counts him an SP.
+    expect(martinez(mlbValues(2027))?.elig).toEqual(["SP"]);
+    const files = new Map<string, string>([[MLB_VALUES_FILE(2027), readFileSync(resolve(import.meta.dirname, "../../..", MLB_VALUES_FILE(2027)), "utf8")]]);
+    const read = (path: string) => {
+      const text = files.get(path);
+      if (text === undefined) throw new Error(`no ${path}`);
+      return text;
+    };
+    // No offseason plan for the season: FODS's lists stand.
+    expect(martinez(mlbValues(2027, read))?.elig).toEqual(["RP", "SP"]);
+    // A broken role list stops the read: never a guess.
+    files.set("leagues/baseball/offseason-2027.json", JSON.stringify({ bidStrategy: { pitcherRoles: [{ player: "Nick Martinez", role: "SP/RP" }] } }));
+    expect(() => mlbValues(2027, read)).toThrow(/offseason plan: bidStrategy\.pitcherRoles/);
   });
 });

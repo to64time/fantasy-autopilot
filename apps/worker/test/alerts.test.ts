@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { exceptions, leagues, openExceptions, recordIntent } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { checkFreshness } from "@fa/ingest";
-import { clearStale, holdOnStale, secondTapFor, splitByPolicy, stalePush } from "../src/lib/alerts";
+import { clearStale, holdOnStale, secondTapFor, splitByPolicy, stalePush, yahooLinks } from "../src/lib/alerts";
 import { inputAge } from "../src/lib/context";
 
 describe("a run on stale inputs (audit BUG-023)", () => {
@@ -28,6 +28,11 @@ describe("a run on stale inputs (audit BUG-023)", () => {
     const p = stalePush("hypeseason", "T-90 BAL@CIN", fresh, "America/Los_Angeles");
     expect(p.message).toBe("yahooRosterImport: data from Nov 2, 2:28 PM PT, older than its 36h limit");
     expect(p.body).toMatch(/no executor has run since\. Start the PC loop \(or the cloud browser\)/);
+    // A new season whose newest read is last season's (audit BUG-067): no read this season yet, not "start the PC loop".
+    const first = stalePush("hypeseason", "Sunday 8:30 plan", fresh, "America/Los_Angeles", { periodKey: "2026-w16", season: 2027 });
+    expect(first.body).toMatch(/The newest roster read is last season's \(2026-w16\): no roster read this season yet\./);
+    expect(first.body).not.toMatch(/Start the PC loop/);
+    expect(stalePush("hypeseason", "x", fresh, "America/Los_Angeles", { periodKey: "2026-w12", season: 2026 }).body).toMatch(/Start the PC loop/);
   });
 
   it("holds the run with a push in Pacific time and an informational exception, which a fresh run resolves", async () => {
@@ -94,5 +99,22 @@ describe("secondTapFor (audit U-09; Kyle's card Dec 24 2026, \"Add a second tap\
     expect(await secondTapFor(db, [lineup, await rec("trade_propose", 8)])).toBe(true);
     expect(await secondTapFor(db, ["00000000-0000-4000-8000-000000000000"])).toBe(true);
     await close();
+  });
+});
+
+describe("the Yahoo links on a push (audit BUG-049)", () => {
+  it("come from the league's own row, so a new season's league id moves them; no Yahoo id, no link", async () => {
+    const { db, close } = await openMemoryDb();
+    try {
+      await db.insert(leagues).values({ id: "hypeseason", name: "H", sport: "nfl", platform: "yahoo", platformLeagueId: "123456" });
+      await db.insert(leagues).values({ id: "old", name: "O", sport: "nfl", platform: "yahoo" });
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax", platformLeagueId: "42tulb4qmo1jpsta" });
+      expect(await yahooLinks(db, "hypeseason", 6)).toEqual({ team: "https://football.fantasysports.yahoo.com/f1/123456/6", players: "https://football.fantasysports.yahoo.com/f1/123456/players?status=A" });
+      expect(await yahooLinks(db, "old", 6)).toBeUndefined();
+      expect(await yahooLinks(db, "hawks", 6)).toBeUndefined();
+      expect(await yahooLinks(db, "missing", 6)).toBeUndefined();
+    } finally {
+      await close();
+    }
   });
 });

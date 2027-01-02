@@ -6,7 +6,7 @@ import { requireRuleset } from "@fa/rules";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { type HawksPlanForGrade, boxOfDay, gradeHawksDay } from "../src/lib/hawks-grade";
-import { expirePastLineups, gradeHawksDays } from "../src/trigger/hawks-grade";
+import { expirePastLineups, gradeHawksDays, neverRanPush } from "../src/trigger/hawks-grade";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const ruleset = requireRuleset(JSON.parse(readFileSync(root + "leagues/hawks/ruleset.v1.json", "utf8")));
@@ -190,7 +190,10 @@ describe("expirePastLineups (a day over closes its open lineup rows)", () => {
       expect(await status(today)).toBe("awaiting_approval");
       expect(await status(other.action.id)).toBe("proposed");
 
-      expect((await expirePastLineups(db, now))).toEqual([]);
+      // The approved one the executor never ran is pushed once (audit BUG-046); a rerun finds nothing.
+      expect(report.neverRan).toEqual([{ id: approved, day: "2026-11-29" }]);
+      expect(neverRanPush(report.neverRan[0]!)).toMatchObject({ title: "Hawks 2026-11-29: an approved lineup was never saved", actionId: approved });
+      expect(await expirePastLineups(db, now)).toEqual({ expired: [], neverRan: [] });
     } finally {
       await handle.close();
     }

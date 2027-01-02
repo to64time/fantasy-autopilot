@@ -68,6 +68,22 @@ export interface FodsSessionState {
   clear?: () => Promise<void>;
 }
 
+/**
+ * When the oldest open FODS sign-in exception opened, whatever login it names (audit BUG-031: a push that says why a
+ * read is missing names it, the one thing Kyle has to clear). Undefined with none open; never throws.
+ */
+export async function openFodsSignInSince(db: Db): Promise<Date | undefined> {
+  try {
+    const open = await db
+      .select({ createdAt: exceptions.createdAt })
+      .from(exceptions)
+      .where(and(eq(exceptions.status, "open"), eq(exceptions.kind, FODS_LOGIN_REQUIRED), eq(exceptions.leagueId, SIGN_IN_LEAGUE)));
+    return open.map((x) => new Date(x.createdAt)).sort((a, b) => a.getTime() - b.getTime())[0];
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether the stored login is on hold: an open sign-in exception carries its tag. */
 export async function fodsSignInHold(db: Db, e: Record<string, string | undefined> = process.env): Promise<{ since: Date } | undefined> {
   const login = fodsLogin(e);

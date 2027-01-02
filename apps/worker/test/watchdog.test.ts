@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { deliveryFor, exceptions, executorLeases, leagues, openExceptions, recordExecutorVersion, resolveException, snapshots } from "@fa/db";
+import { clearPause, deliveryFor, exceptions, executorLeases, leagues, openExceptions, pause, recordExecutorVersion, recordIntent, resolveException, snapshots, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
-import { type BookedRun, type Gap, JOB_MISSED, outcomeOf, pcLoopBehindGap, pcLoopQuietGap, recordHeartbeat, runWatchdog, watchdogGaps } from "../src/lib/watchdog";
+import { type BookedRun, type Gap, JOB_MISSED, outcomeOf, pcLoopBehindGap, pcLoopQuietGap, recordHeartbeat, runWatchdog, stuckLineupGap, stuckLineupGaps, watchdogGaps } from "../src/lib/watchdog";
 
 // Thu Nov 19 2026, PST (UTC−8).
 const tz = "America/Los_Angeles";
@@ -119,6 +119,21 @@ describe("the watchdog (audit BUG-080)", () => {
     expect(await watchdogGaps(db, pt("15:45"), tz)).toEqual([]);
   });
 
+  it("watches the booked Sunday reports: one that threw on both tries is told after its hour (audit Dec 27 2026, BUG-029)", async () => {
+    const { db } = await setup({ map: true });
+    const sunday = "2026-11-22";
+    const gm: BookedRun = { league: "all", task: "weekly-report", at: pt("18:00", sunday).toISOString(), reason: "Sunday GM report" };
+    const gwinnett: BookedRun = { league: "all", task: "baseball-report", at: pt("18:00", sunday).toISOString(), reason: "Sunday Gwinnett report" };
+    await recordHeartbeat(db, { task: "daily-planner", now: pt("04:20", sunday), tz, booked: [gm, gwinnett], errors: [] });
+    // The second try may still be running within the hour.
+    expect(await watchdogGaps(db, pt("18:45", sunday), tz)).toEqual([]);
+    await recordHeartbeat(db, { task: "baseball-report", leagueId: null, reason: gwinnett.reason, outcome: "done", now: pt("18:02", sunday), tz });
+    const gaps = await watchdogGaps(db, pt("19:05", sunday), tz);
+    expect(gaps).toEqual([expect.objectContaining({ leagueId: null, title: "Sunday GM report: a run did not finish", message: expect.stringContaining('"Sunday GM report" booked for 6:00 PM PT') })]);
+    await recordHeartbeat(db, { task: "weekly-report", leagueId: null, reason: gm.reason, outcome: "done", now: pt("18:50", sunday), tz });
+    expect(await watchdogGaps(db, pt("19:20", sunday), tz)).toEqual([]);
+  });
+
   it("watches the pre-tip run the Hawks plan booked itself (audit, Dec 1 2026)", async () => {
     const { db } = await setup({ map: true });
     await recordHeartbeat(db, { task: "daily-planner", now: pt("04:20"), tz, booked: [], errors: [] });
@@ -163,6 +178,24 @@ describe("the watchdog (audit BUG-080)", () => {
     expect(await watchdogGaps(db, pt("10:00"), tz)).toEqual([]);
   });
 
+  it("tells a Hawks season whose nightly FODS pool and G-League reads went stale, unless that stop was told (audit BUG-026)", async () => {
+    const { db } = await setup({ map: true });
+    await recordHeartbeat(db, { task: "daily-planner", now: pt("04:20"), tz, booked: [], errors: [] });
+    await recordHeartbeat(db, { task: "hawks-daily", leagueId: "hawks", outcome: "done", now: pt("09:01"), tz });
+    const read = (id: string, kind: string, at: Date) => db.insert(snapshots).values({ id, leagueId: "hawks", source: "fods", kind, fetchedAt: at, sha256: "x", payload: {} });
+    // Last night's reads: fresh, nothing to tell.
+    await read("pool1", "fods-fa-pool", pt("22:45", "2026-11-18"));
+    await read("gl1", "fods-gleague-fa", pt("22:44", "2026-11-18"));
+    expect(await watchdogGaps(db, pt("10:00"), tz)).toEqual([]);
+    // Over 36 hours later with no newer read: each is a gap, named by its last read.
+    const gaps = await watchdogGaps(db, pt("12:00", "2026-11-20"), tz);
+    expect(gaps.filter((g) => /FODS/.test(g.title)).map((g) => g.title)).toEqual(["FODS's free-agent pool is not being read", "FODS's G-League page is not being read"]);
+    expect(gaps.find((g) => /free-agent pool/.test(g.title))?.message).toMatch(/\(fods-fa-pool\) since 10:45 PM PT on 2026-11-18: pickup offers stop/);
+    // The sign-in hold told Kyle when it opened: nothing more.
+    await db.insert(exceptions).values({ id: "hold", leagueId: "hawks", kind: "fods-login-required", message: "FODS needs a sign-in", blocks: false });
+    expect((await watchdogGaps(db, pt("12:00", "2026-11-20"), tz)).filter((g) => /FODS/.test(g.title))).toEqual([]);
+  });
+
   it("tells an NFL league in season whose roster imports stopped, once per stale stretch (model review, Dec 6 2026)", async () => {
     const { db } = await setup({ map: true });
     const plan = (day: string) => recordHeartbeat(db, { task: "plan-and-alert", leagueId: "hypeseason", reason: "T-90", now: pt("10:00", day), tz });
@@ -183,6 +216,15 @@ describe("the watchdog (audit BUG-080)", () => {
     // A fresh import clears it.
     await imported("i2", pt("11:30"));
     expect((await watchdogGaps(db, pt("12:00"), tz)).filter((g) => g.title.startsWith("No Yahoo"))).toEqual([]);
+    // The league paused as a whole (the offseason switch, Dec 27 2026): its rosters are not watched, the global Stop is not that.
+    const stale = pt("12:00", "2026-11-21");
+    expect((await watchdogGaps(db, stale, tz)).filter((g) => g.title.startsWith("No Yahoo"))).toHaveLength(1);
+    const stop = await pause(db, { reason: "Stop", createdBy: "kyle:site" });
+    expect((await watchdogGaps(db, stale, tz)).filter((g) => g.title.startsWith("No Yahoo"))).toHaveLength(1);
+    await clearPause(db, stop);
+    const off = await pause(db, { leagueId: "hypeseason", reason: "offseason", createdBy: "kyle:site" });
+    expect((await watchdogGaps(db, stale, tz)).filter((g) => g.title.startsWith("No Yahoo"))).toEqual([]);
+    await clearPause(db, off);
     // Out of season (no NFL plan in 8 days): quiet however old the import.
     expect((await watchdogGaps(db, pt("12:00", "2026-12-01"), tz)).filter((g) => g.title.startsWith("No Yahoo"))).toEqual([]);
   });
@@ -328,6 +370,11 @@ describe("the PC loop's own gaps (audit R-07, X-01)", () => {
     await runWatchdog(db, { now: pt("08:01"), tz, notify: async (g) => told.push(g) });
     await runWatchdog(db, { now: pt("11:00"), tz, notify: async (g) => told.push(g) });
     expect(told.filter((g) => g.title === "Your PC's Yahoo loop is not running")).toHaveLength(1);
+    // The league paused as a whole (the offseason switch): its loop is not watched.
+    const off = await pause(db, { leagueId: "hypeseason", reason: "offseason", createdBy: "kyle:site" });
+    expect(await quiet(pt("11:00"))).toEqual([]);
+    await clearPause(db, off);
+    expect(await quiet(pt("11:00"))).toHaveLength(1);
     // A pass clears it.
     await lease(db, "pc:DESKTOP:400", pt("11:05"));
     expect(await quiet(pt("11:10"))).toEqual([]);
@@ -349,5 +396,36 @@ describe("the PC loop's own gaps (audit R-07, X-01)", () => {
     expect(pcLoopBehindGap({ leagueId: "hypeseason", version: { ...v, behindExecutor: undefined }, now: pt("09:00"), tz })).toBeUndefined();
     expect(pcLoopBehindGap({ leagueId: "hypeseason", version: { ...v, at: pt("06:00", "2026-11-17") }, now: pt("09:00"), tz })).toBeUndefined();
     expect(pcLoopBehindGap({ leagueId: "hypeseason", version: undefined, now: pt("09:00"), tz })).toBeUndefined();
+  });
+});
+
+describe("approved lineups the executor never ran (audit BUG-046)", () => {
+  const day = "2026-12-29";
+  const row = (id: string, approvedAt: Date) => ({ id, leagueId: "hawks", periodKey: `2027-${day}`, payload: { moves: [{ playerId: "p", name: "P", tipoff: pt("16:00", day).toISOString() }] }, approvedAt });
+  it("is a gap 30 minutes after its approval (from 9 AM PT), rung at once with the first tip-off named, the same gap all day", () => {
+    expect(stuckLineupGap(row("a", pt("09:10", day)), pt("09:35", day), tz)).toBeUndefined();
+    const g = stuckLineupGap(row("a", pt("09:10", day)), pt("09:45", day), tz)!;
+    expect(g).toMatchObject({ leagueId: "hawks", title: "Hawks: an approved lineup is not saved", message: "The Hawks lineup for 2026-12-29 (a), approved at 9:10 AM PT, was not run by the executor within 30 minutes, so it has not been saved yet.", dueBy: pt("09:45", day) });
+    expect(g.detail).toMatch(/^The first moved player's game tips off at 4:00 PM PT\./);
+    expect(stuckLineupGap(row("a", pt("09:10", day)), pt("13:00", day), tz)!.message).toBe(g.message);
+    // Approved before the passes start: counted from 9:00.
+    expect(stuckLineupGap(row("b", pt("08:00", day)), pt("09:20", day), tz)).toBeUndefined();
+    expect(stuckLineupGap(row("b", pt("08:00", day)), pt("09:31", day), tz)?.message).toMatch(/\(b\), approved at 8:00 AM PT/);
+  });
+  it("reads the approved Hawks lineups from the ledger; a row that ran says nothing", async () => {
+    const { db, close } = await openMemoryDb();
+    try {
+      await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
+      const rec = await recordIntent(db, { leagueId: "hawks", period: { season: 2027, date: day }, type: "set_lineup", payload: { lineup: [] }, actor: "planner:hawks" });
+      await transition(db, { actionId: rec.action.id, from: "proposed", to: "submitted", actor: "policy:auto" });
+      // Late tomorrow evening (Pacific): far past 9 AM and the approval, whatever the clock says now.
+      const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: tz });
+      const later = pt("23:00", tomorrow);
+      expect((await stuckLineupGaps(db, later, tz)).map((g) => g.message)).toEqual([expect.stringContaining(`(${rec.action.id}), approved at`)]);
+      await transition(db, { actionId: rec.action.id, from: "submitted", to: "confirmed", actor: "executor:fantrax", platformRef: "re-read" });
+      expect(await stuckLineupGaps(db, later, tz)).toEqual([]);
+    } finally {
+      await close();
+    }
   });
 });

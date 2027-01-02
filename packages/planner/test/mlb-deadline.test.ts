@@ -83,6 +83,17 @@ describe("Kyle's kept players (audit B-14)", () => {
     // The file as it stands: the list rides in beside the named core.
     expect(parseDeadlineConfig(repoJson("leagues/baseball/deadline-2027.json"), desk, repoJson("leagues/baseball/offseason-2027.json")).core.keep).toEqual(["DL Hall"]);
   });
+
+  it("takes the offseason plan's pitcher roles: Nick Martinez counts as a starter only (Justin, Dec 29 2026, answer 4)", () => {
+    const rules = repoJson("leagues/baseball/deadline-2027.json");
+    const offseason = repoJson("leagues/baseball/offseason-2027.json") as { bidStrategy: Record<string, unknown> };
+    expect(parseDeadlineConfig(rules, desk, offseason).pitcherRoles).toEqual([{ player: "Nick Martinez", role: "SP" }]);
+    // No offseason plan given (the old preview): no roles, FODS's lists stand.
+    expect(realConfig().pitcherRoles).toBeUndefined();
+    // A role that is neither SP nor RP is a broken plan: it throws, never a guess.
+    const bad = { ...offseason, bidStrategy: { ...offseason.bidStrategy, pitcherRoles: [{ player: "Nick Martinez", role: "SP/RP" }] } };
+    expect(() => parseDeadlineConfig(rules, desk, bad)).toThrow(/offseason plan: bidStrategy\.pitcherRoles/);
+  });
 });
 
 describe("the deadline and its phases", () => {
@@ -262,6 +273,24 @@ function input(day: string, payroll: number, extra: Partial<DeadlineInput> = {},
   const { values, dynasty, rosters } = league(payroll);
   return { now: at(day), config: c, values, dynasty, rosters: { readAt: "2027-06-13T16:00:00Z", teams: rosters }, directions: { "Norfolk Tides": "rebuild", "Iowa Cubs": "compete" }, ...extra };
 }
+
+describe("the pitcher roles", () => {
+  it("counts a pitcher the league holds to SP only in a starter's slot on every lineup the plan reads", () => {
+    // Gwinnett has six better starters and no relievers: a swingman FODS lists as RP,SP fills a relief slot until the
+    // league holds him to SP, where the six fill every starter's slot ahead of him and he adds nothing.
+    const withSwing = (c: DeadlineConfig) => {
+      const i = input("2027-06-20", 200_000_000, {}, c);
+      const swing: MlbValue = { name: "Gee Swing", elig: ["RP", "SP"], pitchPar: 30, valueM: 4 };
+      const six = Object.fromEntries(Array.from({ length: 6 }, (_, k) => [`g-sp${k}`, { name: `Gee Starter ${k}`, elig: ["SP"], pitchPar: 80 - k, valueM: 10 } satisfies MlbValue]));
+      const values = { ...i.values!, players: { ...i.values!.players, ...six, "g-swing": swing } };
+      const teams = i.rosters!.teams.map((t) => (t.team === ME ? { ...t, players: [...t.players, ...Object.entries(six).map(([id, v]) => P(id, v.name, { "2027": 1_000_000, "2028": 1_000_000 })), P("g-swing", "Gee Swing", { "2027": 1_000_000, "2028": 1_000_000 })] } : t));
+      return buildDeadlinePlan({ ...i, values, rosters: { ...i.rosters!, teams } });
+    };
+    const listed = withSwing(realConfig());
+    const held = withSwing({ ...realConfig(), pitcherRoles: [{ player: "Gee Swing", role: "SP" }] });
+    expect(listed.strength!.me - held.strength!.me).toBeCloseTo(30);
+  });
+});
 
 describe("the buy offers", () => {
   it("buys the rebuilding team's rental for prospects, the lineup better, never the core or a dump, and says what the roster needs", () => {

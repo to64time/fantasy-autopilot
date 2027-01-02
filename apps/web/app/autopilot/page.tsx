@@ -1,6 +1,8 @@
 import policyFile from "../../../../leagues/autopilot.json" with { type: "json" };
 import frontOfficeFile from "../../../../leagues/hawks/front-office.json" with { type: "json" };
 import calendarFile from "../../../../leagues/hawks/calendar.json" with { type: "json" };
+import baseballRuleset from "../../../../leagues/baseball/ruleset.v1.json" with { type: "json" };
+import baseballLineups from "../../../../leagues/baseball/lineups.json" with { type: "json" };
 import { GM_RECORD_KIND, type GmSessionRecord, parseHawksCalendar, pacificDay, upcomingDeadlines, whenText } from "@fa/planner";
 import { MOVE_KINDS, type MoveKind, NOT_ENFORCED, TIER_SET_ELSEWHERE, type Tier, loadPolicy, tierOf, tierSetElsewhere } from "@fa/autopilot";
 import { globalStop, recentDecisions } from "@fa/db";
@@ -8,7 +10,7 @@ import { Flash } from "@/components/Flash";
 import { StopSwitch } from "@/components/StopSwitch";
 import { GmDesk } from "@/components/GmDesk";
 import { allLeagues, snapshotsOf } from "@/lib/data";
-import { gLeagueLimitsLine, notEnforcedLines } from "@/lib/autopilot-limits";
+import { gLeagueLimitsLine, gwinnettLineupWords, notEnforcedLines } from "@/lib/autopilot-limits";
 import { db } from "@/lib/db";
 import { when } from "@/lib/format";
 
@@ -85,8 +87,11 @@ export default async function Autopilot({ searchParams }: { searchParams: Promis
                     const listed = !!policy.leagues[id]!.tiers[k];
                     // A tier the ladder decides (audit H-04) says so on the tag and in its note, so the file never reads as the switch.
                     const elsewhere = listed ? tierSetElsewhere(id, k) : undefined;
-                    const note = [policy.leagues[id]!.tierNotes?.[k], elsewhere ? `Not the switch: ${elsewhere}.` : undefined].filter(Boolean).join(" ");
-                    const tag = listed ? <span className={`tag${TIER_TONE[t] && !elsewhere ? ` ${TIER_TONE[t]}` : ""}`}>{TIER_LABEL[t]}{elsewhere ? " (ladder)" : ""}</span> : <span className="muted">n/a</span>;
+                    // Gwinnett's lineups wait for Approve until the ruleset is accepted and a game-day page is captured
+                    // (audit BUG-032): shown so, never as a green Auto that is not in force yet.
+                    const held = listed && id === "gwinnett" && k === "set_lineup" ? gwinnettLineupWords(baseballRuleset, baseballLineups) : undefined;
+                    const note = [held?.note, policy.leagues[id]!.tierNotes?.[k], elsewhere ? `Not the switch: ${elsewhere}.` : undefined].filter(Boolean).join(" ");
+                    const tag = listed ? <span className={`tag${TIER_TONE[t] && !elsewhere && !held?.tier ? ` ${TIER_TONE[t]}` : ""}`}>{held?.tier ?? TIER_LABEL[t]}{elsewhere ? " (ladder)" : ""}</span> : <span className="muted">n/a</span>;
                     // The note behind a tier opens on a tap (audit U-02: it was a hover title a phone cannot reach).
                     return <td key={id}>{note ? <details className="why"><summary>{tag}</summary><p>{note}</p></details> : tag}</td>;
                   })}

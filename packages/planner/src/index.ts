@@ -103,6 +103,11 @@ export interface PlanInput {
   /** This season's facts (weeks before the period) and last season's. */
   factsThisSeason: PlayerWeekFact[];
   factsLastSeason: PlayerWeekFact[];
+  /**
+   * What the run's inputs lacked and how it was read, said in the plan's notes: before a season's first kickoff its
+   * stats and injury files are not published yet and are planned as empty (audit BUG-048 of Dec 27 2026).
+   */
+  inputNotes?: readonly string[];
   ecr: EcrRow[];
   /**
    * Weekly consensus rows from earlier scrapes (any weeks, any order). The weekly page lists only players with a
@@ -387,7 +392,7 @@ export function planWeek(input: PlanInput): Plan {
 
 export function makeForecaster(input: PlanInput): Forecaster {
   const { ruleset, fit, index, period, now } = input;
-  const notes: string[] = [];
+  const notes: string[] = [...(input.inputNotes ?? [])];
   const season = period.season;
   const week = period.week!;
   const inj = injuriesByPlayer(input.injuries, season, week);

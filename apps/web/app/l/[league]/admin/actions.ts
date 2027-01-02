@@ -2,7 +2,7 @@
 // origin before it calls these.
 import { redirect } from "next/navigation";
 import { SettingsError, recordDeskDecision } from "@fa/db";
-import type { TalkPost } from "@fa/planner/nba-league-talk";
+import type { TalkPost, TeamTalk } from "@fa/planner/nba-league-talk";
 import { askMemphis, askTier } from "@/lib/admin-desk";
 import { latestSnapshotField, leagueOr404 } from "@/lib/data";
 import { db } from "@/lib/db";
@@ -40,7 +40,9 @@ export async function askMemphisAction(formData: FormData): Promise<void> {
   const ids = formData.getAll("q").map(String).filter(Boolean);
   const now = new Date();
   const date = pacificDay(now);
-  const posts = askTier() === "approve" ? ((await latestSnapshotField<TalkPost[]>(l.id, "hawks-league-talk", "posts"))?.value ?? []) : [];
-  const r = await askMemphis(db(), { leagueId: l.id, ids, date, season: Number(date.slice(0, 4)), posts });
+  const sends = askTier() === "approve";
+  const posts = sends ? ((await latestSnapshotField<TalkPost[]>(l.id, "hawks-league-talk", "posts"))?.value ?? []) : [];
+  const teams = sends ? ((await latestSnapshotField<TeamTalk[]>(l.id, "hawks-league-talk", "teams"))?.value ?? []) : [];
+  const r = await askMemphis(db(), { leagueId: l.id, ids, date, season: Number(date.slice(0, 4)), posts, teams });
   redirect(`${withFlash(back, r.ok ? "good" : "bad", r.text)}#ask`);
 }

@@ -13,7 +13,8 @@
  * the executor's pass starts this run again (each hour, for three hours), which then builds only the plan. Then
  * Gwinnett's money plan beyond 2027 (lib/baseball-money.ts, docs/BASEBALL-MONEY.md: the desk's read of Gwinnett's
  * roster and the model's plan, against Kyle's ceiling in force), saved for /baseball/money with its own push, once a
- * day; a failure there leaves the rest standing too.
+ * day; a failure there leaves the rest standing too. Last, Gwinnett's Rule V draft plan (lib/baseball-rule5.ts,
+ * docs/BASEBALL-RULE5.md), saved for /baseball/rule5 with its own push, once a day.
  */
 import { logger, task } from "@trigger.dev/sdk";
 import { openPostgres } from "@fa/db";
@@ -22,6 +23,7 @@ import { push } from "../lib/push";
 import { BASEBALL_RIVALS_TASK, runBaseballRivals } from "../lib/baseball-rivals";
 import { baseballDeadlineFailed, runBaseballDeadline } from "../lib/baseball-deadline";
 import { runBaseballMoney } from "../lib/baseball-money";
+import { runBaseballRule5 } from "../lib/baseball-rule5";
 
 export const baseballRivals = task({
   id: BASEBALL_RIVALS_TASK,
@@ -90,7 +92,30 @@ export const baseballRivals = task({
         money = `failed: ${(e as Error).message}`;
         logger.error("gwinnett money plan failed", { error: (e as Error).message });
       }
-      return { note: r.note, deadline, money };
+      // Gwinnett's Rule V draft plan (lib/baseball-rule5.ts, docs/BASEBALL-RULE5.md), after the deadline plan whose money
+      // it reads: the same stored reads, once a day, its own push; a failure leaves the rest standing.
+      let rule5: string;
+      try {
+        const x = await runBaseballRule5(db, {
+          now: new Date(),
+          notify: async (p) => {
+            await push(
+              db,
+              { leagueId: null, group: "intel", kind: "baseball-rule5", path: "/baseball/rule5" },
+              { ntfy: { topic: env.ntfyTopic(), title: p.title, body: `${p.body}\nTap for the Rule V plan.`, priority: 3, tags: ["baseball"] } },
+              { warn: (m, d) => logger.warn(m, d), noticeId: p.noticeId },
+            );
+          },
+          warn: (m, d) => logger.warn(m, d),
+          ...(payload?.force ? { force: true } : {}),
+        });
+        rule5 = x.note;
+        logger.info("gwinnett rule v plan", { note: x.note, matters: x.plan?.matters });
+      } catch (e) {
+        rule5 = `failed: ${(e as Error).message}`;
+        logger.error("gwinnett rule v plan failed", { error: (e as Error).message });
+      }
+      return { note: r.note, deadline, money, rule5 };
     } finally {
       await close();
     }

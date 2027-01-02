@@ -20,7 +20,9 @@ When a change alters what a section below says, update the section in the same c
   `recentDecisions`, and the Stop button's `stopEverything` / `resumeEverything`, a global pause every executor
   already honours). Phase 0: the Hawks' auto lineup is journaled beside what the ladder does, with no change in
   behaviour; the site's `/autopilot` page shows the tiers, the limits and every decision, and the home page carries
-  the Stop card.
+  the Stop card. `gwinnettLineupHolds` / `heldLineupTier` (audit BUG-032): what holds Gwinnett's automatic lineup save
+  for Approve (a draft ruleset, no game-day page captured), one rule for the worker's `lineupSaveAsks` and the site's
+  "Approve (until ...)" (`apps/web` `lib/autopilot-limits.ts` `gwinnettLineupWords`).
   **The counter-offer autopilot** (Dec 7 2026; Kyle: "when someone counters a pitch, it drafts a short reply for your
   one tap"): `apps/worker` `lib/counter-replies.ts`, run after each hourly Slack read (`hawks-slack`). `countersDue`: an
   open offers-list row in a one-to-one DM whose newest offer is theirs, after one of Kyle's there, nothing from him
@@ -291,7 +293,8 @@ When a change alters what a section below says, update the section in the same c
   `components/HawksTrades.tsx`, shown only while `dpeInForce` still holds for that player today.
   GTD at half and OUT at 0 are Kyle's choices, untestable until a
   season of ESPN injury snapshots exists. `pnpm hawks:today [--baseline]` dry-runs the day from a saved Fantrax roster
-  (or a FODS page) and the live sources; nothing is posted.
+  (`--roster`, else the newest plan read stored in the ledger, else it stops; it prints which and its date) or a FODS
+  page, and the live sources; nothing is posted.
 - `leagues/hawks/ruleset.v1.json` — the Hawks' rules: the CBA (Oct 9 2026 edition, page-cited) and Fantrax's rules
   page (scoring, lock at each game's start, roster limits); accepted by Kyle Oct 21 2026. Its `cap` block (Oct 27,
   page-cited, FODS's space figures agree) drives `@fa/rules` `cap.ts`; the open points are `ask-commissioner`
@@ -299,6 +302,25 @@ When a change alters what a section below says, update the section in the same c
   trade-band-basis and withheld-salary were settled Dec 6-7 2026 (the league sheet, the CBA, the commissioner). NBA data sources:
   `docs/NBA-DATA-SOURCES.md`. NBA stat keys: `min pts reb oreb dreb ast stl blk tov fgm fga fg_miss fg3m fg3a ftm fta
   ft_miss pf plus_minus`.
+- **The Dec 27 audit's batches 2 and 3** (messages sent as Kyle; the Hawks' auto lineup and G League;
+  `/mnt/project-files/audit/AUDIT-2026-12-27.md`): `lib/pitch-checks.ts` counts "answered since" from the newest post
+  the drafter saw (`seenThrough` on the row's explanation, BUG-016), stops a trade pitch or reply past the ruleset's
+  Eastern deadline (`hawksTradeDeadline`, BUG-062) and one answering an edited post; `lib/baseball-pitch-checks.ts` gives
+  Gwinnett's pitches the same "player gone" and "DM answered" checks (BUG-004); `@fa/planner` `onlyDeclinesOrDefers`
+  is the GM session's X-17 test (BUG-005); the Slack reads store an edited post again with `editedAt` and push it as
+  "Edited:" (`hawks-slack.ts`, `baseball-slack.ts`, BUG-015); `pitchRoute` skips a deactivated member (`goneIds`) and
+  sends a co-owned team's pitch to either owner, opening "Hi <team>," (`greetTeam`, BUG-054, Kyle's Dec 28 answer);
+  `commissionerRoute` does the same for Ask Memphis; a same-day refresh drafts no pitch (`pitches: false`, BUG-021) and
+  the plan's sell list holds when its board fails (BUG-063). `lib/hawks.ts` `nbaTeamToday` takes a player's NBA team
+  from Fantrax before ESPN (BUG-037; `matchupPlayers` is the BUG-007 thread's); a plan that does not believe Fantrax's
+  lock marks says so (`lockMarks: "ignored"`) and `setLineup` then sends the moves whose tip-off is ahead
+  (`ignoreLockMarks`, BUG-038); a row whose first game started re-plans the games still ahead (`hawks-replan-<id>`,
+  BUG-064); the push says "already set" when nothing was posted (BUG-076); both executors beat (`withHeartbeat`) and the
+  watchdog names an approved lineup not run within 30 minutes (`stuckLineupGap`, BUG-046), `hawks-grade` one never saved;
+  a late planner books the 9:00 run at once and the recovered push names the runs missed (`hawksMissedPlanTimes`,
+  BUG-060). The G League: `contractSalaried` and `salaried` (BUG-040), `GleaguePageChangedError` (BUG-043), `findRow`
+  by id only (BUG-050), `fodsSearchedAt` (BUG-003), `budgetReadAt` (BUG-009), the open exceptions read before each row
+  (BUG-019); pickups push and save each notice on its own (BUG-013).
 - **The Dec 22 audit's batch 9** (cleanup): a Yahoo status word outside the planner's list is Questionable
   (`yahooStatus`, D-22); `questionableStarters` lists a Doubtful starter of a held lineup (`doubtfulToo`, D-08); a
   roster player's `positions` are Yahoo's own list (`listedPositions` in `@fa/connector-manual`, D-23); `@fa/db`
@@ -316,7 +338,10 @@ When a change alters what a section below says, update the section in the same c
   an approved Hawks move waiting outside the hourly window (`lib/executor-sweep.ts`, R-11). `hawks-daily` retries a
   run skipped for Browserless after 5 minutes and raises `browser-unavailable` (`blocks: false`) from 9 AM PT, and
   `hawks-execute` does so for an approved save it could not send (`lib/hawks-skip.ts`, R-01). `claimHeldNotices` also
-  claims a ringing push that failed (`dueFailedRings`, R-18) and `postSlack` retries once on a network error. The lock
+  claims a ringing push that failed (`dueFailedRings`, R-18; never a `jobs-stopped` one, which `closeJobsStopped` moves
+  to the inbox when it closes: BUG-066) and `postSlack` retries once on a network error. Each pass also runs
+  `lib/app-phone.ts` `checkAppPhone` (BUG-028): with VAPID set and no active push subscription, one non-blocking
+  `push-app-no-phone` notice since that drop and one Slack push; closed once a phone signs up. The lock
   check runs in `withHeartbeat` and the watchdog watches it (R-19); T-90 and lock-check bookings carry a `ttl` to the
   kickoff (`ttlUntil`, R-21). `baseball-moves` counts mornings with the market unread
   (`lib/baseball-market-health.ts`, R-10).
@@ -949,7 +974,7 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
 - `fixtures/hypeseason/golden-2026.json` — Yahoo's posted points beside nflverse rows (built by `tools/build-golden.ts`).
 - `mlb/` — the MLB and Triple-A projection and decision model, in **Python** (Kyle's spec, Dec 8 2026; the Phase 1-2
   doc https://claude.ai/artifact/7xT4i9mxJnRtAku51H1iKV; `mlb/README.md`). Its own project (`pyproject.toml`, uv, a
-  `.venv`), outside pnpm, TS CI (`paths-ignore`) and Vercel (`ignore-build.sh`). `sources.py`: every source with its
+  `.venv`), outside pnpm, TS CI's typecheck and tests, and Vercel (`ignore-build.sh`). `sources.py`: every source with its
   terms quote and the date read; `check_allowed` refuses FanGraphs and Baseball Reference (terms forbid scripts) and
   MLB's bulk kinds (`mlb_statsapi` `backfill`, `savant` `pitch_level`) until `mlb/policy.json` says `allowed` (Kyle's
   word). `http.py` `PoliteClient`: honest client name, per-host pauses, disk cache, retries on 429/5xx only, a fetch
@@ -1147,7 +1172,11 @@ pays his value (`payAt` on `GoingRate.pay`, `SummerContract.leaguePay`); the pla
   expiry. `raiseException` gains `dedupeSince` (the watchdog: a gap Kyle cleared stays cleared 3 days) and `dedupeOn`
   (one `push-channel-failed` per channel whatever the error says); such an exception closes once its channel is no
   longer configured (`configured` on a push outcome). `pause` is idempotent; `clearPause` and `resolveException` act on
-  an active / open row only and return whether they did; `markNoticesSent` only marks unsent rows. Read requests dedupe
+  an active / open row only and return whether they did; `ownLeaguePause` (Dec 27 2026) is a league's own whole-league
+  pause, never the global Stop or one move type: the NFL offseason switch, read by the daily planner (nothing booked;
+  from August, `lib/bookings.ts` `pausedSeasonReminder` once a season), `yahoo-cloud` (a booked read ends unread), the
+  Yahoo executor's `runPass` (no re-import, no sign-in check), `grade-week` (graded as observe: no push, no trade ideas),
+  the weekly report (no HypeSeason section) and the watchdog (no roster-import or PC-loop gap); `markNoticesSent` only marks unsent rows. Read requests dedupe
   while pending or running, closing stale ones inline. `readRegistry` tolerates one bad row.
 - **`@fa/core` / `@fa/notify`:** `canonicalJson` throws on anything that is not plain JSON; `PlatformId` names
   `fantrax`. Slack and ntfy pushes time out after 10 s; `composeAlert` takes `tags`; an alert whose approval link would
@@ -1285,6 +1314,10 @@ The items the Nov 24 fixes left as reports (session log 4o), each with a test:
   `maxBid`, the season limit, two-way switches by the deadline, never a league-drafted player), the push.
 - `@fa/connector-fods` `gleague.ts`: the page parser, `placeGleagueBid`, `switchToTwoWay`; `browser.ts` write kinds;
   `remote-browser.ts` `postForm` (only with `writes`).
+- `apps/worker` `lib/hawks-nightly-fods.ts` `nightlyFodsReads` (in `hawks-cap`, BUG-026): the G-League page and the
+  free-agent pool, each on its own; a sign-in opens the FODS hold (`noteFodsSignIn`), any other failure one
+  `fods-nightly-read-failed` notice and push a Pacific day; both read closes it. The watchdog tells either kind older
+  than 36 hours in season (`NIGHTLY_FODS_READS`) unless one of `FODS_STOP_TOLD` is open.
 - `apps/worker` `lib/hawks-gleague.ts`: `readGleagueFa` (nightly in `hawks-cap`, `fods-gleague-fa`), `planGleagueRun`
   (hourly after `hawks-slack`, nightly after the read; `hawks-gleague-plan`, `hawks-gleague-pushed`; rows on the to-do),
   `executeGleagueSubmitted` (in `hawks-execute`, browser opened only when a row is approved).
@@ -1323,7 +1356,9 @@ year × its rank ratio), used by the worker's brainstorm `pickValues` (`lib/hawk
 summer plan and their pick terms; the league map and the dynasty plan keep `pickWindowValues`). `nba/brainstorm.ts`:
 `firstsPaidFor` (the most firsts a comp at or under a value brought), `sellFirstsCap` returns an `AskCap` (`max`,
 `bench`, `why`), `sellCandidates` takes it (`benchOk`: no first or term, one 2nd at most, no rising young player), a
-buy skips pick sets with more of our firsts than `firstsPaidFor` allows and notes it.
+buy skips pick sets with more of our firsts than `firstsPaidFor` allows and notes it. An absorb (Dec 29 2026) skips
+extras that `dumpOk` refuses (more round-1 assets, protected and swaps included, or 2nds than `marketMoves` found paid to
+move a player) and notes `dumpNote`.
 
 ### Market values, a study (Dec 22 2026; `docs/NBA-MARKET-VALUES.md`)
 Nothing live reads it yet. `@fa/planner` `nba/market-value.ts`: the market value M (`marketSeasons`,
@@ -1334,6 +1369,24 @@ section on ln k), `leaveOneOut`, `beats`, `runMv` (variants, G1, G2, σ, the pri
 `tools/backtest-nba-market.ts` (`pnpm backtest:nba:market [--record] [--write-fit]`; `--write-fit` refuses unless both
 gates passed). The trades: `fixtures/hawks/market/league-trades-2026-12-22.json`. MV failed (Dec 22); MV-c scores the
 frozen fit in `docs/backtest/nba-market.json` on the next 10 trades.
+
+### The GMs' scouting reports (Dec 27 2026; `docs/GM-SCOUTING.md`)
+- `@fa/planner` `nba/scouting.ts` (subpath `nba-scouting`; pure): `readTrade` (a feed trade from one side: bought, sold,
+  swap, dumped, absorbed, by `marketValueOf` and the picks), `scoutBuys`, `offerOutcome` (Done/Dead row, a pass, a
+  counter, an answer, no answer after `SCOUT_ANSWER_DAYS`), `mergeScoutHistory` (talks kept a year from night to
+  night), `scoutingReports` (every other team, best aim first: buys, withYou, needs, aim with score, tone, deals,
+  priceNote, angle; `reachable` from the caller's route test), `scoutingBonus` (aim clamped ±`SCOUT_CLAMP` ×
+  `SCOUT_WEIGHT`), `scoutingLine`. `nba/league-talk.ts` exports `teamNamed` (the franchise matcher) for it.
+- `apps/worker` `lib/hawks-scouting.ts`: `archiveMarketTrades` (the feed's `*Trade*` lines in every `slack-messages`
+  snapshot; the price rules keep `leagueMarketTrades`), `allTrades`, `pendingPitches` (awaiting-Approve `trade_propose`
+  DMs, not replies or Ask Memphis), `scoutValues`, `buildScouting` (reachable = `pitchRoute` with slack.json's owners),
+  `saveScouting` (kind `hawks-scouting`, pruned after 30 days). Run in `hawks-league.ts` after the deadline board, in a
+  try/catch that never costs the pitches; `journalPitches` gets `routing.scouting`.
+- `lib/trade-agent.ts`: `pickPitches(..., guard, aim)` sorts by tank harm, then score + aim; each pitch's explanation and
+  push `why` carry `scoutingLine`.
+- `apps/web` `/l/[league]/league/gms` (index) and `/l/[league]/league/gms/[team]` (one team), `components/Scouting.tsx`;
+  linked at the top of the League tab (under it, so the tab groups keep four pages). Behind the sign-in like every
+  page; `test/proxy.test.ts` checks both addresses redirect without a session.
 
 ### Protected picks and swaps (Dec 21 2026, Session 7a; `docs/TRADE-BRAINSTORM.md` → Protected picks and swaps)
 Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 12-15 barred, swaps and swaps on swaps).
@@ -1393,7 +1446,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `fa-offer`; the race room and any change to an existing offer refused.
 - `apps/worker` `lib/hawks-pickups.ts`: `readPickupPool` (nightly in `hawks-cap`, `fods-fa-pool`), `planPickupRun`
   (nightly at the end of `hawks-league`; each offer through `decideAndRecord` as `fa_offer`;
-  `hawks-pickups-plan`, `hawks-pickups-pushed`), `executePickupsSubmitted` (in `hawks-execute`). `lib/autopilot.ts`
+  `hawks-pickups-plan`, `hawks-pickups-pushed`; a pool too old to use raises one non-blocking `pickup-pool-stale` per
+  read and pushes once, unless a FODS stop was told already: BUG-026), `executePickupsSubmitted` (in `hawks-execute`). `lib/autopilot.ts`
   `decideAndRecord` takes an optional policy (tests).
 - `@fa/core` action type `fa_offer` (migration 0016); `leagues.json` `fa_offer: recommend` (the executor's gate),
   `autopilot.json` `fa_offer: approve` (whether a row is made). No `waive` kind (Kyle, Dec 7: "drop the waiver part").
@@ -1539,7 +1593,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `runBaseballDesk` (snapshots `baseball-desk-read`, `baseball-league-rosters` on roster days (`{readAt, leagueId,
   teams[], carried?}`: `carryMissedRosters` keeps a team whose page failed from the last read, marked `carriedFrom`),
   `baseball-desk`, all with league null; one push when something matters; closes `baseball-desk-failed`; prunes at 45 days, never the newest of a
-  kind), `baseballDeskFailed` (that exception, non-blocking, and one push while it lasts).
+  kind), `baseballDeskFailed` (that exception, non-blocking, and one push while it lasts; a sign-in also opens the FODS
+  hold, which a read that gets in closes: BUG-027).
 - `apps/worker` `trigger/baseball-desk.ts` (task `baseball-desk`, the Hawks' executor concurrency slot, 1 attempt, 600
   s, no schedule): started by `hawks-slack` with the key `baseball-desk-<Pacific date>` once `BROWSERLESS_TOKEN` is
   set; `push()` group `intel`, kind `baseball-desk`, league null, path `/baseball`.
@@ -1577,14 +1632,16 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   AAV, to the $10,000 the ask shows, are not asked again, another price is; he is not lost; `REJECT_MEANS` on every ask;
   his card of Dec 24 2026, audit U-07), signed elsewhere, open rows, quiet days for expired and failed
   rows; a bid with `open: "answer"` waits, holding its price, until another team bids or the plan's `lateFrom`
-  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`,
+  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page: open only once it shows the season's TC salary, the calls split by the page's table and FODS's contract words (ARB years off the page), the reminder `remindDays` before the deadline from FODS's calendar (`tenderDeadlineFrom`), `tenderPush`), `offseasonMovesPush`,
   `commitmentText` (each bid's and walk-away's whole commitment beside the AAV in every ask, audit D-28).
 - `apps/worker` `lib/baseball-moves.ts`: `startBaseballMovesIfDue` (today's desk read in, today's plan not saved, the
-  offseason not over; the caller adds the global idempotency key `baseball-moves-<Pacific date>`), `runBaseballMoves`
+  offseason not over; the caller adds the global idempotency key `baseball-moves-<Pacific date>`, `-nodesk` added for a
+  start from 11 AM without today's read, so the read coming in later still starts the day's run; after a FODS sign-in
+  stop, `-sN`, and no start while the hold is open or after 6 stops a day: BUG-027), `runBaseballMoves`
   (the desk read ≤ 30 h old; `readOffseasonMarket` in the read-only browser; the `baseball-moves-plan` snapshot;
   `decideAndRecord` kinds `offseason_bid` / `restructure`; `recordIntent` `fa_bid` (payload `{player, fodsId, years,
   aav, points, maxAav, source: "offseason"}`) or `restructure`, awaiting approval for 30 h and armed for
-  `hawks-execute-now`, even at `auto`; one push; the tender list once a season, `baseball-moves-pushed`),
+  `hawks-execute-now`, even at `auto`; one push; the tenders' opening push and one reminder before the deadline, `tenders-open:` / `tenders-remind:<season>` in `baseball-moves-pushed`),
   `executeBaseballSubmitted` (every submitted Gwinnett `fa_bid` (any source) and `restructure`: exceptions, pause,
   level, auto-submitted, expiry and fresh-status checks, `bidPayloadProblem`, then the senders; a post the re-read does
   not show raises a non-blocking `unverified-write`; a throw before FODS answered leaves the rest approved),
@@ -1650,6 +1707,9 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `young_age`, `core_allowed` (`Finder.may_give`: a core player goes only when named; `trade_offers` marks such an
   offer `allowCore`), `keep` (never offered, core or not; wins over `core_allowed`); `Finder.unrealistic` (the floor, youth for rebuilders and retoolers, prospect block notes),
   `talent_ratio`, `fills`; 120 targets; the block from the newest `trade-block-aaa-*` (`.json` from the desk too).
+- `mlb/src/fa_mlb/trades.py`, Jan 1 2027: `Realism.cover_seasons` (`trades.rules.coverSeasons` 1, the commissioner's
+  answer of Dec 29 2026): a cover holds for the current season only in `Side.gain`, `surplus_view`, `receive_view` and
+  `neutral_balance`; the team that gets the player pays his later years in full.
 - `apps/worker` `lib/pitch-send.ts`: `recordPitch` keeps an optional `why` in the explanation and
   `pushWaitingPitches` adds it after the tank line, then `cannotSend` (round 2). Since Dec 11:
   `recordPitch`, `pushWaitingPitches` and `sendSubmittedPitches` take a `leagueId`
@@ -1703,7 +1763,8 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   call-up, 40man then 26man for a minor leaguer off the 40-man; an activation options someone first), `callUpIdeas`
   (a minor leaguer MLB has on an active roster up for the active player of his side who scores least now, never one
   of the last two catchers for a non-catcher (also on an IL activation), the
-  starters counted as FODS counts them by `fodsSpCounts`; option, 40-man, call-up; a player who cannot be optioned is
+  starters counted by `fodsSpCounts`, every pitcher listed at SP, SP/RP too (the commissioner, Dec 29 2026); option,
+  40-man, call-up; a player who cannot be optioned is
   a need, no steps; `docs/BASEBALL-SPRING.md`).
 - `apps/worker` `lib/gwinnett.ts` + `trigger/gwinnett-lineup.ts` (task `gwinnett-lineup`, the executor slot, 600 s):
   `gwinnettMorningBooking` (booked by `daily-planner`; in the 7 days before Opening Day a spring roster check:
@@ -1760,15 +1821,20 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   test against every permutation), `hitterPar` (points − games × the slot's replacement rate), `bestPar`,
   `bestLineup` (9 hitter slots, 6 SP, 4 RP; a pitcher tagged RP or untagged relieves), `onTeamIn` (salary, TC, ARB… or
   an unsigned minor leaguer for the season), `playerNameKey` / `valueOf` (by FODS id, else by name among the model
-  run's free agents for an id unknown at the run), `teamStrength`, `leagueStrength`, `leagueFarms`. A copy of
-  `mlb/src/fa_mlb/league.py` `best_lineup`: within 0.3 PAR of the planner's 30 teams on the Dec 10 rosters.
+  run's free agents for an id unknown at the run), `teamStrength`, `leagueStrength`, `leagueFarms`,
+  `parsePitcherRoles` / `withPitcherRoles` (`offseason-2027.json` `bidStrategy.pitcherRoles`: a named pitcher fills
+  only his role's slots; Justin's answer 4 of Dec 29 2026). A copy of `mlb/src/fa_mlb/league.py` `best_lineup`: within
+  0.3 PAR of the planner's 30 teams on the Dec 10 rosters; `league.apply_pitcher_roles` is the Python side of the roles
+  (called by `payroll.build`, `trades.find`, `offseason.build`; the bid run's `Strategy.apply_roles` reads the same list).
 - `@fa/planner` `mlb/weekly-report.ts` (subpath `mlb-weekly-report`; pure): `buildGwinnettReport` (sections race /
   money / farm / moves / league, one push line each), `realCost` (FODS's buy-in to the line, the CBA's tax by band at
   the season's offense), `projectedSeeds` (division leaders, then wild cards), `reportSeason` (November on: next).
 - `tools/build-mlb-values.ts` (`pnpm mlb:values`): the model's values and prospect tables → `fixtures/models/
   mlb-values-<season>.json` (shipped with the jobs by `repo-files.ts`).
 - `apps/worker` `lib/baseball-report.ts`: `gwinnettReportConfig` (`leagues/baseball/report.json` + `desk.json`),
-  `mlbValues`, `newestAndBefore` (a kind's newest snapshot and the newest at least 6 days older, else the oldest
+  `mlbValues` (the values file with the season's offseason plan's pitcher roles applied, for every job that reads it:
+  the report, rivals, bid watch, deadline plan, draft board; no plan file, FODS's lists; a broken role list throws),
+  `newestAndBefore` (a kind's newest snapshot and the newest at least 6 days older, else the oldest
   before it), `gatherGwinnettReport` (rosters, desk reads, the Slack digest's posts, the ledger of league `baseball`
   or any `mlb` league; each part on its own). `trigger/baseball-report.ts` (task `baseball-report`, micro, 2 attempts):
   a `baseball-weekly-report` snapshot (league null) and one push (group `report`, kind `baseball-report`, path
@@ -1801,7 +1867,9 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
 
 ### Gwinnett's 2027 trade deadline plan (Dec 16 2026; `docs/BASEBALL-DEADLINE.md`)
 - `@fa/planner` `mlb/deadline.ts` (subpath `mlb-deadline`; pure): `parseDeadlineConfig`
-  (`leagues/baseball/deadline-2027.json` + `desk.json`), `deadlineOf` (FODS's calendar row "Trade Deadline" for the
+  (`leagues/baseball/deadline-2027.json` + `desk.json`, and `offseason-2027.json`'s keep list and `bidStrategy.pitcherRoles`,
+  applied to the values by `mlb/strength.ts` `withPitcherRoles`: a pitcher held to SP or RP fills only that role's
+  slots, Justin's answer 4 of Dec 29 2026), `deadlineOf` (FODS's calendar row "Trade Deadline" for the
   season over the working date), `phaseDays` / `phaseOf` (preview, early, scout, deal, last call, closed, over),
   `racesOf` (each team's division and last-wildcard gaps on FODS's standings, a tie half a win; posture buy within
   `buyWithinSd` luck-widths, sell beyond `sellBeyondSd` on every route with `sellMaxGamesLeft` or fewer left, hold
@@ -1853,6 +1921,25 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   push: group `intel`, kind `baseball-money`, path `/baseball/money`, notice id `baseball-money-<day>`). Run in
   `trigger/baseball-rivals.ts` after the deadline plan (a failure there leaves the rest standing). No Browserless unit.
 - `apps/web` `app/baseball/money/page.tsx`: the newest plan, linked from `/baseball`.
+
+### Gwinnett's Rule V draft plan (Jan 1 2027; `docs/BASEBALL-RULE5.md`)
+- `leagues/baseball/rule5.json`: each rule with its value, status (`fods` / `commissioner` / `working` / `unknown`) and
+  a source it lists; `protectOpen`; the spring plan's planned 40-man adds; the planner's settings (`othersProtect`).
+- `@fa/planner` `mlb/rule5.ts` (subpath `mlb-rule5`; pure): `parseRule5Config` (a rule citing a source not listed
+  throws; pitcher roles by `parsePitcherRoles`), `readEligibleList` (any table: a player column or the first cell, the
+  "R5" badge cut, the team by a cell naming a league team or the team column as FODS shows it, the Rule V year),
+  `roomOf`, `rule5Dates` (FODS's calendar rows naming Rule V), `r5Year`, `buildRule5Plan` (eligibility by the list, else
+  the marks; the other owners' protections guessed from their open 40-man spots; protect / your call / leave / check by
+  rank among the players left; the 40-man at Opening Day with the tender and bid lists; the money line; picks with what
+  each adds to the 2027 lineup; sections; `mattersOf`; a failed push's `untold` told first the next morning).
+- `packages/connectors/fods` `baseballUrls.rule5Eligible`; the desk reads it as window `rule5-eligible`, marked `quiet`
+  in `desk.json` (stored, shown, never a desk matter; `mlb/desk.ts` names at most 12 of Gwinnett's rows on a line).
+- `apps/worker` `lib/baseball-rule5.ts`: `loadRule5Config`, `gatherRule5` (values via `mlbValues`, `offseason-moves.json`
+  bids and tenders, the desk's newest read, the Sunday rosters, the deadline plan's money when under 1.5 days old,
+  yesterday's plan), `runBaseballRule5` (one a Pacific day unless `force`; push, then a `baseball-rule5` snapshot; push
+  group `intel`, kind `baseball-rule5`, path `/baseball/rule5`, notice id `baseball-rule5-<day>`). Run in
+  `trigger/baseball-rivals.ts` after the money plan. No Browserless unit of its own.
+- `apps/web` `app/baseball/rule5/page.tsx`: the newest plan, linked from `/baseball`.
 
 ### Gwinnett's rookie draft day board (Dec 16 2026; `docs/BASEBALL-DRAFT-DAY.md`)
 - `mlb/` `src/fa_mlb/fypd.py` (`fa-mlb fypd --year`): the class file `fixtures/models/mlb-fypd-<year>.json` (every
@@ -1986,6 +2073,10 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   that writes) is refused twice over; a write the guard asks about runs as written, as the app's login. Catalog views
   and read-only `pg_` functions (`READ_CATALOG`) no longer ask; every other `pg_` name still does. A login that may
   not create such a role (a plain owner) skips it, and its lookups still run read-only (`packages/db/test/lookup-role.test.ts`).
+  Functions that run a query given as text (`RUNS_TEXT`: `query_to_xml*`, `ts_stat`, `ts_rewrite`, `crosstab*`,
+  `cursor_to_xml*`), `U&` / `UESCAPE` and a `--` comment ended by `\r` ask (BUG-024). `decideTool` answers the other
+  Supabase tools (settings matcher `mcp__.*[Ss]upabase.*__.*`, BUG-045): `apply_migration` denied, `get_`/`list_`/
+  `search_`/`query_` tools and `generate_typescript_types` no answer, every other tool "ask".
 - **The autopilot's limits** (`@fa/autopilot`): `autoMovesPerDay` counts today's `act` verdicts in the journal
   (`@fa/db` `autoActsSince`, fed by `decideAndRecord`), lineups and reads aside (`DAILY_CAP_EXEMPT`); a count or a
   G-League spend nobody read lifts the move to Approve. The G-League plan checks each bid against the file's limits
@@ -2005,7 +2096,7 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   fails on such a journal.
 - **`pnpm check`** also runs `pnpm check:mlb` (`tools/check-mlb.ts`): the Python model's tests when `mlb/.venv` has
   pytest and the model's packages, a one-line skip otherwise (`--require` makes a missing environment a failure). No
-  Actions minutes: CI stays by hand.
+  Actions minutes: CI (on each pull request while the repo is public) runs no Python and no lint.
 - **Packages, Dependabot and the linter** (audit H-23, H-24, H-25; Dec 21 2026). Each package declares what it imports
   (a test's workspace imports as devDependencies) and nothing it does not; the root keeps only what `tools/` imports.
   `pnpm lint` (`eslint.config.mjs`, run by `pnpm check` after the typecheck, about 45 s): typescript-eslint with the
@@ -2104,7 +2195,8 @@ injury data; X-08 is batch 4's.
   `fantraxReadShape` checks the game cells and lock marks (`FANTRAX_SHAPE_MIN_ROWS`, `FANTRAX_EARLY_LOCK_MS`) before the
   plan believes them; a doubtful read raises one `fantrax-shape` notice.
 - **Fantrax's period** (H-01): `fantraxPeriodCheck(roster, planned)` compares the period the roster page shows with the
-  day planned; it is logged and kept on the snapshot, and refuses nothing.
+  day planned; it is logged and kept on the snapshot, and refuses nothing. The stamps run a day behind the day they are
+  for (`FANTRAX_PERIOD_STAMP_LAG_MS`, the Oct 21 2026 capture), and `contains` is true only for that day (BUG-057).
 - **Another team's roster** (B-03): `lib/hawks-opponent.ts` `wrongTeamStop` ends the run before any plan when the plan
   read answered another team (one `fantrax-wrong-team` notice, closed by the next right read).
 - **A failed download** (R-08): `loadHawksSources(season, { fallback: { db } })` stands in the database's newest copy for

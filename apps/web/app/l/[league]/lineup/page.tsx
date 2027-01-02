@@ -268,7 +268,7 @@ async function HawksLineup({ leagueId }: { leagueId: string }) {
         {plan.unmatched.length > 0 && <p className="notes" style={{ margin: "8px 8px 0" }}>No ESPN data (treated as no game): {plan.unmatched.join(", ")}</p>}
         {lockCheckLine(plan.lockCheck) && <p className="notes" style={{ margin: "8px 8px 0" }}>{lockCheckLine(plan.lockCheck)}</p>}
         <p className="notes" style={{ margin: "8px 8px 0" }}>
-          {injuriesAsOf(plan.sourcesAsOf)}, depth charts {plan.sourcesAsOf.depth ?? "?"} · planned {when(latest.fetchedAt)} · &quot;Days&quot; = games played / graded days with a projection; &quot;Last games&quot; = actual points, oldest first; &quot;ROS&quot; = projection × remaining regular-season games (OUT misses 5, GTD half a game, OFS 0: assumptions).
+          {injuriesAsOf(plan.sourcesAsOf)}, depth charts {plan.sourcesAsOf.depth ?? "?"} · planned {when(latest.fetchedAt)} · &quot;Days&quot; = games played / graded days with a projection; &quot;Last games&quot; = actual points, oldest first; &quot;ROS&quot; = projection × remaining regular-season games (OUT misses 5; GTD: the next game at its P(plays) by ESPN&apos;s cue word, probable 0.95, questionable 0.56, doubtful 0.03, else 0.5; OFS 0: assumptions).
         </p>
       </section>
       <section className="stack-sm" aria-labelledby="ledger">

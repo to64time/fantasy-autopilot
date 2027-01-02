@@ -117,6 +117,22 @@ export function bodyProblem(text: string, format: "CSV" | "JSON" | undefined, sp
 /** A download that may be tried once more: the network failed, or the server said 5xx or 429. */
 class RetryableFetchError extends Error {}
 
+/**
+ * A download the server answered with a status that is not retried (a 4xx but 429): the status is kept, so a caller can
+ * tell a file that is not there (404: a new season's file not published yet, audit BUG-047) from any other failure.
+ */
+export class HttpStatusError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "HttpStatusError";
+    this.status = status;
+  }
+}
+
+/** The server said the file is not there (404). */
+export const isNotFound = (e: unknown): boolean => e instanceof HttpStatusError && e.status === 404;
+
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** A temp file beside `path`, renamed over it once whole (audit BUG-214: a crash mid-write left a truncated cache). */
@@ -151,7 +167,7 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<F
         throw new RetryableFetchError(`GET ${shown} failed: ${(e as Error).message}`);
       }
       if (res.status >= 500 || res.status === 429) throw new RetryableFetchError(`GET ${shown} -> ${res.status} ${res.statusText}`);
-      if (!res.ok) throw new Error(`GET ${shown} -> ${res.status} ${res.statusText}`);
+      if (!res.ok) throw new HttpStatusError(`GET ${shown} -> ${res.status} ${res.statusText}`, res.status);
       const text = await res.text();
       // A 200 that is not the source's data (an error page or message, an empty body, a renamed header) is refused,
       // never cached (audits BUG-214, R-26). A page source (no .csv / .json) is checked only for being empty.

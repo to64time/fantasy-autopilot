@@ -23,13 +23,14 @@ import type { Move } from "@fa/autopilot";
 import { SlackSender, type SlackIdentity, type SlackMessage, type SlackUser } from "@fa/connector-slack";
 import { type Db, actions, leagues, recordDecisionResult, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
-import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDeskRead } from "@fa/planner/mlb-desk";
+import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDeskRead, type BaseballRosterPage } from "@fa/planner/mlb-desk";
 import { withDeadlinePitches } from "@fa/planner/mlb-deadline";
 import { withDraftPitches } from "@fa/planner/mlb-draft-day";
 import {
   type AgentSnapshot,
   BASEBALL_TRADE_AGENT_KIND,
   BASEBALL_TRADE_TALKS_KIND,
+  type PickInput,
   type PickResult,
   type TalksSnapshot,
   type PitchRow,
@@ -58,6 +59,8 @@ import { env, repoFile } from "./env";
 import { push } from "./push";
 import { type PitchPayload, type PitchSendResult, pushWaitingPitches, recordPitch, sendSubmittedPitches } from "./pitch-send";
 import { deadlinePitches } from "./baseball-deadline";
+import { baseballPitchCheck } from "./baseball-pitch-checks";
+import { plannedTendersNotOnPayroll } from "./baseball-rivals";
 import { DRAFT_PITCH_HOURS, draftPitchStillGood, draftPitches } from "./baseball-draft";
 import { pacificDay } from "@fa/core";
 
@@ -197,7 +200,7 @@ const view = (team: string, teamId: string | undefined, readAt: string, players:
 });
 
 /** Gwinnett's roster from the newest morning read that has it, the 30 rosters, and the transaction log. */
-export async function fodsViews(db: Db): Promise<{ gwinnett?: RosterView; rosters: RosterView[]; activity: TalkActivity[]; payroll?: Record<string, number> }> {
+export async function fodsViews(db: Db): Promise<{ gwinnett?: RosterView; rosters: RosterView[]; activity: TalkActivity[]; payroll?: Record<string, number>; payrollReadAt?: string; myTeam?: BaseballRosterPage }> {
   const reads = await latest<BaseballDeskRead>(db, BASEBALL_DESK_READ_KIND, 7);
   const mine = reads.find((r) => r.payload.myTeam);
   const [league] = await latest<LeagueRostersSnapshot>(db, BASEBALL_LEAGUE_ROSTERS_KIND);
@@ -207,8 +210,31 @@ export async function fodsViews(db: Db): Promise<{ gwinnett?: RosterView; roster
     rosters: (league?.payload.teams ?? []).map((t) => view(t.team, t.teamId, league!.payload.readAt, t.players)),
     activity: activity.map((a) => ({ at: a.at, type: a.type, team: a.team, details: a.details })),
     // FODS's own payroll by year, from the same read as the roster (the ceiling test, audit B-64).
-    ...(mine?.payload.myTeam?.financials?.["Total Payroll"] ? { payroll: mine.payload.myTeam.financials["Total Payroll"] } : {}),
+    ...(mine?.payload.myTeam?.financials?.["Total Payroll"] ? { payroll: mine.payload.myTeam.financials["Total Payroll"], payrollReadAt: mine.payload.readAt } : {}),
+    ...(mine?.payload.myTeam ? { myTeam: mine.payload.myTeam } : {}),
   };
+}
+
+/** How old a desk read of the payroll the ceiling test may stand on (audit BUG-071): the bids' own limit, 30 hours. */
+export const PAYROLL_MAX_AGE_MS = 30 * 3_600_000;
+
+/**
+ * Gwinnett's 2027 money for the pitches' ceiling test (audit BUG-071): FODS's payroll only from a desk read of the last
+ * 30 hours (as the bids), the open bids, and the plan's tenders FODS does not carry yet (`plannedTendersNotOnPayroll`, as
+ * the bids and the rival tracker count them). An offer that adds salary waits while the payroll is not known.
+ */
+export async function pitchMoney(db: Db, fods: Awaited<ReturnType<typeof fodsViews>>, input: { now: Date; season: number; moves?: unknown }): Promise<NonNullable<PickInput["money"]>> {
+  const payroll = fods.payroll?.[String(input.season)];
+  const heldBids = await openBidsHeld(db);
+  const tenders = plannedTendersNotOnPayroll(input.moves, [fods.myTeam]);
+  if (payroll === undefined) return { heldBids, tenders };
+  const age = fods.payrollReadAt ? input.now.getTime() - Date.parse(fods.payrollReadAt) : Number.NaN;
+  if (!(age <= PAYROLL_MAX_AGE_MS)) {
+    const days = Math.floor(age / 86_400_000);
+    const old = !Number.isFinite(age) ? "of an unknown time" : days >= 1 ? `${days} day${days === 1 ? "" : "s"} old` : `${Math.round(age / 3_600_000)} hours old`;
+    return { heldBids, tenders, payrollNote: `the desk's last read of it is ${old}, past the 30 hours the bids allow` };
+  }
+  return { payroll2027: payroll, heldBids, tenders };
 }
 
 /**
@@ -262,6 +288,18 @@ export interface PlanPitchesDeps {
   sendReady?: boolean;
   /** The kept and core names and the ceiling (default: the two plan files, `loadTradeProtections`). */
   protect?: TradeProtections;
+  /** The offseason plan's tenders for the ceiling test (default: leagues/baseball/offseason-moves.json; audit BUG-071). */
+  offseasonMoves?: unknown;
+}
+
+/** The offseason plan file, for its tenders; unread, no planned tender is counted and the warning says so. */
+function readOffseasonMoves(warn?: (m: string, d?: Record<string, unknown>) => void): unknown {
+  try {
+    return JSON.parse(readFileSync(repoFile(process.env.FA_OFFSEASON_MOVES || "leagues/baseball/offseason-moves.json"), "utf8"));
+  } catch (e) {
+    warn?.("baseball trade agent: the offseason plan's tenders were not read", { error: (e as Error).message });
+    return undefined;
+  }
 }
 
 /** The push's line while the send token is missing (Dec 16 2026: none was set, so no approved pitch could go). */
@@ -300,7 +338,6 @@ export async function planBaseballPitches(db: Db, deps: PlanPitchesDeps): Promis
       unread = (e as Error).message;
       deps.warn?.("baseball trade agent: the kept and core names could not be read", { error: unread });
     }
-    const payroll = protect ? fods.payroll?.[String(protect.season)] : undefined;
     result = !protect
       ? { picks: [], skipped: [], stop: `the kept and core names could not be read (${unread}): nothing is pitched without them` }
       : pickPitches({
@@ -314,7 +351,7 @@ export async function planBaseballPitches(db: Db, deps: PlanPitchesDeps): Promis
           rosters: fods.rosters,
           goneUsers: await goneUsers(db),
           protect,
-          money: { ...(payroll !== undefined ? { payroll2027: payroll } : {}), heldBids: await openBidsHeld(db) },
+          money: await pitchMoney(db, fods, { now: deps.now, season: protect.season, moves: deps.offseasonMoves ?? readOffseasonMoves(deps.warn) }),
         });
     const sent = toSentPitches(rows);
     const picks: AgentSnapshot["picks"] = [];
@@ -411,13 +448,15 @@ export async function sendBaseballPitches(
       noSender = `Slack refused SLACK_BASEBALL_SEND_TOKEN (${(e as Error).message}): nothing sent (docs/SETUP.md §17)`;
     }
   }
+  const stale = baseballPitchCheck(db);
   return sendSubmittedPitches(db, sender as SlackSender | undefined, deps.now, {
     leagueId: GWINNETT,
     noSender,
     ...(teamId ? { workspace: teamId } : {}),
     ...(deps.quietHoursPT ? { quietHoursPT: deps.quietHoursPT } : {}),
-    // A pitch for a draft pick goes only while the pick is still to be made (the newest draft board).
-    check: async (p) => (p.draftPick ? draftPitchStillGood(db, deps.now, p.draftPick) : undefined),
+    // A pitch for a draft pick goes only while the pick is still to be made (the newest draft board); every pitch, only
+    // while the players it names are still where it put them and nobody has posted in that DM since (audit BUG-004).
+    check: async (p, row) => (p.draftPick ? await draftPitchStillGood(db, deps.now, p.draftPick) : undefined) ?? (await stale(p, row)),
   });
 }
 

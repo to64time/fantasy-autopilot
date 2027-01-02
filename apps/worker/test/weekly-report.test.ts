@@ -3,7 +3,7 @@
  * week before for the tank's move, and what waits on Kyle as the app's badge counts it.
  */
 import { describe, expect, it } from "vitest";
-import { leagues, recordIntent, transition } from "@fa/db";
+import { leagues, pause, recordIntent, transition } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { saveSnapshot } from "@fa/ingest";
 import { gatherWeeklyReport, weeklyReport } from "../src/lib/weekly-report";
@@ -59,6 +59,21 @@ describe("gatherWeeklyReport", () => {
       expect(head("gleague")).toBe("G League: 4/10, 1 bid leading ($2k), two-way 0/3.");
       expect(head("hypeseason")).toBe("HypeSeason 9-3, playoffs locked, title 34%; 1 lineup to approve.");
       expect(head("autopilot")).toBe("Autopilot: 0 moves done, 1 waiting on you.");
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("leaves HypeSeason out while it is paused as a whole (the offseason switch, Dec 27 2026), not under the global Stop", async () => {
+    const h = await seeded();
+    try {
+      await pause(h.db, { reason: "Stop", createdBy: "kyle:site" });
+      expect((await gatherWeeklyReport(h.db, NOW)).nfl).toBeDefined();
+      await pause(h.db, { leagueId: "hypeseason", reason: "offseason", createdBy: "kyle:site" });
+      const input = await gatherWeeklyReport(h.db, NOW);
+      expect(input.nfl).toBeUndefined();
+      expect(input.hawks).toBeDefined();
+      expect((await weeklyReport(h.db, NOW)).sections.find((s) => s.id === "hypeseason")).toBeUndefined();
     } finally {
       await h.close();
     }

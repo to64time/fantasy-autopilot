@@ -246,6 +246,11 @@ export interface IlInput {
   mlbIl: ReadonlyMap<number, { on: boolean; days?: number; date: string; description: string }>;
   /** FODS ids already in an open IL move: left out. */
   skip?: ReadonlySet<string>;
+  /**
+   * Where MLB has each player now, by MLBAM id (`@fa/ingest` `parseMlbPeople`), when read (audit BUG-006): the call-up
+   * for an injured player is then one MLB has on an active roster (a minor leaguer there scores nothing on FODS).
+   */
+  mlbLevel?: ReadonlyMap<number, { level: "mlb" | "il" | "minors" | "none"; teamId?: number }>;
   /** FODS's "SP on 26-Man" count and its limit, as the roster page shows them. Not read: a starter's activation is
    * never a one-tap idea (audit B-52). */
   spOnActive?: number;
@@ -270,7 +275,9 @@ function sameNeed(a?: DayRate, b?: DayRate): number {
 /**
  * A Gwinnett player MLB put on the IL: FODS's IL and the best call-up for his spot (a 40-man player in the minors who
  * plays his position, else one who shares his role; a call-up of a player off the 40-man only when the 40-man has a spot,
- * which a 60-day IL move makes). A Gwinnett player on FODS's IL whom MLB activated: back on, after optioning the least
+ * which a 60-day IL move makes). With where MLB has each player read (`mlbLevel`), only one MLB has on an active roster
+ * comes up (audit BUG-006: one MLB has in the minors scores nothing, and the 3-day hold kept him up for days); when
+ * none is, the IL move goes alone and says so. A Gwinnett player on FODS's IL whom MLB activated: back on, after optioning the least
  * projected optionable active player of his role when the 26-man is full (FODS: a refused activation leaves the whole
  * lineup scoring 0, so it is never tried without both rooms).
  */
@@ -289,9 +296,12 @@ export function ilMoveIdeas(input: IlInput): IlMoveIdea[] {
       const steps: RosterMoveStep[] = [{ move: "il", playerId: p.fodsId, player: p.name, duration }];
       const needs: string[] = [];
       const fortyAfter = counts.forty - (duration === 60 ? 1 : 0);
+      const levels = input.mlbLevel;
+      const where = (q: GwinnettPlayer) => (levels && q.mlbam !== undefined ? levels.get(q.mlbam)?.level : undefined);
+      const fits = (status: GwinnettStatus) => roster.filter((q) => q.status === status && !used.has(q.fodsId) && q.rate?.pts !== undefined && sameNeed(p.rate, q.rate) > 0);
       const pick = (status: GwinnettStatus) =>
-        roster
-          .filter((q) => q.status === status && !used.has(q.fodsId) && q.rate?.pts !== undefined && sameNeed(p.rate, q.rate) > 0)
+        fits(status)
+          .filter((q) => !levels || where(q) === "mlb")
           .sort((a, b) => sameNeed(p.rate, b.rate) - sameNeed(p.rate, a.rate) || b.rate!.pts! - a.rate!.pts!)[0];
       const up = pick("forty-minors") ?? (fortyAfter < counts.fortyMax ? pick("minors") : undefined);
       if (up) {
@@ -299,12 +309,15 @@ export function ilMoveIdeas(input: IlInput): IlMoveIdea[] {
         // FODS's 40man move puts a minor leaguer on the 40-man's minors; the call-up is the 26man move after it.
         if (up.status === "minors") steps.push({ move: "40man", playerId: up.fodsId, player: up.name });
         steps.push({ move: "26man", playerId: up.fodsId, player: up.name });
+      } else if (levels && (fits("forty-minors").length || (fortyAfter < counts.fortyMax && fits("minors").length))) {
+        needs.push("Nobody who fits his spot is on an MLB active roster (one MLB has in the minors scores nothing): a pickup may (the pickup list)");
       } else needs.push("Nobody in the minors fits his spot: a pickup may (the pickup list)");
+      const upWhere = up ? (levels ? ", on his club's active roster" : ", his MLB level not read") : "";
       out.push({
         trigger: mlb.description,
         steps,
         needs,
-        why: `${p.name} is on MLB's ${mlb.days ?? ""}-day IL (${mlb.date}): FODS's ${duration}-day IL${up ? `, ${up.name} up (${Math.round(up.rate!.pts!)} pts projected)` : ""}`.replace("'s -day", "'s"),
+        why: `${p.name} is on MLB's ${mlb.days ?? ""}-day IL (${mlb.date}): FODS's ${duration}-day IL${up ? `, ${up.name} up (${Math.round(up.rate!.pts!)} pts projected${upWhere})` : ""}`.replace("'s -day", "'s"),
       });
     } else if (!mlb.on && p.status === "il") {
       const steps: RosterMoveStep[] = [];
@@ -343,11 +356,12 @@ export function ilMoveIdeas(input: IlInput): IlMoveIdea[] {
 
 /* ---------------------------------------------------------------- call-ups ---------------------------------------------------------------- */
 
-/** FODS counts a pitcher against the six starters on the 26-man when it lists him at SP alone: its counter showed 5/6 on
- * Dec 16 2026 with six SP-eligible pitchers, Nick Martinez (SP, RP) not counted (leagues/baseball/spring-2027.json). */
+/** A pitcher counts against the six starters on the 26-man when FODS lists him at SP, one listed at SP and RP too: the
+ * commissioner's answer of Dec 29 2026 (a pitcher is an SP or an RP, never both; Nick Martinez counts as an SP until he
+ * moves to a real-life bullpen). The stricter count: FODS's own counter left Martinez out on Dec 16 2026 (5/6)
+ * (leagues/baseball/spring-2027.json `roster.spCount`). */
 export function fodsSpCounts(r?: DayRate): boolean {
-  const e = r?.eligible ?? [];
-  return e.includes("SP") && !e.includes("RP");
+  return (r?.eligible ?? []).includes("SP");
 }
 
 export interface CallUpInput {
@@ -355,7 +369,7 @@ export interface CallUpInput {
   counts: RosterCounts;
   /** Where MLB has each player now, by MLBAM id (`@fa/ingest` `parseMlbPeople`): missing = unknown, left alone. */
   mlbLevel: ReadonlyMap<number, { level: "mlb" | "il" | "minors" | "none"; teamId?: number }>;
-  /** Starting pitchers allowed on the 26-man (6, CBA "Rosters"), as FODS counts them (`fodsSpCounts`). */
+  /** Starting pitchers allowed on the 26-man (6, CBA "Rosters"), every pitcher listed at SP counted (`fodsSpCounts`). */
   spMax: number;
   /** FODS's own "SP on 26-Man" count, when the roster page shows it. */
   spOnActive?: number;
@@ -365,6 +379,11 @@ export interface CallUpInput {
   skip?: ReadonlySet<string>;
   minGain?: number;
   maxIdeas?: number;
+  /**
+   * Before Opening Day (audit BUG-042): MLB's "A" then means the 40-man and not optioned, not the 26-man, so the words
+   * say that. The spring mornings only show these ideas; none is proposed until the season's rosters are set.
+   */
+  spring?: boolean;
 }
 
 export const CALL_UP_MIN_GAIN = 15;
@@ -425,7 +444,10 @@ export function callUpIdeas(input: CallUpInput): IlMoveIdea[] {
     steps.push({ move: "26man", playerId: u.fodsId, player: u.name });
     used.add(u.fodsId);
     if (down) used.add(down.fodsId);
-    const where = (p: GwinnettPlayer) => ({ mlb: "on his club's active roster", il: "on his club's IL", minors: "in the minors", none: "without a club" })[lvl(p) ?? "mlb"] ?? "";
+    const words = input.spring
+      ? { mlb: "on his club's 40-man and not optioned (spring: the 26-man is not set yet)", il: "on his club's IL", minors: "optioned or not on his club's 40-man (spring)", none: "without a club" }
+      : { mlb: "on his club's active roster", il: "on his club's IL", minors: "in the minors", none: "without a club" };
+    const where = (p: GwinnettPlayer) => words[lvl(p) ?? "mlb"] ?? "";
     const why =
       `${u.name} is ${where(u)} (${r1(u.rate!.pts!)} pts projected for 2027)` +
       (down ? `: up for ${down.name}, ${where(down)}${scoresNow(down) ? ` (${r1(down.rate!.pts!)})` : ", scoring nothing there"}` : ": the 26-man has a spot") +

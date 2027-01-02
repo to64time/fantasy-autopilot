@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { type Db, actions, leagues, snapshots } from "@fa/db";
 import { BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDeskRead, type BaseballDeskSlackPost } from "@fa/planner/mlb-desk";
-import { MLB_VALUES_FILE, type MlbValuesFile, parseMlbValuesFile } from "@fa/planner/mlb-strength";
+import { MLB_VALUES_FILE, type MlbValuesFile, parseMlbValuesFile, parsePitcherRoles, withPitcherRoles } from "@fa/planner/mlb-strength";
 import { type GwinnettReport, type GwinnettReportConfig, type GwinnettReportInput, type RostersRead, buildGwinnettReport, reportSeason } from "@fa/planner/mlb-weekly-report";
 import type { ReportMove } from "@fa/planner/weekly-report";
 import { and, desc, eq, gt, gte, inArray, isNull, lte, or } from "drizzle-orm";
@@ -30,7 +30,7 @@ const readRepo: Read = (path) => readFileSync(repoFile(path), "utf8");
 export function gwinnettReportConfig(read: Read = readRepo): GwinnettReportConfig {
   const report = JSON.parse(read("leagues/baseball/report.json")) as Omit<GwinnettReportConfig, "myTeam" | "league">;
   const desk = JSON.parse(read("leagues/baseball/desk.json")) as { myTeam: { id: string; name: string }; league: string };
-  return { myTeam: desk.myTeam, league: desk.league, divisions: report.divisions, playoffs: report.playoffs, ...(report.goal ? { goal: report.goal } : {}), money: report.money, deadlineDays: report.deadlineDays, lineupThinPar: report.lineupThinPar };
+  return { myTeam: desk.myTeam, league: desk.league, divisions: report.divisions, ...(report.teamIds ? { teamIds: report.teamIds } : {}), playoffs: report.playoffs, ...(report.goal ? { goal: report.goal } : {}), money: report.money, deadlineDays: report.deadlineDays, lineupThinPar: report.lineupThinPar };
 }
 
 /**
@@ -44,8 +44,21 @@ export function mlbValues(season: number, read: Read = readRepo): MlbValuesFile 
   } catch {
     return undefined;
   }
-  return parseMlbValuesFile(JSON.parse(text), MLB_VALUES_FILE(season));
+  const values = parseMlbValuesFile(JSON.parse(text), MLB_VALUES_FILE(season));
+  // A pitcher the league counts in one role fills only that role's slots in every job that reads the values (the
+  // rival tracker, the report, the bid watch, the deadline plan, the draft board): the commissioner, Dec 29 2026,
+  // answer 4, as the bid run's `bidStrategy.pitcherRoles` names them. No offseason plan for the season: FODS's lists.
+  let offseason: string;
+  try {
+    offseason = read(OFFSEASON_PLAN_FILE(season));
+  } catch {
+    return values;
+  }
+  return withPitcherRoles(values, parsePitcherRoles(JSON.parse(offseason)));
 }
+
+/** The offseason plan for a season, where the bid run's pitcher roles are written. */
+export const OFFSEASON_PLAN_FILE = (season: number) => `leagues/baseball/offseason-${season}.json`;
 
 interface Stored<T> {
   payload: T;

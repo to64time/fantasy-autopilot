@@ -16,7 +16,7 @@ import { type ResignChoice, type ResignEntry, type ResignFacts, type ResignQuote
 import { type DynastyAsset, type NbaDynastyGrade, type NbaTradeGrade, type RosPlayerValue, type TheirWindow, gradeNbaDynastyTrade, gradeNbaTrade } from "@fa/planner/nba-trade";
 import type { TradeOffer } from "@fa/planner/nba-trade-offers";
 import { fodsPayroll } from "@fa/planner/nba-fee-due";
-import { CAP_BAND_LABEL, type Cap, type CapContract, type CapSheet, type CapTradeSide, type DraftPick, type Ruleset, type TradeCheck, capBand, capSheet, checkTradeSalary, money, stepienGaps, taxBill } from "@fa/rules";
+import { CAP_BAND_LABEL, type Cap, type CapContract, type CapSheet, type CapTradeSide, type DraftPick, type Ruleset, type TradeCheck, capBand, capSheet, checkTradeSalary, money, stepienGaps, stepienHorizon, taxBill } from "@fa/rules";
 
 /** A name as the two sites can both be compared on: accents, punctuation and suffixes dropped, lower case. */
 export function normName(s: string): string {
@@ -51,7 +51,7 @@ export interface CapView {
   contracts: FodsContract[];
 }
 
-export function capView(page: FodsCapPage, cap: Cap): CapView | undefined {
+export function capView(page: FodsCapPage, cap: Cap, date?: string): CapView | undefined {
   const payroll = fodsPayroll(page, cap);
   if (payroll === undefined) return undefined;
   const sheet = capSheet(cap, payroll);
@@ -59,19 +59,20 @@ export function capView(page: FodsCapPage, cap: Cap): CapView | undefined {
   const disagreements = sheet.lines.filter((l) => fods[l.id] !== undefined && Math.abs(fods[l.id]! - l.room) > 1).map((l) => ({ line: l.label, fods: fods[l.id]!, cba: l.room }));
   const picks: DraftPick[] = page.picks.map((p) => ({ year: p.year, round: p.round, from: p.from }));
   const unitTotal = page.payroll !== undefined && Math.abs(page.payroll - payroll) > 1 ? page.payroll : undefined;
-  return { sheet, ...(unitTotal !== undefined ? { unitTotal } : {}), disagreements, stepienGaps: stepienGaps(cap, picks), contracts: page.units.flatMap((u) => u.contracts) };
+  return { sheet, ...(unitTotal !== undefined ? { unitTotal } : {}), disagreements, stepienGaps: stepienGaps(cap, picks, date), contracts: page.units.flatMap((u) => u.contracts) };
 }
 
 /**
  * The contracts and the Stepien check from the page itself (audit BUG-179): neither needs FODS's payroll total, which
  * `capView` needs for the sheet. `stepien` is left out (not checked) when the ruleset has no cap block or its cap does
- * not apply the rule; `through` is the last draft the check covers.
+ * not apply the rule; `through` is the last draft the check covers. With the day, the horizon is a draft later from
+ * June 1 of the next draft's year (audit BUG-058).
  */
-export function capFacts(page: FodsCapPage, cap: Cap | undefined): { contracts: FodsContract[]; stepien?: { gaps: Array<[number, number]>; through: number } } {
+export function capFacts(page: FodsCapPage, cap: Cap | undefined, date?: string): { contracts: FodsContract[]; stepien?: { gaps: Array<[number, number]>; through: number } } {
   const contracts = page.units.flatMap((u) => u.contracts);
   if (!cap?.picks.stepien) return { contracts };
   const picks: DraftPick[] = page.picks.map((p) => ({ year: p.year, round: p.round, from: p.from }));
-  return { contracts, stepien: { gaps: stepienGaps(cap, picks), through: Number(cap.season.slice(0, 4)) + cap.picks.yearsOut } };
+  return { contracts, stepien: { gaps: stepienGaps(cap, picks, date), through: stepienHorizon(cap, date).last } };
 }
 
 export const pickKey = (p: { year: number; round: 1 | 2; from: string }) => `${p.year}|${p.round}|${p.from}`;
@@ -484,7 +485,25 @@ function capContract(team: TradeTeamInput, id: string, lookup: ContractLookup, k
   const c = hit?.contract;
   // The deal's end from a page with every season (My Team, a cap table), for the DPE's expiring-contract rule.
   const through = c && hit.source !== "rosters" ? dealThrough(c.years) : undefined;
-  return { id, name, ...(c?.salary != null ? { salary: c.salary } : {}), ...(c?.unit === "two-way" ? { twoWay: true } : {}), ...(c?.unit === "g-league" || p?.status === "minors" ? { gLeague: true } : {}), ...(p?.status === "ir" ? { ir: true } : {}), ...(kept?.id === id ? { withheld: kept.amount } : {}), ...(through ? { through } : {}), ...(st?.id === id ? { signAndTrade: { salary: st.amount } } : {}) };
+  // FODS's unit decides (its payroll counts the active unit only), as the worker's `contractOf` does (audit BUG-051);
+  // Fantrax's minors status stands in only when FODS has no contract by that name, as in the fee table.
+  const gLeague = c ? c.unit === "g-league" : p?.status === "minors";
+  return { id, name, ...(c?.salary != null ? { salary: c.salary } : {}), ...(c?.unit === "two-way" ? { twoWay: true } : {}), ...(gLeague ? { gLeague: true } : {}), ...(p?.status === "ir" ? { ir: true } : {}), ...(kept?.id === id ? { withheld: kept.amount } : {}), ...(through ? { through } : {}), ...(st?.id === id ? { signAndTrade: { salary: st.amount } } : {}) };
+}
+
+/** A traded player Fantrax and FODS place in different units: which one the check follows (FODS's, audit BUG-051). */
+function unitDisagreements(team: TradeTeamInput, ids: readonly string[], lookup: ContractLookup): string[] {
+  const out: string[] = [];
+  for (const id of ids) {
+    const p = team.players.find((x) => x.id === id);
+    const c = p ? lookup(p.name)?.contract : undefined;
+    if (!p || !c) continue;
+    const fodsG = c.unit === "g-league";
+    const fantraxG = p.status === "minors";
+    if (fodsG === fantraxG) continue;
+    out.push(fodsG ? `${p.name}: FODS has him on the G-League unit but Fantrax shows him on the main roster; the check follows FODS (off the payroll).` : `${p.name}: Fantrax shows him in the minors but FODS has him on the ${c.unit} unit; the check follows FODS, whose payroll counts him.`);
+  }
+  return out;
 }
 
 /** A dollar amount typed on the form: a positive whole number of dollars, else nothing. */
@@ -567,6 +586,7 @@ export function gradeHawksTrade(input: HawksTradeInput): HawksTradeResult {
     ...(theirCash ? { cash: theirCash } : {}),
   };
   if (st || theySt) salaryNotes.push("A sign-and-trade is checked on the new contract's first year; the contracts, books and fee below still show the current contract.");
+  salaryNotes.push(...unitDisagreements(me, input.give, myLookup), ...unitDisagreements(them, input.get, theirLookup));
   const check = checkTradeSalary(input.ruleset, { date: input.date, a, b });
   const thisSeason = input.ruleset.cap.season;
   // A kept amount the check counts (on the payroll, within the CBA's share) is the one the books and the fee count.

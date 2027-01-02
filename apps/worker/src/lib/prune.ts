@@ -53,6 +53,9 @@ export const SNAPSHOT_KEEP: readonly KeepRule[] = [
   { kind: "hawks-refresh", days: 7, league: HAWKS },
   // The tank tracker (Dec 10 2026): rebuilt whole each night and refresh; the trend reads the finish odds, not these.
   { kind: "hawks-tank", days: 30, league: HAWKS },
+  // The scouting reports on the other GMs (Dec 27 2026), rebuilt each night. Read: the site's GMs pages (the newest) and
+  // the next night's build (the newest, whose talks with Kyle it carries over; the newest is always kept).
+  { kind: "hawks-scouting", days: 30, league: HAWKS },
   // The G-League plan, saved by the hourly Slack read and the nightly FODS read (199 rows in its first 10 days). Read:
   // the newest only (the weekly report, the named drops' standing).
   { kind: "hawks-gleague-plan", days: 14, league: HAWKS },

@@ -19,6 +19,8 @@ export interface PushNotice {
   actionId?: string;
   /** When a decision must be made by: one due before the quiet hours end still rings. */
   dueBy?: Date;
+  /** After this a ring is wrong (a lock check after its lock): no later release or sweep rings it (audit BUG-059). */
+  goodUntil?: Date;
   /** Rings whatever the switches and the quiet hours say (the test push). */
   alwaysRings?: boolean;
 }

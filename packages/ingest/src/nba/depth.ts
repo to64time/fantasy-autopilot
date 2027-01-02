@@ -3,7 +3,7 @@
  * one row per team, position (PG SG SF PF C) and rank. A minutes model reads the best rank per player as its
  * starter / rotation prior.
  */
-import { type Row, num } from "../csv";
+import { type Row, num, requireColumns, requireSomeRows } from "../csv";
 import { ESPN_TEAM_IDS, type NbaTeam, normalizeNbaTeam } from "./teams";
 
 export interface NbaDepthRow {
@@ -16,9 +16,15 @@ export interface NbaDepthRow {
   name: string;
 }
 
+/** The columns a row cannot be read without (audit BUG-070: a renamed `depth_rank` dropped the prior with no notice). */
+export const NBA_DEPTH_COLUMNS = ["as_of_date", "athlete_id", "depth_rank"] as const;
+
+/** Throws `SourceShapeError` when a column above is missing, or rows came in and none could be read. */
 export function parseNbaDepthCharts(rows: Iterable<Row>): NbaDepthRow[] {
   const out: NbaDepthRow[] = [];
+  let seen = 0;
   for (const r of rows) {
+    if (seen++ === 0) requireColumns("the NBA depth charts (sportsdataverse)", r, NBA_DEPTH_COLUMNS);
     const asOf = r.as_of_date?.slice(0, 10);
     const rank = num(r, "depth_rank");
     if (!asOf || !r.athlete_id || rank === undefined) continue;
@@ -32,6 +38,7 @@ export function parseNbaDepthCharts(rows: Iterable<Row>): NbaDepthRow[] {
       name: r.athlete_display_name ?? "",
     });
   }
+  requireSomeRows("the NBA depth charts (sportsdataverse)", seen, out.length);
   return out;
 }
 

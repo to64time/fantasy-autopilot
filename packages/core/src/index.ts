@@ -191,6 +191,16 @@ export function pacificDay(d: Date): string {
 }
 
 /**
+ * The NFL season (its start year: 2026 = 2026-27) a moment falls in, by its Pacific date: from March on (the NFL's league
+ * year), that year's; January and February belong to the season that began the September before. The one copy: the
+ * worker's `env.season()` and the PC executor's default `--season` (audit BUG-041 of Dec 27 2026: the PC's was a fixed 2026).
+ */
+export function nflSeasonAt(now: Date): number {
+  const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit" }).format(now).split("-").map(Number);
+  return y! - (m! < 3 ? 1 : 0);
+}
+
+/**
  * A moment as Kyle reads it: Pacific time, "Dec 14, 9:05 AM PST" (PDT in summer). For ledger notes, console lines and
  * anything else written for him; the instant itself stays an ISO string or a Date wherever code reads it (audit B-39).
  */

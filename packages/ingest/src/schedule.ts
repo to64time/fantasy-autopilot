@@ -34,6 +34,16 @@ export interface Game {
  */
 export type ScheduleGame = Omit<Game, "kickoff"> & { kickoff?: Date };
 
+/**
+ * The NFL week now: that of the next regular-season game not kicked off; undefined after the last one. The one copy:
+ * the daily planner's bookings and the Yahoo executors' first read of a new season (audit BUG-067 of Dec 27 2026).
+ */
+export function upcomingWeek(games: readonly Game[], now: Date): number | undefined {
+  let next: Game | undefined;
+  for (const g of games) if (g.gameType === "REG" && g.kickoff > now && (!next || g.kickoff < next.kickoff)) next = g;
+  return next?.week;
+}
+
 /** The games with a known kickoff: what bookings, locks and "has it kicked off" may use. */
 export function timedGames(games: readonly ScheduleGame[]): Game[] {
   return games.filter((g): g is Game => g.kickoff !== undefined);

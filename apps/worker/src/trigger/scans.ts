@@ -4,11 +4,12 @@
  * league, which builds a fresh plan from the latest roster read and the free feeds (no Yahoo visit, nothing in the
  * ledger), stores what each scan finds and pushes the new findings. 8 of the free plan's 10 schedules. Each pass also
  * sends the pushes the quiet hours held once 7 AM has come (`releaseHeld`), the fallback for the 7 AM `notify-release` run,
- * and runs the watchdog (`lib/watchdog.ts`: a booked run that did not finish is told), and starts Gwinnett's draft day
- * board when it is due (`lib/baseball-draft.ts`).
+ * and runs the watchdog (`lib/watchdog.ts`: a booked run that did not finish is told), starts the planner again for an
+ * NFL league unpaused after 4 AM (`lib/planner-retry.ts`), and starts Gwinnett's draft day board when it is due
+ * (`lib/baseball-draft.ts`).
  */
 import { idempotencyKeys, logger, schedules, task, tasks } from "@trigger.dev/sdk";
-import { BROWSERLESS_BUDGET_KIND, DISPATCH_TASK, browserlessMonth, browserlessWarning, closeJobsStopped, openPostgres, raiseException, readRegistry, stalePendingReads } from "@fa/db";
+import { BROWSERLESS_BUDGET_KIND, DISPATCH_TASK, browserlessMonth, browserlessWarning, closeJobsStopped, openPostgres, ownLeaguePause, raiseException, readRegistry, stalePendingReads } from "@fa/db";
 import { SOURCES, checkFreshness, describeStale, fetchText, parseCsv, parseGames, timedGames } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { planWeek } from "@fa/planner";
@@ -19,7 +20,8 @@ import { databaseDown, push, pushDirect, releaseHeld, sendEverywhere } from "../
 import { loadJobLeagues, planLeague } from "../lib/registry";
 import { dueLeagues, runLeagueScans } from "../lib/scans";
 import { recordHeartbeat, runWatchdog } from "../lib/watchdog";
-import { PLANNER_TASK, healPlanner } from "../lib/planner-retry";
+import { APP_NO_PHONE, checkAppPhone } from "../lib/app-phone";
+import { PLANNER_TASK, healPlanner, rebookUnpaused } from "../lib/planner-retry";
 import { executorSweep, waitingMoves } from "../lib/executor-sweep";
 import { EXECUTE_NOW_PRIORITY, HAWKS_EXECUTE_NOW } from "./hawks-daily";
 import { BASEBALL_DRAFT_TASK, startBaseballDraftIfDue } from "../lib/baseball-draft";
@@ -147,7 +149,8 @@ export const scansDispatch = schedules.task({
           recovered: (r) => {
             const alert = composeAlert({
               title: "The planner recovered",
-              body: `The 4 AM planner ran again by itself (${r.tries} ${r.tries === 1 ? "try" : "tries"}) and finished clean: ${r.booked} run(s) booked for the rest of today. Nothing for you to do.`,
+              // Runs whose time had passed and that nothing replaced are named (audit BUG-060), never "nothing to do".
+              body: `The 4 AM planner ran again by itself (${r.tries} ${r.tries === 1 ? "try" : "tries"}) and finished clean: ${r.booked} run(s) booked for the rest of today. ${r.missed?.length ? `Already past and not run today: ${r.missed.join(", ")}. Check those lineups yourself.` : "Nothing for you to do."}`,
               mode: "info",
               platformUrl: `${env.approvalBaseUrl()}/system`,
               approvalBaseUrl: env.approvalBaseUrl(),
@@ -162,6 +165,34 @@ export const scansDispatch = schedules.task({
         if (healed.retry) logger.warn("started the planner again", { attempt: healed.attempt, why: healed.why });
       } catch (e) {
         logger.warn("planner self-heal not run", { error: (e as Error).message });
+      }
+      // An NFL league unpaused after the 4 AM planner skipped it (audit BUG-068): the planner runs again for today's runs.
+      try {
+        const rebooked = await rebookUnpaused(db, {
+          now,
+          tz: env.timezone(),
+          paused: async (leagueId) => !!(await ownLeaguePause(db, leagueId)),
+          start: async (key) => {
+            await tasks.trigger(PLANNER_TASK, {}, { idempotencyKey: await idempotencyKeys.create(key, { scope: "global" }) });
+          },
+        });
+        if (rebooked) logger.info("league unpaused since the planner: started it again for today's runs", rebooked);
+      } catch (e) {
+        logger.warn("unpaused leagues not re-booked", { error: (e as Error).message });
+      }
+      // The app with no phone signed up (audit BUG-028): one item on the to-do and one push (Slack) while it lasts,
+      // since the site's "jobs have stopped" alarm rings the app's phones only. Never fails the pass.
+      try {
+        await checkAppPhone(db, {
+          vapidSet: !!env.vapid(),
+          warn: (m, d) => logger.warn(m, d),
+          notify: (p) => {
+            const alert = composeAlert({ title: p.title, body: p.body, mode: "info", platformUrl: `${env.approvalBaseUrl()}/devices`, approvalBaseUrl: env.approvalBaseUrl(), secret: env.approvalSecret(), expiresAt: new Date(now.getTime() + 86_400_000), ntfyTopic: env.ntfyTopic(), tags: ["warning"] });
+            return push(db, { leagueId: null, group: "warning", kind: APP_NO_PHONE, path: "/devices" }, alert, { warn: (m, d) => logger.warn(m, d) });
+          },
+        });
+      } catch (e) {
+        logger.warn("app phones not checked", { error: (e as Error).message });
       }
       // The Browserless meter (audit R-05; `@fa/db` browserless-use.ts): one notice and one push when the month's use,
       // by the jobs' own count, passes 70%, and one at 90%. Never fails the pass.

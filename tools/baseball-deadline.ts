@@ -45,7 +45,8 @@ if (payroll) {
   if (me) me.financials = { ...me.financials, "Total Payroll": { ...(me.financials["Total Payroll"] ?? {}), "2027": Number(payroll) } };
   if (desk?.myTeam) desk.myTeam.financials = { ...desk.myTeam.financials, "Total Payroll": { ...(desk.myTeam.financials["Total Payroll"] ?? {}), "2027": Number(payroll) } };
 }
-const parsed = parseDeadlineConfig(json("leagues/baseball/deadline-2027.json"), deskJson);
+// The offseason plan rides in as in the job: Kyle's `keep` list and the league's pitcher roles.
+const parsed = parseDeadlineConfig(json("leagues/baseball/deadline-2027.json"), deskJson, json("leagues/baseball/offseason-2027.json"));
 // The tax line and Kyle's allowance come from the offseason plan file, the one place they are written (audit H-14).
 const inForce = gwinnettMoney(json(GWINNETT_MONEY_SOURCE), parsed.season);
 const config = { ...parsed, money: { ...parsed.money, taxLine: inForce.taxLine, overMax: inForce.overMax } };

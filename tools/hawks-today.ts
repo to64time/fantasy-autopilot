@@ -1,9 +1,11 @@
 /**
  * Dry-run the Hawks' daily lineup from local files and the free sources (nothing is posted anywhere).
  *
- *   pnpm hawks:today [--roster fixtures/hawks/fantrax/team-roster-2026-10-21.json | --page <fods lineup html>]
- *                    [--date YYYY-MM-DD] [--season 2027] [--baseline]   (--baseline: the v0 availability baseline instead of the fit)
+ *   pnpm hawks:today [--roster <capture of Kyle's team> | --page <fods lineup html>]
+ *                    [--date YYYY-MM-DD] [--season <end year>] [--baseline]   (--baseline: the v0 availability baseline instead of the fit)
  *
+ * The roster: `--roster`, else the newest plan read the worker stored (needs DATABASE_URL), else it stops (audit BUG-034:
+ * the Oct 21 2026 capture was the silent default); the printout names it and its date. The season: the date's.
  * Reads the roster from a saved Fantrax getTeamRosterInfo capture (the live platform; the fixture by default) or a
  * saved FODS Lineup page and pulls sportsdataverse's schedule, injuries, depth charts, this and last season's box scores
  * through the worker's own loader (cached in data/raw/nba, DATA_RAW_DIR). A Fantrax roster is planned by the worker's
@@ -14,13 +16,14 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseRosterInfo } from "@fa/connector-fantrax";
 import { parseLineupPage, positionTokens } from "@fa/connector-fods";
 import { easternDay, gamesOn, knownTipoff } from "@fa/ingest";
 import type { NbaFit } from "@fa/models";
 import { DEPTH_RANK_MINUTES, type DailyPlayer, type NbaIdCrosswalk, type RosPlayerInput, dailyExpectation, nbaAppearances, nbaDayContexts, nbaRestOfSeason, planDailyLineup, resolveNbaIds } from "@fa/planner";
 import { requireRuleset } from "@fa/rules";
+import { env } from "../apps/worker/src/lib/env";
 import { type HawksSources, boxThroughFor, espnInjury, loadHawksSources, newestInjury, planHawksDay } from "../apps/worker/src/lib/hawks";
+import { hawksToolRoster } from "./lib/hawks-roster";
 
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -31,7 +34,7 @@ const root = process.cwd();
 process.env.DATA_RAW_DIR ??= join(root, "data/raw/nba");
 
 async function main(): Promise<void> {
-  const season = Number(arg("season", "2027"));
+  const season = Number(arg("season", String(env.nbaSeason())));
   const date = arg("date", easternDay(new Date()));
   const ruleset = requireRuleset(JSON.parse(readFileSync(join(root, "leagues/hawks/ruleset.v1.json"), "utf8")));
   const fit = process.argv.includes("--baseline") ? undefined : (JSON.parse(readFileSync(join(root, "fixtures/models/nba-v1.json"), "utf8")) as NbaFit);
@@ -44,9 +47,9 @@ async function main(): Promise<void> {
   const pagePath = arg("page", "");
   if (pagePath) return fodsDryRun(pagePath, { ruleset, fit, aliases, crosswalk, sources, date });
 
-  const rosterPath = arg("roster", "fixtures/hawks/fantrax/team-roster-2026-10-21.json");
-  const captured = JSON.parse(readFileSync(join(root, rosterPath), "utf8")) as { responses?: Array<{ data: unknown }> };
-  const roster = parseRosterInfo(captured.responses ? captured.responses[0]!.data : captured);
+  const got = await hawksToolRoster(root, arg("roster", "") || undefined);
+  console.log(`roster: ${got.label}`);
+  const roster = got.roster;
   console.log(`Hawks lineup dry run for ${date} (Fantrax lineup period ${roster.period}, team ${roster.teamId}; ${roster.players.length} players; ruleset ${ruleset.status}; ${fit ? `projection ${fit.version}` : "availability baseline v0"})\n`);
   // Today's games lock by the schedule as they tip off, as in the worker; another day is planned from Fantrax's flags.
   const now = date === easternDay(new Date()) ? new Date() : undefined;

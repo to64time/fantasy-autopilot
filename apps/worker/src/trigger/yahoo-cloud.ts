@@ -12,8 +12,8 @@
  */
 import { logger, schedules, task } from "@trigger.dev/sdk";
 import { readFileSync } from "node:fs";
-import { holdState } from "@fa/connector-yahoo";
-import { type BrowserSession, type Db, actions, isPaused, leagues, loadBrowserSession, openExceptions, openPostgres } from "@fa/db";
+import { holdState, scheduleWeek } from "@fa/connector-yahoo";
+import { type BrowserSession, type Db, actions, isPaused, leagues, loadBrowserSession, openExceptions, openPostgres, ownLeaguePause } from "@fa/db";
 import { crosswalkRelativePath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { and, eq, inArray } from "drizzle-orm";
@@ -51,6 +51,15 @@ export const yahooCloud = task({
     try {
       const league = (await loadJobLeagues(db, { warn: (m, d) => logger.warn(m, d) })).find((l) => l.id === payload.leagueId);
       if (!league) throw new Error(`league ${payload.leagueId} is not in the league registry`);
+      // A read for a league paused as a whole (the offseason switch, `ownLeaguePause`; Dec 27 2026) opens no browser and
+      // spends no Browserless unit: one booked before the pause ends here. A run is left as it was: the pause holds its moves.
+      if (payload.mode === "read") {
+        const off = await ownLeaguePause(db, league.id);
+        if (off) {
+          logger.info(`yahoo-cloud read (${payload.reason}): skipped, the league is paused`, { league: league.id, reason: off.reason });
+          return { outcome: "skipped", reason: "the league is paused" };
+        }
+      }
       const result = await cloudPass({
         db,
         leagueId: league.id,
@@ -65,6 +74,8 @@ export const yahooCloud = task({
         ruleset: requireRuleset(JSON.parse(readFileSync(repoFile(league.rulesetPath), "utf8"))),
         index: indexFromCrosswalkFile(repoFile(crosswalkRelativePath(env.season()))),
         teams: Array.from({ length: env.yahooTeams() }, (_, i) => i + 1),
+        // A new season with no plan yet reads the schedule's upcoming week (audit BUG-067): nflverse, not Yahoo.
+        scheduleWeek: () => scheduleWeek(env.season(), new Date(), { cacheDir: env.rawDir() }),
         notify: async (title, body, signal, about) => {
           const notice = { leagueId: league.id, group: about?.group ?? ("warning" as const), kind: about?.kind ?? "yahoo-cloud", path: about?.group === "outcome" ? `/l/${league.id}/activity` : "/exceptions" };
           await push(db, notice, { ntfy: { topic: env.ntfyTopic(), title, body, priority: 4, tags: ["warning"] } }, { fetch: (url, init) => fetch(url, { ...init, signal }), warn: (m, d) => logger.warn(m, d), ...(about?.noticeId ? { noticeId: about.noticeId } : {}) });

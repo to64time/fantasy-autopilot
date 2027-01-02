@@ -39,7 +39,12 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   once a day, about 9-9:30 AM PT, and not at all after `activeUntil`. Today's read counts only with Gwinnett's roster
   and its 2027 Total Payroll (audit R-02; the desk tries the roster again within its morning retry hours). From 11 AM
   PT it starts without it, on the newest read with the roster still inside the 30 hours, and the plan's `deskNote` and
-  the log say so (audit R-12); with none it plans nothing and pushes once "Gwinnett: no bids planned today".
+  the log say so (audit R-12); with none it plans nothing and pushes once "Gwinnett: no bids planned yet today" (audit BUG-031: it names an open FODS sign-in hold as the cause and
+  how to clear it, and says the moves run later today if the desk's read comes in, its last try in the 11 AM hour PT,
+  where it used to say "tomorrow morning" alone). Such a
+  start has its own key (`baseball-moves-<date>-nodesk`), so a desk read that comes in later the same day still starts
+  the day's run (Dec 27 2026: the 11:10 AM start found no read, FODS's hold cleared at 10:46 and the desk read at 11:43,
+  and the day's key was spent).
 - The day's plan is saved first with `complete: false` and again with `complete: true` once the rows are recorded and
   the push attempted; only a complete plan counts as the day's run. A pass that stopped part way is started again (keys
   `-r1`, `-r2`), and it pushes the rows the earlier pass recorded and never pushed, each once (`baseball-moves-pushed`
@@ -99,10 +104,17 @@ $760,000 minimum, a walk-away under the opening price, a bad uuid) stops the run
   his card of Dec 24 2026). One push: a single move comes
   with its own Approve; two or more come as one summary ("Gwinnett: 2 offseason moves for your Approve") pointing to
   the to-do.
-- **Tenders**: FODS's team-control form has not been seen (Dec 11: "The commissioner hasn't set the 2026 TC salary
-  yet. Non-tenders still work. No TC players on your team."). When the desk's read of that page lists his players, one
-  push per season gives the list (tender / non-tender / decline / match or decline), and **Kyle sends them on FODS
-  himself**. A tender writer is built once the form has been seen.
+- **Tenders**: **Kyle sends them on FODS's Team Control page himself** (Accept = tender at the league's TC salary,
+  Non-tender); no tender writer. The push goes out the morning the desk's read of that page shows the season's TC
+  salary ("2027 TC salary: $780,000", set by the commissioner Dec 30 2026) and lists his players: the calls split as
+  FODS holds them (tender and non-tender for the players on the page; a player in an arbitration year, ARB1-3 on
+  FODS, is not on that page and is accepted or declined when his real-life figure comes in, the CBA's Arbitration;
+  any TC player on the page the plan has no call on is named as his call). A reminder goes out once, `remindDays` (3)
+  before the non-tender deadline (FODS's calendar, "Non-Tender Deadline for Team Control", else `tenders.deadline`:
+  Tue Jan 12 2027), while the page still lists calls; a player off the page reads as done. Ids `tenders-open:<season>`
+  and `tenders-remind:<season>`. Why (Jan 1 2027): the old once-a-season push (`tenders:<season>`) fired on Dec 12
+  2026, when FODS's rollover listed his TC players before the TC salary was set, so the real opening on Dec 30 was
+  quiet.
 
 ## On his Approve (the executor)
 - Approve starts `hawks-execute-now`; each pass (also every 15 minutes, 9 AM-7 PM PT) sends every approved Gwinnett
@@ -154,7 +166,7 @@ desk read of the last 30 hours posts nothing and leaves the row approved until a
   baseball), the autopilot's journal on `/autopilot`. The site's Gwinnett ladder can pause a kind or move it to
   `never` (Kyle makes the move himself, then Done).
 - Snapshots: `baseball-moves-plan` (each morning: the bids, what waits and why, the restructure, the tenders, the
-  market read), `baseball-moves-pushed` (the tender push, once a season).
+  market read), `baseball-moves-pushed` (what was pushed: the rows, and the tenders' opening push and reminder, once a season each).
 
 ## Cost
 - About 1 Browserless unit a morning while no target is a free agent (the pending bids, the bid history and the
@@ -171,6 +183,6 @@ bids, a free-agent search, an empty My Bids page, and Cole's page with the restr
 $10,000 steps; FODS answers `{message}` or `{error}`).
 
 ## Open
-- The tender form (seen when the commissioner sets the TC salary); the league's 2027 dates (`activeUntil`); whether an
+- A tender writer (FODS's Team Control form: Accept / Non-tender per player) if Kyle wants the tenders sent for him; whether an
   earlier restructure blocks a contract for good (Cole's minus $18M in 2029; Woodruff was chosen instead).
 - Bids over 5 years or with options (the CBA allows up to 8; FODS's form takes 1-5): a question for Justin.

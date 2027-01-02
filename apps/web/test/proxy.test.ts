@@ -26,13 +26,14 @@ describe("the paths that need no sign-in", () => {
   });
 
   it("sends anything that only starts like them to the sign-in page", async () => {
-    for (const path of ["/loginx", "/login/x", "/a/", "/a/abc/def", "/a", "/api/slack", "/api/slack/interact/x", "/api/slack/other", "/api/cron", "/api/cron/jobs-alive/x", "/api/cron/other", "/api/act/decideMove", "/l/hawks"]) {
+    for (const path of ["/loginx", "/login/x", "/a/", "/a/abc/def", "/a", "/api/slack", "/api/slack/interact/x", "/api/slack/other", "/api/cron", "/api/cron/jobs-alive/x", "/api/cron/other", "/api/act/decideMove", "/l/hawks", "/l/hawks/league/gms", "/l/hawks/league/gms/ey8ec4urmo1jpsti"]) {
       expect(isPublicPath(path), path).toBe(false);
       const res = await run(path);
       expect(new URL(res.headers.get("location")!).pathname, path).toBe("/login");
     }
-    // With the session cookie they pass.
+    // With the session cookie they pass, the GMs scouting pages too (Dec 27 2026: owners' words from Slack, never public).
     expect(passes(await run("/l/hawks", await sessionValue(SECRET)))).toBe(true);
+    expect(passes(await run("/l/hawks/league/gms", await sessionValue(SECRET)))).toBe(true);
   });
 
   it("runs on every page and route, and skips only the shell files themselves", () => {

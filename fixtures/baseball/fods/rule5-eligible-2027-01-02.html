@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rule V Eligible - Front Office Dynasty</title>
+</head>
+<body class="bb-mode">
+<header>
+<a href="/" class="logo">Front Office Dynasty</a>
+</header>
+<main>
+<div class="content-container">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px;">
+        <h2 style="margin: 0;">Rule V Eligible <span style="color: #888; font-weight: 400; font-size: 0.85em;">— AAA</span></h2>
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <form action="/baseball/rule5/eligible" method="GET" style="margin: 0;">
+                <select name="league_id" onchange="this.form.submit()" style="padding: 5px; border-radius: 4px;">
+                    <option value="11111111-1111-1111-1111-111111111111">MLB</option><option value="22222222-2222-2222-2222-222222222222" selected="">AAA</option><option value="33333333-3333-3333-3333-333333333333">AA</option>
+                </select>
+            </form>
+            <a href="/baseball/rule5-draft?league_id=22222222-2222-2222-2222-222222222222" class="button button-small">Rule V Draft</a>
+            <a href="/baseball/rule5/offer-backs" class="button button-small button-secondary">Offer-backs</a>
+        </div>
+    </div>
+    <p style="font-size: 0.9rem; opacity: 0.8; margin: 8px 0 18px;">
+        Every owned minor leaguer (not on a 26-man or 40-man) whose Rule V year is 2027 or earlier. This list is the Rule V draft pool. High-A has no Rule V.
+    </p>
+
+    <p style="margin: 0 0 8px;"><strong>554</strong> eligible players.</p>
+    <div class="table-container">
+    <table class="fantasy-table-base">
+        <thead>
+            <tr>
+                <th><a href="/baseball/rule5/eligible?league_id=22222222-2222-2222-2222-222222222222&amp;sort=name" style="color: inherit; text-decoration: underline;" title="Sort by player name">Player</a></th>
+                <th>Pos</th>
+                <th>MLB</th>
+                <th><a href="/baseball/rule5/eligible?league_id=22222222-2222-2222-2222-222222222222&amp;sort=fv" style="color: inherit; text-decoration: underline;" title="Sort by FanGraphs FV">FV</a></th>
+                <th>Fantasy Team ▲</th>
+                <th>Rule V Year</th>
+            </tr>
+        </thead>
+        <tbody>
+
+        <tr>
+            <td><a href="/baseball/player/d1c220d5-d8ba-40bd-ac4d-ecf71adc234b">Mason Adams</a> <span class="r5-badge">R5</span></td>
+            <td>P</td>
+            <td>CHW</td>
+            <td>—</td>
+            <td><a href="/baseball/roster/fb8f1cfa-cf41-4255-b2b1-cf13b990e698"><img src="/baseball/team-logo/fb8f1cfa-cf41-4255-b2b1-cf13b990e698?s=30&amp;v=1796992641428" srcset="/baseball/team-logo/fb8f1cfa-cf41-4255-b2b1-cf13b990e698?s=60&amp;v=1796992641428 2x" width="30" height="30" alt="" class="team-logo" loading="lazy" decoding="async"><span class="team-name-colored" style="color:#000000; --team-outline:#FF0000">Albuquerque Isotopes</span></a></td>
+            <td>2025</td>
+        </tr>
+
+        <tr>
+            <td><a href="/baseball/player/c0a9fade-03ab-4abc-867a-c5c0d2e2ba74">Anderdson Rojas</a> <span class="r5-badge">R5</span></td>
+            <td>SS</td>
+            <td>ARI</td>
+            <td><strong>35+</strong></td>
+            <td><a href="/baseball/roster/f7a9dd99-4fd4-472c-ad97-d6675f908954"><span class="team-name-colored" style="color:#BA9947; --team-outline:#D6DBDC">Charlotte Knights</span></a></td>
+            <td>2025</td>
+        </tr>
+
+        <tr>
+            <td><a href="/baseball/player/b5e41898-749a-4960-a703-86683dc12e11">Cristofer Torin</a> <span class="r5-badge">R5</span></td>
+            <td>SS</td>
+            <td>ARI</td>
+            <td><strong>40+</strong></td>
+            <td><a href="/baseball/roster/2a0cf61e-53b3-4a94-a9c6-fbdc4888db03"><span class="team-name-colored" style="color:#0054A4; --team-outline:#B15C12">Durham Bulls</span></a></td>
+            <td>2026</td>
+        </tr>
+
+        <tr>
+            <td><a href="/baseball/player/cfe5d704-e2e9-4e9a-907f-ec7b6cf162ed">Yunior Tur</a> <span class="r5-badge">R5</span></td>
+            <td>SP</td>
+            <td>ATH</td>
+            <td>—</td>
+            <td><a href="/baseball/roster/1db017ca-548e-4e3c-a419-863e4981d64d"><img src="/baseball/team-logo/1db017ca-548e-4e3c-a419-863e4981d64d?s=30&amp;v=1796993739424" srcset="/baseball/team-logo/1db017ca-548e-4e3c-a419-863e4981d64d?s=60&amp;v=1796993739424 2x" width="30" height="30" alt="" class="team-logo" loading="lazy" decoding="async"><span class="team-name-colored" style="color:#70A64D; --team-outline:#0B223D">Gwinnett Stripers</span></a></td>
+            <td>2025</td>
+        </tr>
+
+        </tbody>
+    </table>
+    </div>
+</div>
+</main>
+</body></html>

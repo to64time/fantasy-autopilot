@@ -503,15 +503,26 @@ describe("owner trade notes", () => {
     expect(describeIncoming(r.offers)).toMatch(/team 4: REJECT — offer from team 4/);
   });
   it("leaves declined and pending ideas out of the proposals and says so", () => {
-    const all = tradeIdeas({ ...base, now }, { limit: 5 });
-    if (!all.ideas.length) return;
-    const first = all.ideas[0]!;
-    const prefs = { declinedTrades: [{ team: first.team, give: first.giveNames, get: first.getNames }] };
-    const r = tradeIdeas({ ...base, now, preferences: prefs }, { limit: 5 });
-    expect(r.ideas.some((i) => i.offer.give[0] === first.offer.give[0] && i.offer.get[0] === first.offer.get[0])).toBe(false);
-    expect(r.notes.at(-1)).toMatch(/1 trade idea\(s\) left out/);
-    const snap = tradeIdeasSnapshot({ ...base, now, preferences: prefs }, { now, limit: 3 });
-    expect(snap.ideas.some((i) => i.offer.give[0] === first.offer.give[0] && i.offer.get[0] === first.offer.get[0])).toBe(false);
+    // A fixture with tradable ideas (audit BUG-036: on the plain base roster none clear the bar, so this test returned at
+    // once and checked nothing): their tight end gone and a bench receiver added, on the v1.3 valuation, as above.
+    const bench = mk("owr4", "DK Metcalf", "WR", "SEA", "BN");
+    const v13 = { ...base.fit, persistence: { ...base.fit.persistence!, hazard: undefined } };
+    const input = { ...base, now, fit: v13, rosters: new Map([[6, mine], [4, [...theirs.filter((p) => p.id !== "ote"), bench]]]), ecr: [...ecrRows, ecr("40", "DK Metcalf", "WR", "SEA", 25)] };
+    const all = tradeIdeas(input, { limit: 5 });
+    expect(all.ideas.length).toBeGreaterThan(1);
+    const [first, second] = all.ideas as [TradeIdea, TradeIdea];
+    const same = (a: TradeIdea) => (i: TradeIdea) => i.team === a.team && i.offer.give.join() === a.offer.give.join() && i.offer.get.join() === a.offer.get.join();
+    // One declined, one already pending: both left out, the rest kept, and the notes count them.
+    const prefs = { declinedTrades: [{ team: first.team, give: first.giveNames, get: first.getNames }], pendingTrades: [{ team: second.team, give: second.giveNames, get: second.getNames }] };
+    const r = tradeIdeas({ ...input, preferences: prefs }, { limit: 5 });
+    expect(r.ideas.some(same(first))).toBe(false);
+    expect(r.ideas.some(same(second))).toBe(false);
+    expect(r.ideas.length).toBeGreaterThan(0);
+    expect(r.notes.at(-1)).toMatch(/2 trade idea\(s\) left out/);
+    const snap = tradeIdeasSnapshot({ ...input, preferences: prefs }, { now, limit: 3 });
+    expect(snap.ideas.some(same(first))).toBe(false);
+    expect(snap.ideas.some(same(second))).toBe(false);
+    expect(snap.ideas.map((i) => i.offer)).toEqual(r.ideas.slice(0, 3).map((i) => i.offer));
   });
 });
 

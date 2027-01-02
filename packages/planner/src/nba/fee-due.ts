@@ -11,7 +11,7 @@
  *   that adds fee is owed within 48 hours of its feed post, which comes once both teams accepted.
  * - **A FODS salary read** that shows the payroll up since the read before, with no trade of Kyle's in the feed between
  *   them (a signing, a claim, a call-up; `fodsRise`): owed too, with no deadline written (Pg. 2 gives none).
- * - **Paid** when FODS shows it (`feePaid`: "Need Billing" NO, or "Paid Up To" at least the payroll after), or when
+ * - **Paid** when FODS shows it (`feePaid`: "Need Billing" NO on a read that shows the rise, or "Paid Up To" at least the payroll after), or when
  *   Kyle taps Done on the to-do.
  *
  * Pure. The worker keeps the to-do rows and sends the pushes (`apps/worker/src/lib/hawks-fees.ts`).
@@ -189,11 +189,21 @@ export function fodsRise(input: { prev: FeeRead; next: FeeRead; cap: Cap; trades
   };
 }
 
-/** FODS shows the fee paid: "Need Billing" NO, or "Paid Up To" covering the payroll after (read after the fee came due). */
-export function feePaid(due: Pick<FeeDue, "at" | "payrollAfter">, read: FeeRead, cap: Cap): boolean {
+/**
+ * FODS shows the fee paid, on a read after the fee came due: "Paid Up To" covering the payroll after, or "Need Billing"
+ * NO on a read whose payroll already shows the rise (audit BUG-065: NO on a read FODS took before it recorded the trade
+ * only says the old payroll is paid). "Shows the rise": at least halfway from the payroll before to the payroll after,
+ * so a salary FODS has a little off (or a player counted $0 here) does not keep a paid fee open.
+ */
+export function feePaid(due: Pick<FeeDue, "at" | "payrollAfter"> & Partial<Pick<FeeDue, "payrollBefore">>, read: FeeRead, cap: Cap): boolean {
   if (Date.parse(read.at) <= Date.parse(due.at)) return false;
-  if (read.needBilling === false) return true;
+  if (read.needBilling === false && read.payroll >= feeRiseShownAt(due)) return true;
   return read.paidUpTo !== undefined && feesUnpaid(cap, due.payrollAfter, read.paidUpTo) === 0;
+}
+
+/** The payroll from which a FODS read shows a fee row's rise (`feePaid`): halfway up, or the payroll after with no before. */
+function feeRiseShownAt(due: Pick<FeeDue, "payrollAfter"> & Partial<Pick<FeeDue, "payrollBefore">>): number {
+  return due.payrollBefore !== undefined && due.payrollBefore < due.payrollAfter ? (due.payrollBefore + due.payrollAfter) / 2 : due.payrollAfter;
 }
 
 const dollars = (x: number) => `$${x.toFixed(2)}`;

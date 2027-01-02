@@ -465,7 +465,7 @@ export interface PlanPitcher {
   sp: boolean;
   rp: boolean;
   rate?: DayRate;
-  /** Counted against FODS's six starters on the 26-man (listed at SP alone). */
+  /** Counted against the six starters on the 26-man (listed at SP, SP/RP too: the commissioner, Dec 29 2026). */
   countsAsSp?: boolean;
 }
 
@@ -794,7 +794,7 @@ export function streamerIdeas(input: {
   const baseFrom = base.days.filter((d) => d.date >= input.firstDay).reduce((s, d) => s + d.expected, 0);
   for (const c of input.candidates) {
     const mine = week.starts.filter((s) => s.pitcher === c.mlbam && s.date >= input.firstDay);
-    const cand: PlanPitcher = { id: c.fodsId ?? `mlbam:${c.mlbam}`, name: c.name, mlbam: c.mlbam, sp: c.sp, rp: c.rp, rate: c.rate, countsAsSp: c.sp && !c.rp, ...(mine[0] ? { club: mine[0].teamId } : {}) };
+    const cand: PlanPitcher = { id: c.fodsId ?? `mlbam:${c.mlbam}`, name: c.name, mlbam: c.mlbam, sp: c.sp, rp: c.rp, rate: c.rate, countsAsSp: c.sp, ...(mine[0] ? { club: mine[0].teamId } : {}) };
     const season = slotAwareGain(week.pitchers, cand, { spCap: week.spCap, rpCap: week.rpCap, daysLeft: input.daysLeft, ...(input.spMax !== undefined ? { spMax: input.spMax } : {}), ...(input.activeFull !== undefined ? { activeFull: input.activeFull } : {}) });
     let weekGain = 0;
     if (mine.length) {

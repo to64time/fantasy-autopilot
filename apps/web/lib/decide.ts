@@ -8,8 +8,8 @@
  * (`canRunType`), Done / Skip (made by hand) otherwise. An Approve of a type off the ladder is refused here too: it used
  * to put the row in `submitted`, where the executor's ladder check stopped it and held the whole league.
  */
-import { type ActionType, type ApprovalDecision, executionPolicy, needsSecondTap } from "@fa/core";
-import { type Db, type LeagueSettings, UNDO_DONE_HOURS, actions, applyDecision, settingsInForce, transition, undoDone } from "@fa/db";
+import { type ActionType, type ApprovalDecision, executionPolicy, needsSecondTap, nflSeasonAt } from "@fa/core";
+import { type Db, type LeagueSettings, UNDO_DONE_HOURS, actions, applyDecision, leagues, settingsInForce, transition, undoDone } from "@fa/db";
 import { eq, inArray } from "drizzle-orm";
 import { statusLabel, when } from "./format";
 import { afterApproveText } from "./holds";
@@ -38,12 +38,16 @@ export async function ladderCheck(db: Db, leagueIds: readonly string[]): Promise
 /**
  * Why an Approve of this row is refused, or nothing when it may go ahead (audit BUG-012, BUG-148, BUG-198): its approval
  * ran out (the Hawks' lineup after the first tip-off), or the ladder in force no longer lets an executor run its type.
- * Either way the executor would fail it, so the row stays as it is, for Done, Skip or the period's expiry. Only a row
- * still waiting is checked: the ledger reports any other as already handled.
+ * Either way the executor would fail it, so the row stays as it is, for Done, Skip or the period's expiry. And an NFL
+ * row of a season already over (audit BUG-056 of Dec 27 2026: a 2026 week-16 lineup still waiting was approvable into
+ * 2027, and the executor then ran it against the new season). Only a row still waiting is checked: the ledger reports any
+ * other as already handled.
  */
-export function approveRefusal(row: { type: string; status: string; approvalExpiresAt: Date | null }, settings: Pick<LeagueSettings, "automation">, now: Date): string | undefined {
+export function approveRefusal(row: { type: string; status: string; approvalExpiresAt: Date | null; periodKey?: string; sport?: string | null }, settings: Pick<LeagueSettings, "automation">, now: Date): string | undefined {
   if (row.status !== "proposed" && row.status !== "awaiting_approval") return undefined;
   const byHand = "Make it on the platform yourself and tap Done, or Skip it.";
+  const nflSeason = row.sport === "nfl" ? /^(\d{4})-w\d{2}$/.exec(row.periodKey ?? "")?.[1] : undefined;
+  if (nflSeason && Number(nflSeason) < nflSeasonAt(now)) return `Not approved: this move is for the ${nflSeason} season, which is over, so no executor would make it. Skip it.`;
   if (row.approvalExpiresAt && row.approvalExpiresAt.getTime() <= now.getTime()) return `Not approved: the time to approve this move ran out (${when(row.approvalExpiresAt, now)}), so no executor would make it. ${byHand}`;
   if (!canRunType(settings, row.type)) return `Not approved: this kind of move is not on the ladder (level ${settings.automation?.[row.type as ActionType] ?? "unset"}), so no executor would make it. ${byHand}`;
   return undefined;
@@ -58,7 +62,11 @@ export function approveRefusal(row: { type: string; status: string; approvalExpi
 export async function screenDecision(db: Db, actionIds: readonly string[], decision: ApprovalDecision, now: Date): Promise<{ allowed: string[]; refused: Array<{ actionId: string; text: string }> }> {
   const ids = [...new Set(actionIds)];
   if (decision !== "approve" || !ids.length) return { allowed: ids, refused: [] };
-  const rows = await db.select({ id: actions.id, leagueId: actions.leagueId, type: actions.type, status: actions.status, approvalExpiresAt: actions.approvalExpiresAt }).from(actions).where(inArray(actions.id, ids));
+  const rows = await db
+    .select({ id: actions.id, leagueId: actions.leagueId, type: actions.type, status: actions.status, approvalExpiresAt: actions.approvalExpiresAt, periodKey: actions.periodKey, sport: leagues.sport })
+    .from(actions)
+    .leftJoin(leagues, eq(leagues.id, actions.leagueId))
+    .where(inArray(actions.id, ids));
   const settings = new Map<string, LeagueSettings>();
   for (const leagueId of new Set(rows.map((r) => r.leagueId))) settings.set(leagueId, (await settingsInForce(db, leagueId)).settings);
   const allowed: string[] = [];

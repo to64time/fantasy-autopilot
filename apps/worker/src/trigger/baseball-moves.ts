@@ -36,10 +36,11 @@ export const baseballMoves = task({
         warn: (m, d) => logger.warn(m, d),
         // The watchdog's view (audit R-04): a run that throws leaves no heartbeat, and the next one is due tomorrow
         // (the Hawks executor starts it after the desk's morning read) while the offseason plan is still active.
-        // A run that found no desk read with Gwinnett's roster is a failed day, already told (audit R-02).
+        // A run that found no desk read with Gwinnett's roster (audit R-02), or stopped at FODS's sign-in (audit BUG-027),
+        // is a failed run, already told.
         beat: (out) => {
           const next = tomorrowBy(new Date(), env.timezone(), "13:00");
-          return { ...(out.noRoster ? { ok: false, error: String(out.skipped).slice(0, 300), told: true } : {}), ...(movesActiveOn(next) ? { nextBy: next.toISOString() } : {}) };
+          return { ...(out.noRoster || out.signIn ? { ok: false, error: String(out.skipped).slice(0, 300), told: true } : {}), ...(movesActiveOn(next) ? { nextBy: next.toISOString() } : {}) };
         },
       },
       async () => {
@@ -60,7 +61,7 @@ export const baseballMoves = task({
           ...(payload?.force ? { force: true } : {}),
         });
         logger.info("baseball moves", { reason: payload?.reason, skipped: r.skipped, recorded: r.recorded, pushed: r.pushed, bids: r.outcome?.bids.map((b) => `${b.player} ${b.years}y ${b.aav}`), restructure: r.outcome?.restructure?.player, waiting: r.outcome?.waiting, watch: r.watch });
-        return { skipped: r.skipped, recorded: r.recorded.length, ...(r.noRoster ? { noRoster: true } : {}) };
+        return { skipped: r.skipped, recorded: r.recorded.length, ...(r.noRoster ? { noRoster: true } : {}), ...(r.signIn ? { signIn: true } : {}) };
       } finally {
         await close();
       }

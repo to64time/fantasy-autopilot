@@ -99,6 +99,11 @@ const configSchema = z.object({
   cbPicks: z.object({
     /** Whether a competitive-balance pick brings its slot's money into the pool (as in MLB): a question for Justin. */
     addPool: z.boolean(),
+    /**
+     * The team each competitive-balance pick was given to (Justin's list, when he gives one), by overall pick or round:
+     * the CBA lets only that team trade it (audit BUG-055). The room's own "from" or "via" wins over it.
+     */
+    awards: z.array(z.object({ overall: z.number().int().positive().optional(), round: z.string().optional(), team: z.string() })).optional(),
     evidence: z.string().optional(),
   }),
   availability: z.object({
@@ -159,6 +164,8 @@ export interface RoomPick {
   bonus?: number;
   /** "CB-A", "Comp B"…: a competitive-balance pick (the only kind the CBA lets a team trade). */
   cb?: boolean;
+  /** The team the pick came from, when the room says ("From" / "Via" column, or "(from X)" / "via X" by the team). */
+  from?: string;
 }
 
 export interface DraftRoom {
@@ -200,9 +207,10 @@ export function pickNumber(s: string | undefined, teams: number): { overall?: nu
   return {};
 }
 
-type Role = "overall" | "round" | "roundPick" | "team" | "player" | "bonus" | "pool" | "left";
+type Role = "overall" | "round" | "roundPick" | "team" | "player" | "bonus" | "pool" | "left" | "from";
 function roleOf(h: string): Role | undefined {
   const x = words(h).toLowerCase();
+  if (/^(from|via|orig\.?|original|original team|original owner|originally|acquired from|traded from)$/.test(x)) return "from";
   if (/^(overall|ovr|overall pick|pick ?#|#|no\.?|pick no\.?|pick|selection #)$/.test(x)) return "overall";
   if (/^(round|rd|rnd)$/.test(x)) return "round";
   if (/^(round pick|pick in round|rd pick)$/.test(x)) return "roundPick";
@@ -246,11 +254,17 @@ export function readDraftRoom(state: BaseballPageState, o: { teams: number; roun
         const overall = n.overall ?? (round && /^\d+$/.test(round) && roundPick ? (Number(round) - 1) * o.teams + roundPick : undefined);
         const player = words(c.player ?? "");
         const cb = /\b(cb|comp|competitive)\b|^c[ab]$|-[ab]$/i.test(round ?? "") || /competitive balance|comp(?:\.|etitive)? (?:round )?[ab]\b/i.test(Object.values(row.cells).join(" "));
+        // A traded pick's original team (audit BUG-055): its own column, else "(from X)" / "via X" beside the holder.
+        const teamCell = c.team ? words(c.team) : undefined;
+        const fromInTeam = teamCell?.match(/^(.*?)\s*(?:\(\s*(?:from|via)\s+([^)]+)\)|\b(?:from|via)\s+(.+))$/i);
+        const team = fromInTeam?.[1] ? words(fromInTeam[1]) : teamCell;
+        const from = (c.from ? words(c.from) : "") || (fromInTeam ? words(fromInTeam[2] ?? fromInTeam[3] ?? "") : "");
         picks.push({
           ...(overall ? { overall } : {}),
           ...(round ? { round } : {}),
           ...(roundPick ? { roundPick } : {}),
-          ...(c.team ? { team: words(c.team) } : {}),
+          ...(team ? { team } : {}),
+          ...(from && !/^(--|—|-)$/.test(from) ? { from } : {}),
           ...(player && !/^(--|—|-|tbd|on the clock|—\s*)$/i.test(player) ? { player } : {}),
           ...(row.playerId && player ? { playerId: row.playerId } : {}),
           ...(dollars(c.bonus) !== undefined ? { bonus: dollars(c.bonus)! } : {}),
@@ -836,8 +850,16 @@ export function buildDraftBoard(input: DraftInput): DraftBoard {
 function draftTrades(o: { input: DraftInput; room?: DraftRoom; me: string; remaining: ClassPlayer[]; myLeft: number[]; current: number; left: number; sigma: number; seed: number }): DraftBoard["trades"] {
   const c = o.input.config;
   const base = "Gwinnett's own picks cannot move: the CBA says \"Regular draft picks CANNOT be traded\". Only a competitive-balance pick can, and only by the team it was given to.";
-  const cbs = (o.room?.picks ?? []).filter((p) => p.cb && !p.player && p.overall && p.overall >= o.current && p.team && playerNameKey(p.team) !== o.me);
-  if (!cbs.length) return { note: `${base} ${o.room?.status === "open" ? "The room shows no competitive-balance pick still to be made by another team." : "The room has not shown the order yet."}`, cbPicks: [], ideas: [] };
+  const open = (o.room?.picks ?? []).filter((p) => p.cb && !p.player && p.overall && p.overall >= o.current && p.team && playerNameKey(p.team) !== o.me);
+  // Only the team a pick was given to may trade it (audit BUG-055): the room's "from", else Justin's list in draft.json.
+  const award = (p: RoomPick) => c.cbPicks.awards?.find((a) => (a.overall !== undefined && a.overall === p.overall) || (a.overall === undefined && a.round !== undefined && p.round !== undefined && playerNameKey(a.round) === playerNameKey(p.round)))?.team;
+  const original = (p: RoomPick) => p.from ?? award(p);
+  const traded = open.filter((p) => original(p) !== undefined && playerNameKey(original(p)!) !== playerNameKey(p.team!));
+  const cbs = open.filter((p) => !traded.includes(p));
+  const unknown = cbs.filter((p) => original(p) === undefined).length;
+  const tradedNote = traded.length ? ` ${traded.length} competitive-balance pick${traded.length === 1 ? " was" : "s were"} traded once already (${traded.map((p) => `No. ${p.overall}, ${p.team} from ${original(p)}`).join("; ")}): no longer tradeable, so not offered.` : "";
+  const unknownNote = unknown ? ` The room does not show where ${unknown === 1 ? "one of these picks" : `${unknown} of these picks`} came from: the CBA lets only the team a pick was given to trade it, so check that before you approve an offer for ${unknown === 1 ? "it" : "one"}.` : "";
+  if (!cbs.length) return { note: `${base}${tradedNote} ${o.room?.status === "open" ? "The room shows no competitive-balance pick still to be made by another team that it may trade." : "The room has not shown the order yet."}`, cbPicks: [], ideas: [] };
   // The gain of each pick to Gwinnett: the plan's expected value with it (and its money when the CBA's pool takes it) less without.
   const sims = Math.max(20, Math.floor(c.sims / 3));
   const expected = (picks: number[], pool: number) => {
@@ -897,8 +919,8 @@ function draftTrades(o: { input: DraftInput; room?: DraftRoom; me: string; remai
     });
   }
   const note = ideas.length
-    ? `${base} ${ideas.length} offer${ideas.length === 1 ? "" : "s"} for another team's competitive-balance pick would help both sides: each goes to the trade agent and waits for your Approve.`
-    : `${base} ${cbPicks.length} competitive-balance pick${cbPicks.length === 1 ? "" : "s"} still to come; none is worth a package of Gwinnett's prospects that its team should also take.`;
+    ? `${base}${tradedNote} ${ideas.length} offer${ideas.length === 1 ? "" : "s"} for another team's competitive-balance pick would help both sides: each goes to the trade agent and waits for your Approve.${unknownNote}`
+    : `${base}${tradedNote} ${cbPicks.length} competitive-balance pick${cbPicks.length === 1 ? "" : "s"} still to come; none is worth a package of Gwinnett's prospects that its team should also take.`;
   return { note, cbPicks, ideas };
 }
 

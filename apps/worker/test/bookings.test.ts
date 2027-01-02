@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "@fa/ingest";
-import { cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, baseballReportBooking, weeklyReportBooking } from "../src/lib/bookings";
+import { cloudReadBookings, dailyBookings, fantasySeasonOver, lastFantasyWeek, latePlanStart, hawksEarlyBooking, hawksMissedPlanTimes, hawksPlanBookings, hawksPreTipBooking, lockCheckBookings, noGameAheadError, notifyReleaseBooking, pausedSeasonReminder, baseballReportBooking, weeklyReportBooking } from "../src/lib/bookings";
 
 const tz = "America/Los_Angeles";
 const game = (week: number, away: string, home: string, kickoff: string, gameType = "REG"): Game => ({
@@ -256,6 +256,20 @@ describe("hawksPlanBookings", () => {
     expect(hawksPlanBookings(new Date("2026-10-23T17:00:00Z"), tz, "hawks").map(at)).toEqual(["2026-10-23T22:00:00.000Z"]);
     expect(hawksPlanBookings(new Date("2026-10-23T22:00:00Z"), tz, "hawks")).toEqual([]);
   });
+  it("a planner first run after 9:00 with no Hawks plan run today books the 9:00 run at once, under its key (audit BUG-060)", () => {
+    const late = new Date("2026-12-29T17:30:00Z"); // Tue Dec 29, 9:30 AM PST
+    expect(hawksPlanBookings(late, tz, "hawks", { late: true }).map((x) => [x.reason, at(x), x.idempotencyKey])).toEqual([
+      ["09:00 plan", "2026-12-29T17:30:00.000Z", "hawks|plan|2026-12-29T17:00:00.000Z"],
+      ["15:00 plan", "2026-12-29T23:00:00.000Z", "hawks|plan|2026-12-29T23:00:00.000Z"],
+    ]);
+    expect(hawksMissedPlanTimes(late, tz, { late: true })).toEqual([]);
+    // A plan already ran today: nothing extra, and the 9:00 run is not "missed".
+    expect(hawksPlanBookings(late, tz, "hawks").map((x) => x.reason)).toEqual(["15:00 plan"]);
+    // From 14:45 the 15:00 run covers the day; at 15:30 both are past and named.
+    expect(hawksPlanBookings(new Date("2026-12-29T22:50:00Z"), tz, "hawks", { late: true }).map((x) => x.reason)).toEqual(["15:00 plan"]);
+    expect(hawksMissedPlanTimes(new Date("2026-12-29T22:50:00Z"), tz, { late: true })).toEqual(["09:00 plan"]);
+    expect(hawksMissedPlanTimes(new Date("2026-12-29T23:30:00Z"), tz, { late: true })).toEqual(["09:00 plan", "15:00 plan"]);
+  });
   it("keeps Pacific wall-clock times across the switch to standard time", () => {
     // Sun Nov 1 2026: PDT ends at 2 AM; 9:00 PST is 17:00 UTC.
     expect(hawksPlanBookings(new Date("2026-11-01T12:30:00Z"), tz, "hawks").map(at)).toEqual(["2026-11-01T17:00:00.000Z", "2026-11-01T23:00:00.000Z"]);
@@ -365,5 +379,22 @@ describe("a delayed run's expiry (audit R-21) and a lock check's name (audit R-1
     const { lockCheckReason } = await import("../src/lib/bookings");
     expect(lockCheckReason("CAR@GB", false)).toBe("Lock check CAR@GB");
     expect(lockCheckReason("CAR@GB", true)).toBe("Final lock check CAR@GB");
+  });
+});
+
+describe("pausedSeasonReminder (the offseason switch, Dec 27 2026)", () => {
+  const off = { reason: "Offseason: the season is over", createdAt: new Date("2026-12-27T18:51:07Z") };
+  it("says nothing before August, then once a season for a pause made before it, keyed on the year", () => {
+    expect(pausedSeasonReminder("hypeseason", off, new Date("2027-01-15T12:00:00Z"), tz)).toBeUndefined();
+    expect(pausedSeasonReminder("hypeseason", off, new Date("2027-08-01T06:59:00Z"), tz)).toBeUndefined(); // Jul 31, 11:59 PM PDT
+    const r = pausedSeasonReminder("hypeseason", off, new Date("2027-08-01T07:00:00Z"), tz)!;
+    expect(r.key).toBe("season-paused|2027");
+    expect(r.message.title).toBe("hypeseason is still paused");
+    expect(r.message.body).toContain("paused since Dec 27, 2026 (Offseason: the season is over)");
+    expect(r.message.body).toContain("Unpause it on its settings page");
+    expect(pausedSeasonReminder("hypeseason", off, new Date("2027-10-04T19:00:00Z"), tz)!.key).toBe("season-paused|2027");
+    // A pause made this season (since Aug 1) is not told: Kyle just made it.
+    expect(pausedSeasonReminder("hypeseason", off, new Date("2026-12-28T12:00:00Z"), tz)).toBeUndefined();
+    expect(pausedSeasonReminder("hypeseason", { ...off, createdAt: new Date("2027-09-20T12:00:00Z") }, new Date("2027-10-04T19:00:00Z"), tz)).toBeUndefined();
   });
 });

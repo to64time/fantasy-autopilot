@@ -68,6 +68,50 @@ describe("executor pass (PC and cloud)", () => {
     await close();
   });
 
+  it("a league paused as a whole reads no Yahoo page: no re-import, no sign-in check; its approved move waits (the offseason switch)", async () => {
+    const { db, close } = await setup();
+    await pause(db, { leagueId: "hypeseason", reason: "offseason", createdBy: "kyle:site" });
+    await raiseException(db, { leagueId: "hypeseason", kind: "login-challenge", message: "Yahoo asked for a login" });
+    const gets: string[] = [];
+    const inner = browserThatSaves();
+    const browser: PassContext["browser"] = { get: async (u) => (gets.push(u), inner.get(u)), post: (u, b) => inner.post(u, b) };
+    const lines: string[] = [];
+    const r = await runPass(ctx(db, browser, "pc:host:1", lines), { week: 5, reimportHours: 6 });
+    expect(r).toMatchObject({ outcome: "done", imported: 0 });
+    expect(gets).toEqual([]);
+    expect(inner.posts).toEqual([]);
+    expect((await db.select().from(actions))[0]!.status).toBe("submitted");
+    expect((await db.select().from(snapshots)).filter((s) => s.kind === "roster-import")).toEqual([]);
+    expect(lines.join("\n")).toMatch(/the league is paused \(offseason\): no Yahoo page read/);
+    await close();
+  });
+
+  it("a new season with no plan yet re-imports the schedule's upcoming week by itself (audit BUG-067); paused, it asks nothing", async () => {
+    const { db, close } = await setup();
+    const asked: string[] = [];
+    const scheduleWeek = async () => (asked.push("week"), 5);
+    // As before: no plan of the season and no schedule to ask, no week, so no re-import.
+    const before = await runPass(ctx(db, browserThatSaves(), "pc:host:1"), { reimportHours: 6 });
+    expect(before).toMatchObject({ outcome: "done", imported: 0 });
+    expect((await db.select().from(snapshots)).filter((x) => x.kind === "roster-import")).toHaveLength(0);
+    // With the schedule's week: week 5's pages are read, the move runs, and its re-read after the save uses week 5 too.
+    const lines: string[] = [];
+    const r = await runPass({ ...ctx(db, browserThatSaves(), "pc:host:1", lines), scheduleWeek }, { reimportHours: 6 });
+    expect(r).toMatchObject({ outcome: "done" });
+    expect(asked).toEqual(["week"]);
+    expect(lines.some((l) => /re-importing rosters for week 5: latest import none/.test(l))).toBe(true);
+    expect((await db.select().from(snapshots)).filter((x) => x.kind === "roster-import").map((x) => x.periodKey)).toContain("2026-w05");
+    // A schedule that cannot be read: said, and the pass goes on with no week.
+    const failing = await runPass({ ...ctx(db, browserThatSaves(), "pc:host:1", lines), scheduleWeek: async () => { throw new Error("HTTP 503"); } }, { reimportHours: 6 });
+    expect(failing.outcome).toBe("done");
+    expect(lines.some((l) => /no plan of the 2026 season yet, and the schedule's week was not read: HTTP 503/.test(l))).toBe(true);
+    // Paused as a whole (the offseason): the schedule is not asked.
+    await pause(db, { leagueId: "hypeseason", reason: "offseason", createdBy: "kyle:site" });
+    await runPass({ ...ctx(db, browserThatSaves(), "pc:host:1"), scheduleWeek }, { reimportHours: 6 });
+    expect(asked).toEqual(["week"]);
+    await close();
+  });
+
   it("does nothing while the other executor holds the lease: no page load, no post, the move stays approved", async () => {
     const { db, close } = await setup();
     await acquireLease(db, "hypeseason", "pc:host:1");

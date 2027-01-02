@@ -18,6 +18,7 @@ import {
   manualOverrides,
   mayHaveReachedPlatform,
   openActions,
+  ownLeaguePause,
   pause,
   pauses,
   recordIntent,
@@ -362,6 +363,19 @@ describe("pauses", () => {
     await clearPause(db, g);
   });
 
+  it("ownLeaguePause is the league's own whole-league pause only: never the global Stop or one move type (the offseason switch)", async () => {
+    expect(await ownLeaguePause(db, "hypeseason")).toBeUndefined();
+    const g = await pause(db, { reason: "maintenance", createdBy: "kyle" });
+    const t = await pause(db, { leagueId: "hypeseason", actionType: "set_lineup", reason: "lineups by hand", createdBy: "kyle:site" });
+    expect(await ownLeaguePause(db, "hypeseason")).toBeUndefined();
+    const l = await pause(db, { leagueId: "hypeseason", reason: "offseason", createdBy: "kyle:site" });
+    expect(await ownLeaguePause(db, "hypeseason")).toMatchObject({ id: l, reason: "offseason" });
+    await clearPause(db, l);
+    expect(await ownLeaguePause(db, "hypeseason")).toBeUndefined();
+    await clearPause(db, t);
+    await clearPause(db, g);
+  });
+
   it("a double tap pauses once; an unpause clears only an active pause of its league or a global one (audit BUG-200)", async () => {
     const active = async () => (await db.select().from(pauses).where(sql`cleared_at is null`)).map((p) => p.id);
     expect(await active()).toEqual([]);
@@ -572,28 +586,35 @@ describe("expireLapsed (audit B-02)", () => {
 });
 
 describe("expireStaleByHand (Kyle, Dec 21 2026: by-hand reminders clear after 7 days)", () => {
-  it("expires alerted rows a week after they were first alerted, never a contract row, and a note does not restart the clock", async () => {
+  it("expires alerted rows a week after they were first alerted, never a contract deadline or fee row, and a note does not restart the clock", async () => {
     const period = { season: 2026, week: 33 };
-    const make = async (name: string, type: "add_drop" | "contract", to: "alerted" | "awaiting_approval") =>
-      (await recordIntent(db, { leagueId: "hypeseason", period, type, payload: { add: name }, actor: "planner", firstStep: { to, actor: "notifier" } })).action.id;
+    const make = async (name: string, type: "add_drop" | "contract", to: "alerted" | "awaiting_approval", payload: Record<string, string> = { add: name }) =>
+      (await recordIntent(db, { leagueId: "hypeseason", period, type, payload, actor: "planner", firstStep: { to, actor: "notifier" } })).action.id;
     const byHand = await make("s1", "add_drop", "alerted");
     const noted = await make("s2", "add_drop", "alerted");
-    const contract = await make("s3", "contract", "alerted");
+    const contract = await make("s3", "contract", "alerted", { deadline: "extension", player: "s3" });
     const ask = await make("s4", "add_drop", "awaiting_approval");
+    // A trade's fee row closes when FODS shows it paid; a signing liked on the League tab clears like any by-hand card
+    // (audit BUG-018 of Dec 27: it never closed).
+    const fee = await make("s5", "contract", "alerted", { fee: "trade:s5" });
+    const signing = await make("s6", "contract", "alerted", { freeAgent: "s6", route: "standard" });
     const statusOf = async (id: string) => (await db.select().from(actions).where(sql`${actions.id} = ${id}`))[0]!.status;
     const day = 86_400_000;
     // Six days on: nothing is old enough.
     expect(await expireStaleByHand(db, new Date(Date.now() + 6 * day))).toEqual([]);
     expect(await recordNote(db, { actionId: noted, status: "alerted", actor: "notifier", note: "nudged again" })).toBe(true);
     const expired = await expireStaleByHand(db, new Date(Date.now() + 8 * day));
-    expect(expired).toEqual(expect.arrayContaining([byHand, noted]));
+    expect(expired).toEqual(expect.arrayContaining([byHand, noted, signing]));
     expect(expired).not.toContain(contract);
+    expect(expired).not.toContain(fee);
     expect(expired).not.toContain(ask);
-    expect(await Promise.all([byHand, noted, contract, ask].map(statusOf))).toEqual(["expired", "expired", "alerted", "awaiting_approval"]);
+    expect(await Promise.all([byHand, noted, contract, ask, fee, signing].map(statusOf))).toEqual(["expired", "expired", "alerted", "awaiting_approval", "alerted", "expired"]);
     expect((await history(db, byHand)).at(-1)).toMatchObject({ fromStatus: "alerted", toStatus: "expired", actor: "policy", note: "by hand, not done in 7 days" });
     expect(await expireStaleByHand(db, new Date(Date.now() + 8 * day))).toEqual([]);
     expect(await expireStaleByHand(db, new Date(Date.now() + 8 * day), { exceptTypes: [], leagueId: "someone-else" })).toEqual([]);
-    expect(await expireStaleByHand(db, new Date(Date.now() + 8 * day), { exceptTypes: [] })).toContain(contract);
+    // Deadline and fee rows keep their own rule whatever kinds are left out.
+    expect(await expireStaleByHand(db, new Date(Date.now() + 8 * day), { exceptTypes: [] })).toEqual([]);
+    expect(await Promise.all([contract, fee].map(statusOf))).toEqual(["alerted", "alerted"]);
   });
 });
 
