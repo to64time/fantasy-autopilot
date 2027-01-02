@@ -96,6 +96,20 @@ describe("the baseball desk", () => {
     expect(d.sections.find((s) => s.id === "team")!.lines).toContain("No change on the roster since the last read.");
   });
 
+  it("stores a quiet window's change without pushing it, and names at most 12 of Gwinnett's rows", () => {
+    const quiet: BaseballDeskConfig = { ...config, windows: [...config.windows, { key: "rule5-eligible", label: "Rule V eligible list", quiet: true }] };
+    const row = (i: number, team: string) => ({ cells: { Player: `Kid ${i}`, "Fantasy Team": team } });
+    const list = (n: number) => ({ title: "Rule V Eligible", text: `Rule V Eligible ${n} eligible players.`, tables: [{ headers: ["Player", "Fantasy Team"], rows: [...Array.from({ length: n }, (_, i) => row(i + 1, "Gwinnett Stripers")), row(99, "Durham Bulls")] }] });
+    const before = base({ windows: { ...base().windows, "rule5-eligible": list(13) } });
+    const after = base({ readAt: "2026-12-12T16:30:00.000Z", windows: { ...base().windows, "rule5-eligible": list(14) } });
+    const d = buildBaseballDesk({ now: new Date("2026-12-12T16:30:00Z"), config: quiet, read: after, previous: before });
+    expect(d.matters).toEqual([]);
+    expect(d.push).toBeUndefined();
+    const line = d.sections.find((s) => s.id === "windows")!.lines.find((l) => l.startsWith("Rule V eligible list"))!;
+    expect(line).toContain("Yours: Kid 1, Kid 2, Kid 3, Kid 4, Kid 5, Kid 6, Kid 7, Kid 8, Kid 9, Kid 10, Kid 11, Kid 12 and 2 more.");
+    expect(line).not.toContain("Kid 99");
+  });
+
   it("puts each kind of news that matters in the push, most important first", () => {
     const fresh = [
       move("2026-12-12T15:00:00.000Z", "Trade", "Gwinnett Stripers", "Gwinnett Stripers traded Yandy Diaz to Durham Bulls for a 2027 2nd"),

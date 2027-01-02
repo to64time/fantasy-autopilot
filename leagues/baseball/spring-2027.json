@@ -59,7 +59,7 @@
   },
   "ruleV": {
     "state": "FODS has a Rule V draft for AAA 2027 (\"The Rule V draft room is closed. The commissioner opens it when the draft is ready. Until then you can see who is eligible on the Rule V Eligible list.\", desk read Dec 16 2026). The CBA does not mention it.",
-    "openQuestion": "Which Gwinnett minor leaguers are on the Rule V Eligible list, and does a 40-man spot protect them? The commissioner is adding the Rule V draft to AAA (Jan 15 2027, with the 40-man lock) and said on Jan 1 2027 not to protect anyone yet. The desk reads FODS's list."
+    "openQuestion": "Which Gwinnett minor leaguers are on the Rule V Eligible list, and does a 40-man spot protect them? The commissioner is adding the Rule V draft to AAA (Jan 15 2027, with the 40-man lock) and said on Jan 1 2027 not to protect anyone yet. The Rule V plan (leagues/baseball/rule5.json, docs/BASEBALL-RULE5.md, /baseball/rule5) reads FODS's list each morning and names who to protect; each rule it stands on says whether Justin posted it."
   },
   "plan": {
     "seed": 2027,

@@ -1,4 +1,4 @@
-# Handoff — Fri Jan 1, 2027, about 8:45 PM PST
+# Handoff — Fri Jan 1, 2027, about 9:30 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -60,6 +60,11 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   The money plan prices them that way since PR 326 (merged on Kyle's "merge", Jan 1 6:50 PM PST; it deploys itself),
   rerun on the "Sale only" list: Holliday now, 2030-37 at $5.67M, and Sogard at $760K, both unconfirmed (no word on
   extending TC or ARB players); 2027 $270.7M, 2028 planned $237.6M, $6.4M under the line (before Abreu's $2.58M).
+- **Gwinnett's Rule V plan** (PR 333, merged on Kyle's "merge", Jan 1 9:29 PM PST; it deploys itself;
+  `docs/BASEBALL-RULE5.md`): the desk reads FODS's eligible list each morning and `/baseball/rule5` shows the plan, first
+  on Sat Jan 2's morning run. First read (554 in AAA, 13 Gwinnett's): protect no one (Tur, $5.7M, 47th of the 407 likely
+  left); picks likely there at 24 are $7-9M prospects; any pick costs about $780K against $677K of room under $274M: his
+  call. Justin has posted no Rule V rules (don't protect yet, Jan 1); 6 of the plan's 8 rules wait on him.
 - **The deadline plan reads the Jan 1 bid list with Martinez an SP** (PR 330, merged on Kyle's card 8:23 PM PST, live
   8:24 PM as Trigger.dev 20270102.8; `docs/BASEBALL-DEADLINE.md` → First reads): $273.3M, $677K of room; Gwinnett
   1,650 on paper, Jacksonville 1,592; buys Adell (Norfolk), Nootbaar (Iowa) and the reliever Gusto (Syracuse), each
@@ -95,6 +100,8 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
    the non-tender deadline. The offer sheet (asOf Jan 2, a cover holds for 2027 only, Martinez an SP; six gets) stops Jan 23: rerun
    `fa-mlb trades --today --offers` before then, or once FODS's rosters or block change, and merge it.
 3. Jan 15: the Hawks' trade deadline (no pitch after 9 PM PT); AAA 40-man locks and Rule V (don't protect yet, Justin).
+   When Justin posts Rule V rules or opens protection: set `leagues/baseball/rule5.json` (each rule's value, status,
+   source; `protectOpen`) and merge; the morning plan pushes what changed.
 4. Jan 19-21: the releases call; Jan 20 QO deadline and MiLB FA; Jan 21 MLB FA (Sale's bid over his QO in by 11:59 PM
    ET).
 5. After each merge that changes the jobs: its Deploy jobs run passed (`gh api`, free). A migration stops at the

@@ -1462,3 +1462,13 @@ Kept verbatim so nothing of the old wording is lost.
 - The same evening (9:07 PM PST), on the card "Swap in the refreshed Gwinnett offer sheet, now with Martinez counted
   as a starter?": **"Merge it"**. The sheet is rerun on PR 331's pitcher roles: six gets, Max Meyer from Tacoma out
   (PR 332).
+
+**Jan 1** (Fri, 8:27 PM and 8:35 PM PST; the thread "Plan Gwinnett's Rule V draft")
+- His tap **"Gwinnett Rule V draft plan"** on the coordinator's list: "Shows who you could lose, who deserves a 40-man
+  spot, and the best players to take from other teams. Protect and pick calls stay yours." Built as a read-only plan
+  (`docs/BASEBALL-RULE5.md`, `leagues/baseball/rule5.json`): it names who to protect and who to take; Kyle makes both
+  moves on FODS. Justin's Jan 1 "don't protect anyone yet" stands in the plan until he opens protection. No message to
+  Justin about the rules (his Jan 1 "Don't send" stands): each rule says whether Justin posted it.
+- His card **"Read it now"** ("Read FODS's Rule V eligible list now with one cloud read?"): one `fods-page` read request
+  for `/baseball/rule5/eligible`. From then the desk reads the list each morning (the window `rule5-eligible`).
+- The same evening (9:29 PM PST), on the coordinator's post of the plan: **"merge"** (PR 333).

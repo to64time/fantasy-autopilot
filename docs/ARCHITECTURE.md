@@ -1904,6 +1904,25 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `trigger/baseball-rivals.ts` after the deadline plan (a failure there leaves the rest standing). No Browserless unit.
 - `apps/web` `app/baseball/money/page.tsx`: the newest plan, linked from `/baseball`.
 
+### Gwinnett's Rule V draft plan (Jan 1 2027; `docs/BASEBALL-RULE5.md`)
+- `leagues/baseball/rule5.json`: each rule with its value, status (`fods` / `commissioner` / `working` / `unknown`) and
+  a source it lists; `protectOpen`; the spring plan's planned 40-man adds; the planner's settings (`othersProtect`).
+- `@fa/planner` `mlb/rule5.ts` (subpath `mlb-rule5`; pure): `parseRule5Config` (a rule citing a source not listed
+  throws; pitcher roles by `parsePitcherRoles`), `readEligibleList` (any table: a player column or the first cell, the
+  "R5" badge cut, the team by a cell naming a league team or the team column as FODS shows it, the Rule V year),
+  `roomOf`, `rule5Dates` (FODS's calendar rows naming Rule V), `r5Year`, `buildRule5Plan` (eligibility by the list, else
+  the marks; the other owners' protections guessed from their open 40-man spots; protect / your call / leave / check by
+  rank among the players left; the 40-man at Opening Day with the tender and bid lists; the money line; picks with what
+  each adds to the 2027 lineup; sections; `mattersOf`; a failed push's `untold` told first the next morning).
+- `packages/connectors/fods` `baseballUrls.rule5Eligible`; the desk reads it as window `rule5-eligible`, marked `quiet`
+  in `desk.json` (stored, shown, never a desk matter; `mlb/desk.ts` names at most 12 of Gwinnett's rows on a line).
+- `apps/worker` `lib/baseball-rule5.ts`: `loadRule5Config`, `gatherRule5` (values via `mlbValues`, `offseason-moves.json`
+  bids and tenders, the desk's newest read, the Sunday rosters, the deadline plan's money when under 1.5 days old,
+  yesterday's plan), `runBaseballRule5` (one a Pacific day unless `force`; push, then a `baseball-rule5` snapshot; push
+  group `intel`, kind `baseball-rule5`, path `/baseball/rule5`, notice id `baseball-rule5-<day>`). Run in
+  `trigger/baseball-rivals.ts` after the money plan. No Browserless unit of its own.
+- `apps/web` `app/baseball/rule5/page.tsx`: the newest plan, linked from `/baseball`.
+
 ### Gwinnett's rookie draft day board (Dec 16 2026; `docs/BASEBALL-DRAFT-DAY.md`)
 - `mlb/` `src/fa_mlb/fypd.py` (`fa-mlb fypd --year`): the class file `fixtures/models/mlb-fypd-<year>.json` (every
   signed pick of the year's Rule 4 draft: bonus, slot, the bonus's pick on the rounds 1-10 slot table, value at the pick

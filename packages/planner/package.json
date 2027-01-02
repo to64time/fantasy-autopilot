@@ -47,6 +47,7 @@
     "./mlb-offseason-moves": "./src/mlb/offseason-moves.ts",
     "./mlb-rivals": "./src/mlb/rivals.ts",
     "./mlb-deadline": "./src/mlb/deadline.ts",
+    "./mlb-rule5": "./src/mlb/rule5.ts",
     "./mlb-bid-watch": "./src/mlb/bid-watch.ts",
     "./mlb-money": "./src/mlb/money.ts",
     "./mlb-draft-day": "./src/mlb/draft-day.ts",

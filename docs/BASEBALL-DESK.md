@@ -43,9 +43,13 @@ refused. `getBaseball` refuses any path outside `/baseball`, any status of 400 o
 | Trade block | `/baseball/trade-block?league_id=` | `parseTradeBlock`: team, player, contract, notes |
 | Calendar, this year and next | `/baseball/calendar?league_id=&year=` | `parseBaseballCalendar` |
 | Standings, March-October (the deadline plan's race) | `/baseball/standings?league_id=&year=` | `parseBaseballStandings` |
-| Offseason pages: team control, team options, QOs, arbitration, draft room, Rule 5 | `desk.json` `windows` | `baseballPageState`: title, text, lines, tables, with forms, buttons and countdowns removed |
+| Offseason pages: team control, team options, QOs, arbitration, draft room, Rule 5, Rule V eligible list | `desk.json` `windows` | `baseballPageState`: title, text, lines, tables, with forms, buttons and countdowns removed |
 
-That is 13 pages a morning, 14 from March to October with the standings (one more until Dec 15 2026: the FYPD lottery page, `/baseball/fypd-lottery`, has answered HTTP
+A window marked `quiet` (the Rule V eligible list, since Jan 2 2027) is read and stored like the others, but a change to
+it is not a desk matter: the Rule V plan (docs/BASEBALL-RULE5.md) reads it and pushes what it means. The "Yours:" names
+in a window's line stop at 12 ("and N more").
+
+That is 14 pages a morning, 15 from March to October with the standings (one more until Dec 15 2026: the FYPD lottery page, `/baseball/fypd-lottery`, has answered HTTP
 404 since FODS's 2027 rollover on Dec 12 and is gone from FODS's menu, so it left `windows`; `windowsNote` says to add
 it back if it returns), plus 29 rosters on Sundays (Gwinnett's is read once). The pages captured on Dec 10 are
 the parsers' fixtures (`fixtures/baseball/fods/*-2026-12-10.html`, trimmed, with the CSRF values cut).
