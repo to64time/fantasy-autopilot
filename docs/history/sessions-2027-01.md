@@ -6,7 +6,7 @@ entries as they were written.
 
 ---
 
-## Covers for the current season only (Find Gwinnett's next trades) — Sat Jan 2, 2027, PST: the branch `claude/project-thread-t93sre`, from main 1121c20
+## Covers for the current season only (Find Gwinnett's next trades) — Fri Jan 1, 2027, about 4:45-5:15 PM PST: the branch `claude/project-thread-t93sre`, from main 1121c20
 - Kyle (Jan 1, 4:40 PM PST, project chat): Justin answered his questions. Q9, the commissioner in a Slack DM to Kyle,
   Dec 29 2026: covered salary counts for the current season only; future years can't be covered. The trade finder had
   held a cover for every year of the contract.

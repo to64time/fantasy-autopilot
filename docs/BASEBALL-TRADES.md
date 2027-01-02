@@ -88,10 +88,10 @@ player).
 Not priced: prospects without a projection (the draft and prospect board adds them), ISBP money, and the real tax
 dollars a salary trade saves. A covered share holds for the current season only (the commissioner, Justin, Slack DM to
 Kyle, Dec 29 2026: future years can't be covered; `trades.rules.coverSeasons` 1): the team that gets a covered player
-pays his later years in full, in both readings and in the salary by season (until Jan 2 2027 the finder held a cover
+pays his later years in full, in both readings and in the salary by season (until Jan 1 2027 the finder held a cover
 for every year of the contract).
 
-## Rerun on the commissioner's cover answer (Sat Jan 2 2027, PST)
+## Rerun on the commissioner's cover answer (Fri Jan 1 2027, PST)
 
 The commissioner (Justin) answered Kyle's question in a Slack DM on Dec 29 2026: covered salary counts for the current
 season only, and future years can't be covered. The finder had held a cover for every year of the contract; it now
@@ -116,7 +116,7 @@ Hinds and Davis Martin, gone are Round Rock's Jhoan Duran and Toledo's Zack Gelo
   plan, the package loses Peterson at 50% + Nick Martinez (Peterson is signed through 2032 at $14.5M) and keeps
   Lukes + Spence and Webb at 50% + Martinez (-80.0 lineup points, -$19.78M in 2027; spent again: 1,594 PAR, 1st in the
   NL East, $270.8M).
-- **Pitches made on the old rule** (the ledger, read Jan 2): none is waiting or sent; all 27 Gwinnett pitches have
+- **Pitches made on the old rule** (the ledger, read Jan 1): none is waiting or sent; all 27 Gwinnett pitches have
   expired. Two carried a cover: Peterson at 50% + Adam Mazur to Columbus for Munoz (pushed Dec 23 and Dec 30) and
   Roupp + Musgrove at 50% to Lehigh Valley for Clemens (Dec 27). Under the answer Columbus would have paid Peterson's
   2028-32 in full: its reading on today's values falls from -$3.0M to -$19.7M. Lehigh Valley's is unchanged (Musgrove's

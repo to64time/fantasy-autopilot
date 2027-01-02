@@ -130,7 +130,7 @@ Rerun on the audit's code Mon Dec 21 2026 (PST; `docs/BASEBALL-TRADES.md` → Re
 gets, the salary moves left off the sheet (`leftOff`), Kyle's kept names in it (`keep`), asOf 2026-12-22 (pitchable to
 Jan 12).
 
-Rerun on the commissioner's cover answer Sat Jan 2 2027 (PST; `docs/BASEBALL-TRADES.md` → Rerun on the commissioner's
+Rerun on the commissioner's cover answer Fri Jan 1 2027 (PST; `docs/BASEBALL-TRADES.md` → Rerun on the commissioner's
 cover answer): a cover now holds for 2027 only. Seven gets, Reynolds from Syracuse first, asOf 2027-01-02 (pitchable to
 Jan 23). No pitch sent or waiting used the old rule.
 

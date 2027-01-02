@@ -82,7 +82,7 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5).
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
-- Gwinnett's offer sheet of Jan 2 (seven gets; the one in force stops pitching Jan 12): his merge, which deploys it.
+- Gwinnett's new offer sheet, asOf 2027-01-02 (seven gets; the one in force stops pitching Jan 12): his merge, which deploys it.
 - Gwinnett: accept the baseball ruleset; Justin's answers (18 questions sent Dec 21), and with them the release of
   Woodruff, Cortes and Winker.
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).
@@ -103,9 +103,9 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
    `hawks-execute` heartbeat each pass; the nightly G-League read still reads (a `GleaguePageChangedError` means FODS
    renamed something: add its words to `parseGleagueFaPage`; no "PERIOD CLOSED" page is captured yet). Since PR 318 the
    matchup's `matchupPlayers` also takes injury tags only since the roster read and a Fantrax "no game" day (BUG-007).
-6. The Gwinnett offer sheet of Jan 2 (the commissioner's answer: a cover holds for 2027 only; seven gets) stops Jan 23:
-   rerun `fa-mlb trades --today --offers` before then, or once FODS's rosters or block change, and merge it (the merge
-   deploys it).
+6. The Gwinnett offer sheet asOf 2027-01-02 (the commissioner's answer: a cover holds for 2027 only; seven gets) stops
+   Jan 23: rerun `fa-mlb trades --today --offers` before then, or once FODS's rosters or block change, and merge it (the
+   merge deploys it).
 7. Mar 18 2027, the spring model's first day: rebuild the day rates (`fa-mlb values`, then `pnpm baseball:rates`, the 17
    pinned tests moved; a two-way player then gets a hitter's rate, audit BUG-052) and merge before Mar 24 (the merge
    deploys); `inSeason.on` is already true and acts from Mar 25. Mar 17-23: the spring mornings only say who would come
