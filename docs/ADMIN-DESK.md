@@ -7,7 +7,8 @@ questions still open for him, fees owed, deadlines in the next 30 days and reque
 
 ## The data: `leagues/hawks/admin-desk.json`
 - `rulings`: each with its date, the ruling in one sentence, the question it settles and its source (source id from
-  the ruleset, locator, quote, link). 14 at the start (Sep 30 to Dec 7 2026).
+  the ruleset, locator, quote, link). 14 at the start (Sep 30 to Dec 7 2026). A ruling from a DM keeps only its
+  locator, with the one-sentence ruling as its summary: no quote, no DM link (the repo is public, audit BUG-073).
 - `questions`: each with why it matters, the provision it would settle, a status (`open` not sent, `asked` sent,
   `answered` with its ruling, `settled` without one, `dropped`), and `words`: the regular expression that makes a
   commissioner post about it a Possible ruling. At the start 3 open: the Jan 1 cutoff time, the lottery draw and a

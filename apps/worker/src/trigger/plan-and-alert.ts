@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm";
 import { checkFreshness, describeStale } from "@fa/ingest";
 import { composeAlert } from "@fa/notify";
 import { type RecordedPlan, describePickups, describePlan, pickupIntents, planWeek, recordPlan, stampAlertedRows } from "@fa/planner";
-import { autoMoves, clearStale, heldPush, holdOnStale, splitByPolicy } from "../lib/alerts";
+import { autoMoves, clearStale, heldPush, holdOnStale, splitByPolicy, yahooLinks } from "../lib/alerts";
 import { autoSaveLine, executorLastPass, submitAutoMoves } from "../lib/auto";
 import { buildPlanInput, latestWaiverPriority, type LeagueConfig } from "../lib/context";
 import { env } from "../lib/env";
@@ -89,6 +89,7 @@ async function planAndAlertRun(payload: PlanJobPayload) {
         mode: payload.mode,
         fresh,
         tz: env.timezone(),
+        ...(input.rosterImport ? { roster: { periodKey: input.rosterImport.periodKey, season: input.period.season } } : {}),
         send: (p) => push(db, { leagueId: payload.league.id, group: "warning", kind: "plan-stale", path: "/exceptions", ...(payload.lockAt ? { dueBy: dueByOf(payload) } : {}) }, { ntfy: { topic: env.ntfyTopic(), title: p.title, body: p.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }),
         warn: (m, d) => logger.error(m, d),
       });
@@ -128,7 +129,8 @@ async function planAndAlertRun(payload: PlanJobPayload) {
       const auto = autoMoves(alertedActions.filter(mayAutoSubmit), settings);
       const groups = splitByPolicy(alertedActions.filter((a) => !auto.includes(a)), settings);
       const title = waivers ? `Waiver claims tonight: ${picks.length} pickup${picks.length > 1 ? "s" : ""}` : `${payload.reason}: ${plan.intents.length} move${plan.intents.length > 1 ? "s" : ""}`;
-      const platformUrl = waivers ? "https://football.fantasysports.yahoo.com/f1/751011/players?status=A" : `https://football.fantasysports.yahoo.com/f1/751011/${payload.league.myTeam}`;
+      const links = await yahooLinks(db, payload.league.id, payload.league.myTeam).catch(() => undefined);
+      const platformUrl = waivers ? links?.players : links?.team;
       const kind = waivers ? "nfl-waivers" : "nfl-plan";
       const send = async (alert: ReturnType<typeof composeAlert>, notice: Omit<PushNotice, "leagueId" | "kind">, onFail: (error: string) => Promise<unknown>) => {
         try {
@@ -174,7 +176,8 @@ async function planAndAlertRun(payload: PlanJobPayload) {
         // A decision: its buttons expire with the alert, so one made in the quiet hours that would expire first still rings.
         // An Approve starts the cloud run at once when the cloud saves the moves (lib/yahoo-wake.ts, audit X-02).
         if (g.mode === "approve") await armYahooWake(db, { actionIds: ready.map((a) => a.id), expiresAt: alertFields.expiresAt, warn: (m, d) => logger.warn(m, d) });
-        const decision = { group: "decision" as const, actionId: ready[0]!.id, path: `/l/${payload.league.id}/activity/${ready[0]!.id}`, dueBy: dueByOf(payload, alertFields.expiresAt) };
+        // Past its buttons' expiry the push is dead buttons: the sweep never rings it again after that (audit BUG-059).
+        const decision = { group: "decision" as const, actionId: ready[0]!.id, path: `/l/${payload.league.id}/activity/${ready[0]!.id}`, dueBy: dueByOf(payload, alertFields.expiresAt), goodUntil: alertFields.expiresAt };
         await send(alert, decision, (error) => raiseException(db, { leagueId: payload.league.id, kind: "alert-failed", message: `${title}: the alert could not be sent (${error}); ${ready.length} move(s) are waiting on the site's to-do.`, blocks: false }));
       }
     }
@@ -199,7 +202,7 @@ async function planAndAlertRun(payload: PlanJobPayload) {
         }
         // The push promises the second run only when it was booked.
         const said = booked || !follow.plan ? follow.push : inactivesFollowUp({ ...followInput, bookingFailed: true })!.push;
-        await push(db, { leagueId: payload.league.id, group: "warning", kind: "nfl-questionable", path: `/l/${payload.league.id}/lineup`, dueBy: dueByOf(payload) }, { ntfy: { topic: env.ntfyTopic(), title: said.title, body: said.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }).catch((e) =>
+        await push(db, { leagueId: payload.league.id, group: "warning", kind: "nfl-questionable", path: `/l/${payload.league.id}/lineup`, dueBy: dueByOf(payload), ...(payload.lockAt ? { goodUntil: dueByOf(payload) } : {}) }, { ntfy: { topic: env.ntfyTopic(), title: said.title, body: said.body, priority: 4, tags: ["warning"] } }, { warn: (m, d) => logger.warn(m, d) }).catch((e) =>
           logger.error("questionable push failed", { message: (e as Error).message }),
         );
       }

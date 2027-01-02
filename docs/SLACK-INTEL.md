@@ -33,6 +33,10 @@ trade ideas, and drafts replies. **Nothing here posts to Slack**: every reply is
   snapshot with the parsed talk (and its trade offers, below) whenever something is new; `hawks-talk-pushed` with the
   posts already pushed and `pending` (posts whose push failed: retried at each hourly read for 24 hours, then dropped;
   audit BUG-107).
+- **Edits** (the Dec 27 audit, BUG-015; the recommended answer, "push an edited offer or DM again as edited"): an
+  edit keeps the post's ts, so a known post whose text a read finds changed is stored again with `editedAt`, its offer
+  and talk are rebuilt from the new words, and its push goes again once per edit, opening "Edited:". A reply drafted to
+  a post that was edited since is not sent. A deleted post is not seen (search does not return it).
 - **A refused token** (`invalid_auth`, `token_revoked`, `missing_scope`, or no token at all) raises a **non-blocking**
   `slack-login-required` exception and one push ("Add or refresh SLACK_USER_TOKEN"); the lineups never stop for it; the
   next good read resolves it. Any other error is logged and the hour is skipped.
@@ -211,8 +215,8 @@ Achiuwa, Poole + Achiuwa. `@fa/planner` `nba/trade-offers.ts` (subpath `nba-trad
 ## Trade inquiries (Kyle, Dec 1 2026: "Counters for inquiries")
 His multiple-choice answers: **"DMs only"**, **"3 versions + theirs"**, and on whether to notify one he has already
 answered, "dont post anything until i tell you to", then **"Notify me, post nothing"**. The case that asked for it: the
-Knicks' DM of Tue Dec 1 2026, 6:33 AM PST, "Interested in precious", then at 7:11 "I have bagley on a very similar deal,
-but expiring" (graded by hand in Session 4z: the Brainstorm's engine does it now). `@fa/planner` `nba/trade-inquiries.ts`
+Knicks' DM of Tue Dec 1 2026, 6:33 AM PST, asking about Achiuwa by his first name alone, then at 7:11 offering Bagley on a
+similar but expiring deal (summarized: a private DM; graded by hand in Session 4z: the Brainstorm's engine does it now). `@fa/planner` `nba/trade-inquiries.ts`
 (subpath `nba-trade-inquiries`; pure) and `inquiryCounters` in `nba/brainstorm.ts`; the worker's `lib/hawks-inquiries.ts`.
 - **Which posts** (`detectInquiries`): another owner's DM or group DM with Kyle (never a channel), not an offer, that names
   at least one Hawks player **in a sentence that asks** ("interested", "lemme know", "available", "price", "what would
@@ -224,9 +228,9 @@ but expiring" (graded by hand in Session 4z: the Brainstorm's engine does it now
   or without brackets: "Kyle what would it take to get Poole" asks about Poole, not Kyle Kuzma; the offer reader uses
   the same list). The names are the offer reader's (`readOffer` on the two rosters), which now keeps the
   readings with one side only (`oneSided`: Kyle's side, a want; theirs, what they put up) instead of dropping them, and
-  takes a lower-case first name right after an asking phrase ("Interested in precious"; elsewhere a lower-case word in a
-  post with capitals is still never a first name). League talk's own matcher had missed "precious": its `wants` stay as
-  they were. At most 3 players a post ("Maybe Achiuwa or Poole": both).
+  takes a lower-case first name right after an asking phrase (as the Knicks' Dec 1 DM named Achiuwa; elsewhere a
+  lower-case word in a post with capitals is still never a first name). League talk's own matcher had missed that name:
+  its `wants` stay as they were. At most 3 players a post ("Maybe Achiuwa or Poole": both).
 - **Theirs**: the poster's later posts in the same DM, up to a day and before their next inquiry or offer there, that name
   players of their own and none of Kyle's ("I have bagley…" → Bagley; Indiana's "offering Ayton's expiring contract + two
   2s" after "Interested in Poole" → Ayton). Kyle's posts after it are its replies; they stop nothing.
@@ -345,6 +349,8 @@ payrolls were adjusted by hand all day after the day's trades. `apps/worker/src/
   has not seen, posted after the newest league map was read. The hourly read asks for a `league-refresh` read
   (`hawks-read`, the Hawks' Browserless slot): FODS's salaries, then the nightly sweep again without ESPN's news; about
   2-4 minutes (the nightly sweep took 90-211 s Nov 28-Dec 2) and 3-4 Browserless units.
+- **No pitches** (the Dec 27 audit, BUG-021; the recommended answer): a refresh's sweep drafts no trade pitch; the
+  night's sweep drafts the day's three.
 - **When not**: on the first read after the build (the feed's trades are marked seen); in the hour before Kyle's first
   tip-off (the lineup run 30 minutes before it needs the slot; the newest Hawks plan's tip-offs); from 10:30 PM (the
   nightly salary read and sweep cover it); while a refresh is asked for or running; past **two automatic refreshes a

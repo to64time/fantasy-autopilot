@@ -91,7 +91,7 @@ describe("the morning build from the desk's read", () => {
       const r = await runBaseballDraft(h.db, { now: MORNING, notify: h.notify });
       expect(r.board?.status).toBe("closed");
       expect(r.board?.source).toBe("desk");
-      expect(r.board?.plans.map((p) => p.slot)).toEqual([19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
+      expect(r.board?.plans.map((p) => p.slot)).toEqual([22, 23, 24]);
       expect(r.pushed).toBe(false);
       expect(r.note).toMatch(/closed/);
       // Built today: no second morning build.

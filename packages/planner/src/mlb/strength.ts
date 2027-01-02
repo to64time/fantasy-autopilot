@@ -50,6 +50,11 @@ export interface MlbValuesFile {
   freeAgents?: Record<string, MlbValue>;
   /** The first 8 characters of every FODS id rostered at the run: those players are never matched by name. */
   known?: string[];
+  /**
+   * The price of a point above replacement in each input's own run (audit BUG-023): the values summary's and the prospect
+   * board's. The builder refuses inputs from two runs, so the two agree; kept so the file says which run it holds.
+   */
+  prices?: { values?: number; prospects?: number };
 }
 
 const MLB_VALUE_SHAPE = z.object({
@@ -70,6 +75,7 @@ const MLB_VALUES_SHAPE = z.object({
   players: z.record(z.string(), MLB_VALUE_SHAPE),
   freeAgents: z.record(z.string(), MLB_VALUE_SHAPE).optional(),
   known: z.array(z.string()).optional(),
+  prices: z.object({ values: z.number().positive().optional(), prospects: z.number().positive().optional() }).optional(),
 });
 
 /** The values file checked against its shape (audit H-17); `what` names it in the error. */
@@ -87,6 +93,44 @@ export function playerNameKey(name: string): string {
     .replace(/\b(jr|sr|ii|iii|iv)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** A pitcher the league counts in one role only. */
+export interface PitcherRole {
+  player: string;
+  role: "SP" | "RP";
+}
+
+/**
+ * The values with each named pitcher eligible for his one role: the commissioner (Justin), Slack DM to Kyle, Dec 29 2026,
+ * answer 4: a pitcher is an SP or an RP, never both (Nick Martinez counts as an SP until he moves to a real-life bullpen).
+ * FODS still lists such a pitcher as RP,SP and the values file keeps FODS's list, so a lineup could put him in either
+ * slot; this holds him to his role. The list is the bid run's (`offseason-2027.json` `bidStrategy.pitcherRoles`), matched
+ * by name as there. Only his slot changes: his PAR stays the model's.
+ */
+/**
+ * The offseason plan's pitcher roles (`leagues/baseball/offseason-2027.json` `bidStrategy.pitcherRoles`), checked: each
+ * names a player and SP or RP. A role that is neither throws (a broken list is never guessed at); none listed, none.
+ */
+export function parsePitcherRoles(offseason: unknown): PitcherRole[] {
+  const r = pitcherRolesFile.safeParse(offseason);
+  if (!r.success) throw new Error(`offseason plan: ${r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  return r.data.bidStrategy?.pitcherRoles ?? [];
+}
+
+const pitcherRolesFile = z.object({ bidStrategy: z.object({ pitcherRoles: z.array(z.object({ player: z.string().min(1), role: z.enum(["SP", "RP"]) })).optional() }).optional() });
+
+export function withPitcherRoles(values: MlbValuesFile, roles: readonly PitcherRole[]): MlbValuesFile {
+  if (!roles.length) return values;
+  const byName = new Map(roles.map((r) => [playerNameKey(r.player), r.role]));
+  const held = (book: Record<string, MlbValue>) =>
+    Object.fromEntries(
+      Object.entries(book).map(([k, v]) => {
+        const role = byName.get(playerNameKey(v.name));
+        return [k, role ? { ...v, elig: [...v.elig.filter((e) => e !== "SP" && e !== "RP"), role] } : v];
+      }),
+    );
+  return { ...values, players: held(values.players), ...(values.freeAgents ? { freeAgents: held(values.freeAgents) } : {}) };
 }
 
 /**

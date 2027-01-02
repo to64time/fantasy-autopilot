@@ -1,0 +1,36 @@
+The league's Slack (AAA workspace) and FODS's league calendar, Wed Dec 30 2026 to Fri Jan 1 2027 (PST). A SUMMARY of
+the commissioner's posts in #league-announcements and #general, written by a Claude session on Fri Jan 1 2027 (the
+hourly baseball-slack read stores the posts themselves; this repository is public). The calendar rows are FODS's
+league calendar as the commissioner posted it (a screenshot, Dec 30 3:39 AM) and as the morning desk read it on FODS.
+
+#league-announcements, Dec 30, 3:39 AM (the commissioner): tender and non-tender for players going into team control
+are open on FODS; the team control contract value is $780,000. A player's profile can add a team control or
+arbitration year to match his real-life status, and a known real-life arbitration contract can be entered. A league
+calendar with rough dates is attached.
+Thread reply, Dec 30, 4:54 AM (the commissioner): a team control or arbitration year may be added only when it matches
+the player's real-life contract status.
+#league-announcements, Dec 30, 4:54 AM (the commissioner): qualifying offers can now be extended or declined; the
+deadline is on the calendar.
+#league-announcements, Dec 31, 2:43 AM (the commissioner): extensions and restructures are open as well.
+#league-announcements, Jan 1, 8:32 AM (the commissioner): real-life extensions use Spotrac's payroll numbers, not the
+average annual value.
+#general, Jan 1, 6:04 AM (the commissioner, answering an owner's question about the Rule V draft): he will add it to AAA.
+#general, Jan 1, 7:58 AM (the commissioner): owners should not protect players from the Rule V draft yet.
+#general, Jan 1, 9:34 AM (the commissioner): a new Lehigh Valley owner is coming and the league is full again.
+A new channel, #transactions-feed, carries FODS's activity feed from Dec 31.
+
+League calendar, AAA 2027 (FODS):
+2027-01-12: Draft Lottery
+2027-01-12: Non-Tender Deadline for Team Control
+2027-01-15: 40 Man Roster Locks (Rule V)
+2027-01-15: Rule V Draft
+2027-01-20: MiLB FA Window Opens
+2027-01-20: Qualifying Offer Deadline
+2027-01-21: MLB FA Window Opens
+2027-02-01: IFA Window Opens
+2027-03-23: Extension Deadline
+2027-03-23: Spring Training Invite Deadline
+2027-03-24: Opening Day
+2027-09-27: IFA Window Closes
+2027-09-27: MiLB FA Window Closes
+No trade deadline is on the calendar yet. FODS's qualifying-offer page: unchallenged qualifying offers re-sign on Jan 21.

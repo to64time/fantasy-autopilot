@@ -119,8 +119,12 @@ export interface BaseballDeskConfig {
   rostersWeekday: number;
   /** A calendar date this many days away (or 3, 1, 0) is pushed. */
   deadlineDays: number;
-  /** The offseason pages read as states, by key. */
-  windows: Array<{ key: string; label: string }>;
+  /**
+   * The offseason pages read as states, by key. A `quiet` page is read and stored (and shown on the desk) but its changes
+   * are never pushed from here: a long list whose own plan tells Kyle what matters (the Rule V eligible list,
+   * docs/BASEBALL-RULE5.md).
+   */
+  windows: Array<{ key: string; label: string; quiet?: boolean }>;
 }
 
 /** One morning's read of FODS (the worker's `readBaseballDesk`). */
@@ -256,6 +260,9 @@ const daysBetween = (fromDay: string, toDay: string) => Math.round((Date.parse(`
 function calendarKey(c: BaseballCalendar): string[] {
   return c.dates.map((d) => `${c.year}|${d.event}|${d.date}`);
 }
+
+/** At most this many of Gwinnett's rows named on a window's line (a long list, such as the Rule V eligible list). */
+const YOURS_MAX = 12;
 
 const STATE_WORDS = /\b(no|not|hasn't|haven't|closed|opens?|opened|due|set|deadline|until|submitted|pending|is \$)\b/i;
 
@@ -413,8 +420,10 @@ export function buildBaseballDesk(input: BaseballDeskInput): BaseballDesk {
     const rows = s.tables.flatMap((t) => t.rows);
     const myRows = rows.filter((r) => Object.values(r.cells).some((v) => v.includes(me)));
     const what = changed ? stateChange(before, s) : undefined;
-    windows.push(`${w.label}${what ? ` (new: ${what})` : ""}: ${gist(s)}${myRows.length ? ` Yours: ${myRows.map((r) => r.cells.Player ?? Object.values(r.cells)[0]).join(", ")}.` : ""}`);
-    if (what) matters.push(`${w.label} on FODS: ${what}`);
+    const mine = myRows.map((r) => r.cells.Player ?? Object.values(r.cells)[0]);
+    const yours = mine.length > YOURS_MAX ? `${mine.slice(0, YOURS_MAX).join(", ")} and ${mine.length - YOURS_MAX} more` : mine.join(", ");
+    windows.push(`${w.label}${what ? ` (new: ${what})` : ""}: ${gist(s)}${myRows.length ? ` Yours: ${yours}.` : ""}`);
+    if (what && !w.quiet) matters.push(`${w.label} on FODS: ${what}`);
   }
   sections.push({ id: "windows", title: "Offseason windows", lines: windows });
 

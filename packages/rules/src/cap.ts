@@ -501,9 +501,11 @@ function checkSide(rs: Ruleset, cap: Cap, side: CapTradeSide, incoming: readonly
   const sAndTOut = side.gives.filter((c) => c.signAndTrade);
   if (st && (sAndTIn.length || sAndTOut.length)) {
     const where = cite(st);
-    if (sAndTIn.length && full.payrollAfter >= cap.bands.apron1) {
+    // Over, not at: the CBA's Salary Bands table puts apron1 itself in the tax band and starts Tax Apron #1 one dollar
+    // above it, as `capBand` reads it (audit BUG-010).
+    if (sAndTIn.length && full.payrollAfter > cap.bands.apron1) {
       verdict = "illegal";
-      findings.push({ level: "illegal", team: side.team, text: `${side.team} would end at ${money(full.payrollAfter)}, not below apron #1 (${money(cap.bands.apron1)}): a team cannot take ${names(sAndTIn)} by sign-and-trade if it would leave them over the first apron`, cite: where });
+      findings.push({ level: "illegal", team: side.team, text: `${side.team} would end at ${money(full.payrollAfter)}, over apron #1 (${money(cap.bands.apron1)}): a team cannot take ${names(sAndTIn)} by sign-and-trade if it would leave them over the first apron`, cite: where });
     }
     for (const c of sAndTIn.filter((x) => x.signAndTrade!.offerSheetFrom && x.signAndTrade!.offerSheetFrom !== side.team)) {
       verdict = "illegal";
@@ -650,10 +652,31 @@ function fitText(fits: readonly WithholdFit[], cap: Cap): string {
 const pickKey = (p: DraftPick) => `${p.year}|${p.round}|${p.from}`;
 export const pickLabel = (p: DraftPick) => `${p.year} ${p.round === 1 ? "1st" : "2nd"} (${p.from})`;
 
-/** Consecutive draft pairs inside the tradeable horizon with no 1st-round pick (the Stepien rule, Pg. 5). */
-export function stepienGaps(cap: Cap, owned: readonly DraftPick[]): Array<[number, number]> {
-  const first = Number(cap.season.slice(0, 4)) + 1;
-  const last = Number(cap.season.slice(0, 4)) + cap.picks.yearsOut;
+/**
+ * The drafts the Stepien rule looks at: the cap season's next draft through `yearsOut` drafts out. Given the day
+ * ("YYYY-MM-DD"), from June 1 of the next draft's year (the draft has no fixed date, CBA Pg. 11, and is held in late
+ * June) that draft is taken as held until the cap season is rolled by hand: the horizon starts a draft later and runs
+ * one draft further (audit BUG-058 of Dec 27: after the 2027 draft a team missing only its 2028 1st showed a gap
+ * "2027-2028", and 2034 was never looked at). `checkTradeSalary` keeps both readings and calls what turns on the
+ * draft's date unknown.
+ */
+export function stepienHorizon(cap: Cap, date?: string): { first: number; last: number; shifted: boolean } {
+  const start = Number(cap.season.slice(0, 4));
+  const shifted = date !== undefined && date >= `${start + 1}-06-01`;
+  const by = shifted ? 1 : 0;
+  return { first: start + 1 + by, last: start + cap.picks.yearsOut + by, shifted };
+}
+
+/**
+ * Consecutive draft pairs inside the tradeable horizon with no 1st-round pick (the Stepien rule, Pg. 5); with the day,
+ * the horizon of `stepienHorizon` (a draft later from June 1 of the next draft's year).
+ */
+export function stepienGaps(cap: Cap, owned: readonly DraftPick[], date?: string): Array<[number, number]> {
+  const { first, last } = stepienHorizon(cap, date);
+  return gapsIn(owned, first, last);
+}
+
+function gapsIn(owned: readonly DraftPick[], first: number, last: number): Array<[number, number]> {
   const has = new Set(owned.filter((p) => p.round === 1).map((p) => p.year));
   const gaps: Array<[number, number]> = [];
   for (let y = first; y < last; y++) if (!has.has(y) && !has.has(y + 1)) gaps.push([y, y + 1]);
@@ -716,7 +739,13 @@ function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[
   const ways = (ts: readonly PickTerm[]): DraftPick[][] => ts.reduce<DraftPick[][]>((acc, t) => acc.flatMap((a) => pickTermOutcomes(t).map((o) => [...a, ...o])), [[]]);
   const sentWays = ways(protectedSent);
   const gotWays = ways(protectedGot);
-  const before = new Set(stepienGaps(cap, side.ownedPicks).map((g) => g[0]));
+  // Both readings of the next draft at once from June 1 (audit BUG-058): the horizon runs one draft further, and a gap
+  // that exists only on one reading (starting at the next draft: before it is held; ending one draft past the cap
+  // season's horizon: after) is unknown, never illegal.
+  const horizonEnd = start + cap.picks.yearsOut + (draftMayBeHeld ? 1 : 0);
+  const gapsOf = (picks: readonly DraftPick[]) => gapsIn(picks, start + 1, horizonEnd);
+  const lastPairIfHeld = start + cap.picks.yearsOut;
+  const before = new Set(gapsOf(side.ownedPicks).map((g) => g[0]));
   const plainGone = new Set(plain.map(pickKey));
   const gapsOn: Array<Set<number>> = [];
   const pairs = new Map<number, number>();
@@ -725,7 +754,7 @@ function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[
       const gone = new Set([...plainGone, ...sent.map(pickKey)]);
       const after = [...side.ownedPicks.filter((p) => !gone.has(pickKey(p))), ...getsPicks, ...got];
       const gaps = new Set<number>();
-      for (const [a, b] of stepienGaps(cap, after)) {
+      for (const [a, b] of gapsOf(after)) {
         if (before.has(a)) continue;
         gaps.add(a);
         pairs.set(a, b);
@@ -738,6 +767,7 @@ function checkPicks(cap: Cap, side: CapTradeSide, getsPicks: readonly DraftPick[
   for (const a of everyWay) {
     const b = pairs.get(a)!;
     if (draftMayBeHeld && a === nextDraft) findings.push({ level: "unknown", team: side.team, text: `${side.team} would own no 1st-round pick in ${a} or ${b} (Stepien rule), but ${mayBeHeld}`, cite: cite(cap.picks) });
+    else if (draftMayBeHeld && a === lastPairIfHeld) findings.push({ level: "unknown", team: side.team, text: `${side.team} would own no 1st-round pick in ${a} or ${b} (Stepien rule) once the ${nextDraft} draft is held, and ${mayBeHeld}`, cite: cite(cap.picks) });
     else findings.push({ level: "illegal", team: side.team, text: `${side.team} would own no 1st-round pick in ${a} or ${b} (Stepien rule)`, cite: cite(cap.picks) });
   }
   const named = [...protectedSent, ...protectedGot].map(pickTermLabel).join("; ");

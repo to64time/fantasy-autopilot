@@ -13,6 +13,7 @@
 import { type DeadlinePitches, PITCHES_PER_NIGHT, journalPitches } from "./trade-agent";
 import { buildDeadlineBoard, deadlinePitches, deadlinePlanConfig, offerState, saveDeadlineBoard } from "./hawks-deadline";
 import { leagueMarketTrades, tradePasses } from "./trade-market";
+import { buildScouting, saveScouting } from "./hawks-scouting";
 import { readFileSync } from "node:fs";
 import { type FodsCapPage, type FodsContract, type FodsRostersPage, type FodsRostersTeam, rereadCapTables } from "@fa/connector-fods";
 import { FantraxBrowserUnavailableError, LoginRequiredError, type FantraxRoster, type MatchupPeriod, type PoolPlayer, type StandingsRow, fetchFreeAgents, fetchRosterInfo, fetchStandings, fetchTeamRosterInfo, trimPlayerPool } from "@fa/connector-fantrax";
@@ -309,6 +310,11 @@ export interface SweepDeps {
   espnNews?: { fetchJsons: (urls: string[]) => Promise<Array<{ url: string; json?: unknown; error?: string }>>; notify: (p: { title: string; body: string; path: string }) => Promise<void> };
   /** The tank tracker's push (Kyle, Dec 10 2026). Left out, its alerts are kept on the snapshot and not sent. */
   tankNotify?: (p: { title: string; body: string }) => Promise<unknown>;
+  /**
+   * Whether this sweep drafts the night's trade pitches (default true). A same-day refresh passes false: its job is fresh
+   * data, and the night's three pitches are the day's (audit BUG-021, Kyle's answer: option a, "never draft pitches").
+   */
+  pitches?: boolean;
 }
 
 /** More rosters than this failing in one sweep, and the night's map is not saved (last night's stays the newest). */
@@ -318,7 +324,11 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   const date = easternDay(deps.now);
   const { ruleset, fit, crosswalk, aliases, dynastyFit } = hawksConfig();
   const calendar = parseHawksCalendar(JSON.parse(readFileSync(repoFile("leagues/hawks/calendar.json"), "utf8")));
-  // Every Fantrax read in one Browserless connection, closed before the downloads (Browserless bills by the 30 s).
+  // The NBA files first (audit BUG-014 of Dec 27): one that fails ends the sweep before a Browserless unit is spent
+  // (with the database's copies standing in where the caller gave one), never after every Fantrax read.
+  const sources = await deps.sources();
+  sources.ruleset = ruleset;
+  // Every Fantrax read in one Browserless connection, closed before the rest (Browserless bills by the 30 s).
   const rosters: FantraxRoster[] = [];
   const failures: HawksLeagueSnapshot["failures"] = [];
   let standings: StandingsRow[] | undefined;
@@ -369,8 +379,6 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
   if (poolFirst !== undefined && !(await rawPoolKeptSince(db, new Date(deps.now.getTime() - 7 * 86_400_000)))) {
     await saveSnapshot(db, { leagueId: HAWKS_LEAGUE_ID, source: "fantrax", kind: "fantrax-players", periodKey: date, fetchedAt: deps.now, payload: { verified: false, read: pool?.length ?? 0, truncated: poolCut !== undefined, response: trimPlayerPool(poolFirst) } });
   }
-  const sources = await deps.sources();
-  sources.ruleset = ruleset;
   // ESPN's headline news for Kyle's players (one Browserless connection), before the board reads it.
   let espnNote: string | undefined;
   if (deps.espnNews) {
@@ -443,7 +451,8 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
     // The league's size from Fantrax's team list: a night with rosters that failed gives a map marked partial (audit BUG-131).
     leagueSize: rosters[0]!.teams.length,
     pickValues: (p, ownerRank) => pickWindowValues(dynastyFit, p, currentSeason, ownerRank),
-    ...(ruleset.cap ? { stepien: (picks) => stepienGaps(ruleset.cap!, picks) } : {}),
+    // The day's horizon (audit BUG-058): from June 1 of the next draft's year, a draft later.
+    ...(ruleset.cap ? { stepien: (picks) => stepienGaps(ruleset.cap!, picks, date) } : {}),
   });
 
   // The Capologist's check from the latest FODS read, when there is one; else every idea is "salaries unchecked".
@@ -638,11 +647,15 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
         // The deadline plan (Kyle, Dec 6 2026: the week-by-week sell plan to Jan 15): its board, and its due targets
         // ahead of the brainstorm's ideas. A failure here never costs the brainstorm's pitches.
         let deadline: DeadlinePitches | undefined;
+        let boardNow: Awaited<ReturnType<typeof buildDeadlineBoard>> | undefined;
+        // Why tonight drafts no pitch at all (a same-day refresh, or a sell list that cannot be read).
+        let noPitches: string | undefined = deps.pitches === false ? "a same-day refresh drafts none: the night's sweep does" : undefined;
         // The open conversations, as the deadline board reads them: the brainstorm's pitches skip those teams too (audit D-26).
         const rowsNow = talkNow ? talkRows(talkNow, await offerCloses(db), deps.now) : [];
         const { busyTeams } = offerState(rowsNow, deps.now);
         try {
           const board = buildDeadlineBoard(brainstormCtx!, { plan: deadlinePlanConfig(), pitched: await deadlinePitches(db), rows: rowsNow, max: PITCHES_PER_NIGHT, passes });
+          boardNow = board;
           await saveDeadlineBoard(db, board, deps.now);
           const by = new Map(board.players.flatMap((p) => p.targets.map((t) => [t, p.name] as const)));
           // Each due target's tank cost (the tank tracker): its players by name on tonight's rosters, played out.
@@ -651,8 +664,27 @@ export async function sweepHawksLeague(db: Db, deps: SweepDeps): Promise<{ text:
           brainstormNote += `; deadline plan: ${board.daysLeft} days left, ${board.players.filter((p) => p.status === "sold").length} of ${board.players.length} sold, ${board.due.length} due`;
         } catch (e) {
           brainstormNote += `; deadline plan failed: ${(e as Error).message}`;
+          // The plan's sell list stays the plan's even when its board failed (audit BUG-063): its players are left out
+          // of the brainstorm's pitches by name; a plan file that cannot be read at all means no brainstorm pitch tonight.
+          try {
+            deadline = { due: [], players: new Set(deadlinePlanConfig().sell.map((x) => nbaNameKey(x.name))) };
+          } catch (e2) {
+            deadline = undefined;
+            noPitches = `the deadline plan could not be read (${(e2 as Error).message}), so its sell list is not known`;
+          }
         }
-        brainstormNote += `; ${await journalPitches(db, snap, deps.now, { ...(talkNow ? { talk: talkNow } : {}), owners: slackConfig().owners, busyTeams }, undefined, deadline)}`;
+        // The scouting reports on the other GMs (Kyle, Dec 27 2026: "Hawks GM scouting reports"; docs/GM-SCOUTING.md):
+        // the GMs pages, and the trade agent's aim. A failure here never costs the pitches.
+        let scouting: Awaited<ReturnType<typeof buildScouting>> | undefined;
+        try {
+          scouting = await buildScouting(db, brainstormCtx!, { snap, ...(boardNow ? { deadline: boardNow } : {}), ...(talkNow ? { talk: talkNow } : {}), rows: rowsNow, passes });
+          await saveScouting(db, scouting, date, deps.now);
+          brainstormNote += `; scouting: ${scouting.reports.length} teams, ${scouting.trades} league trades`;
+        } catch (e) {
+          brainstormNote += `; scouting failed: ${(e as Error).message}`;
+        }
+        if (noPitches) brainstormNote += `; trade agent: no pitch tonight (${noPitches})`;
+        else brainstormNote += `; ${await journalPitches(db, snap, deps.now, { ...(talkNow ? { talk: talkNow } : {}), owners: slackConfig().owners, busyTeams, ...(scouting ? { scouting } : {}) }, undefined, deadline)}`;
       } catch (e) {
         brainstormNote += `; trade agent failed: ${(e as Error).message}`;
       }

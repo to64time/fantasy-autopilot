@@ -19,16 +19,16 @@
  *
  * Never an extension, a tender, a MiLB signing or a commissioner control: the write gate refuses them.
  */
-import { type FodsSignInNotice, noteFodsSignIn } from "./fods-session";
+import { FODS_LOGIN_REQUIRED, type FodsSignInNotice, fodsLogin, noteFodsSignIn, openFodsSignInSince } from "./fods-session";
 import { LEFT_FOR_NEXT_PASS } from "./pass-budget";
 import { readFileSync } from "node:fs";
-import { type BaseballBidResult, type BaseballFreeAgentRow, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, FREE_AGENT_LIST_PAGES, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballFreeAgentList, readBaseballPendingBids, readBaseballPlayer, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
+import { type BaseballBidResult, type BaseballFreeAgentRow, type BaseballPendingBid, type BaseballRestructureResult, FODS_ORIGIN, FREE_AGENT_LIST_PAGES, type FodsBrowser, LoginRequiredError, baseballNameKey, findLeagueFreeAgent, highBid, readBaseballFreeAgentList, readBaseballPendingBids, readBaseballPlayer, scrubLogin, submitBaseballBid, submitBaseballRestructure } from "@fa/connector-fods";
 import { type Policy, pacificHour } from "@fa/autopilot";
 import { executionPolicy, isKyleActor, mayRunSubmitted, periodKey } from "@fa/core";
-import { type Action, type Db, type FirstStep, type NoticeGroup, actions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
+import { type Action, type Db, type FirstStep, type NoticeGroup, actions, exceptions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
-import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, REJECT_MEANS, commitmentText, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, ptTime, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
+import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, REJECT_MEANS, commitmentText, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, ptTime, tenderDeadlineFrom, tenderPush, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
 import { type BidMarketRead, type BidWatch, type BidWatchConfig, bidWatchPush, stretchCap, stretchRivals } from "@fa/planner/mlb-bid-watch";
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { MARKET_UNREAD_KIND, emptyMorningsBefore, marketHealth } from "./baseball-market-health";
@@ -78,6 +78,7 @@ interface DeskReadLike {
     players: Array<{ id: string; name: string; contract: Record<string, number | string | null> }>;
   };
   windows?: Record<string, { text?: string; words?: string; title?: string } & Record<string, unknown>>;
+  calendars?: Array<{ year?: number; dates: Array<{ date: string; event: string; when?: string }> }>;
 }
 
 /** Desk reads looked through for one that has Gwinnett's roster (the desk reads at most four times a morning). */
@@ -167,8 +168,11 @@ export async function movesPlanRecent(db: Db, now: Date): Promise<{ market: Mark
  * is not; `start` triggers the task with a key for the day in the global scope (a plain string from inside a task is
  * scoped to that run in Trigger.dev v4: the desk's hourly runs, PR #246). From 11 AM PT it starts without it (audit
  * R-12: one failed desk read no longer stops the day's bids): on the newest read with the roster inside the run's
- * 30-hour limit, or, with none, so the run says once that no bid is planned today (audit R-02). A pass that stopped
- * part way is started again under a key of its own (`-r1`, `-r2`), since the day's key already ran.
+ * 30-hour limit, or, with none, so the run says once that no bid is planned today (audit R-02). Such a start has a key
+ * of its own (`-nodesk`): when it finds no read with the roster and stops, today's desk read coming in later (a FODS
+ * sign-in cleared at 10:46 AM, read at 11:43 on Dec 27 2026) still starts the day's run under the day's key. A pass
+ * that stopped part way is started again under a key of its own (`-r1`, `-r2`), since the day's key already ran; one
+ * that stopped at FODS's sign-in, once the hold is cleared (`-s1`, ...; audit BUG-027).
  */
 export async function startBaseballMovesIfDue(db: Db, now: Date, start: (key: string) => Promise<unknown>, plan: () => OffseasonMovesPlan = offseasonMovesConfig): Promise<string | undefined> {
   const day = pacificDay(now);
@@ -179,10 +183,60 @@ export async function startBaseballMovesIfDue(db: Db, now: Date, start: (key: st
   const passes = await db.select({ payload: snapshots.payload }).from(snapshots).where(and(eq(snapshots.leagueId, GWINNETT), eq(snapshots.kind, MOVES_PLAN_KIND), eq(snapshots.periodKey, day)));
   if (passes.some((p) => (p.payload as { complete?: boolean } | null)?.complete !== false)) return undefined;
   if (passes.length > MOVES_RETRIES) return undefined;
-  if (!(await deskReadToday(db, now, p.season)) && pacificHour(now) < WITHOUT_DESK_FROM_HOUR) return undefined;
-  const key = passes.length ? `baseball-moves-${day}-r${passes.length}` : `baseball-moves-${day}`;
+  // A run FODS's sign-in stopped (audit BUG-027): started again only once the hold is cleared, under a key of its own.
+  const stops = await signInStopsOn(db, day);
+  if (stops && (stops >= MOVES_SIGNIN_STOPS || (await fodsHoldOpen(db)))) return undefined;
+  const withDesk = await deskReadToday(db, now, p.season);
+  if (!withDesk && pacificHour(now) < WITHOUT_DESK_FROM_HOUR) return undefined;
+  const base = withDesk ? `baseball-moves-${day}` : `baseball-moves-${day}-nodesk`;
+  const key = `${passes.length ? `${base}-r${passes.length}` : base}${stops ? `-s${stops}` : ""}`;
   await start(key);
   return key;
+}
+
+/** A moves run FODS's sign-in stopped before it read anything (audit BUG-027): one a stop, by its Pacific day. */
+export const MOVES_SIGNIN_STOP_KIND = "baseball-moves-signin-stop";
+/** Runs a day that may stop at a sign-in: each one past the first starts only after the hold cleared. */
+export const MOVES_SIGNIN_STOPS = 6;
+
+async function signInStopsOn(db: Db, day: string): Promise<number> {
+  const rows = await db.select({ id: snapshots.id }).from(snapshots).where(and(eq(snapshots.leagueId, GWINNETT), eq(snapshots.kind, MOVES_SIGNIN_STOP_KIND), eq(snapshots.periodKey, day)));
+  return rows.length;
+}
+
+/** FODS's sign-in hold is open: a FODS job would only stop at it again. */
+async function fodsHoldOpen(db: Db): Promise<boolean> {
+  const [row] = await db
+    .select({ id: exceptions.id })
+    .from(exceptions)
+    .where(and(eq(exceptions.kind, FODS_LOGIN_REQUIRED), eq(exceptions.status, "open")))
+    .limit(1);
+  return !!row;
+}
+
+/**
+ * The moves run met FODS's sign-in (audit BUG-027): the hold opens (or stays open) through `noteFodsSignIn`, as the
+ * executors' sends do, so no job types a refused login again; the stop is remembered for the day, so the run starts
+ * again under a key of its own once the hold clears; and Kyle is told once a day that no bid is planned until then.
+ */
+async function movesSignInStop(db: Db, e: unknown, deps: BaseballMovesDeps, day: string): Promise<BaseballMovesResult> {
+  const first = (await signInStopsOn(db, day)) === 0;
+  const said = scrubLogin((e as Error).message ?? String(e), fodsLogin()).slice(0, 300);
+  await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_SIGNIN_STOP_KIND, periodKey: day, fetchedAt: deps.now, payload: { at: deps.now.toISOString(), error: said } });
+  const hold = await noteFodsSignIn(db, e, { waiting: "Gwinnett's offseason moves (bids, raises, the restructure and the bid watch)", read: true }).catch(() => undefined);
+  const skipped = `FODS asked for a sign-in, so the moves run read nothing: ${said}`;
+  if (!first) return { skipped, signIn: true, recorded: [], pushed: 0 };
+  try {
+    await deps.notify({
+      title: NO_BIDS_TITLE,
+      body: `FODS asked for a sign-in, so this morning's moves run read nothing: no bid, raise or restructure is planned, and the bid watch's passes wait. A bid you approved waits too. ${hold?.created ? hold.body : "The \"FODS needs a sign-in\" item on the to-do says what clears it."} The run starts again by itself once the sign-in is cleared.`,
+      mode: "info",
+    });
+    return { skipped, signIn: true, recorded: [], pushed: 1 };
+  } catch (err) {
+    deps.warn?.("baseball moves: the sign-in push failed", { error: (err as Error).message });
+    return { skipped, signIn: true, recorded: [], pushed: 0 };
+  }
 }
 
 /** Whether a desk read of today with Gwinnett's roster and payroll is in (the moves run needs them: audit R-02). */
@@ -196,6 +250,14 @@ function teamControlText(read: DeskReadLike | undefined): string | undefined {
   const w = read?.windows?.["team-control"];
   if (!w) return undefined;
   return [w.title, w.text, w.words, ...(Array.isArray((w as { tables?: unknown }).tables) ? [JSON.stringify((w as { tables: unknown }).tables)] : [])].filter((x) => typeof x === "string").join(" ");
+}
+
+/** The players FODS's team-control page lists (its table's Player column), when the desk read the page's table. */
+function teamControlPlayers(read: DeskReadLike | undefined): string[] | undefined {
+  const tables = (read?.windows?.["team-control"] as { tables?: Array<{ rows?: Array<{ cells?: Record<string, unknown> }> }> } | undefined)?.tables;
+  if (!Array.isArray(tables)) return undefined;
+  const names = tables.flatMap((t) => (t.rows ?? []).map((r) => r.cells?.Player)).filter((x): x is string => typeof x === "string" && x.trim() !== "");
+  return names.length ? names : undefined;
 }
 
 type Row = Pick<Action, "id" | "type" | "status" | "payload" | "updatedAt" | "createdAt" | "approvalExpiresAt">;
@@ -339,6 +401,8 @@ export interface BaseballMovesResult {
   skipped?: string;
   /** Skipped for want of a desk read with Gwinnett's roster, and Kyle was told (audit R-02). */
   noRoster?: boolean;
+  /** Stopped at a FODS sign-in before anything was read, and Kyle was told (audit BUG-027). */
+  signIn?: boolean;
   outcome?: OffseasonMovesOutcome;
   recorded: string[];
   pushed: number;
@@ -354,21 +418,21 @@ export interface RecordMovesDeps {
   /** Asks withdrawn for these (the push says each new one replaces the untapped one). */
   replaced?: ReadonlyArray<{ player: string; why: string }>;
   /**
-   * What has been pushed so far (`row:<id>`, `tenders:<season>`); the rows pushed here are added. The morning's run
+   * What has been pushed so far (`row:<id>`, `tenders-open:<season>`, `tenders-remind:<season>`); the rows pushed here are added. The morning's run
    * passes its own and saves it with the tenders'; without it the ids are read and saved here (the watch's passes).
    */
   pushedIds?: Set<string>;
 }
 
-/** What has been pushed so far (`row:<id>`, `tenders:<season>`): no pass pushes a row twice (audit B-19). */
+/** What has been pushed so far (`row:<id>`, the tenders' `tenders-open:` / `tenders-remind:<season>`): no pass pushes a row twice (audit B-19). */
 async function pushedSoFar(db: Db): Promise<Set<string>> {
   return new Set((await latestOwn<{ ids: string[] }>(db, MOVES_PUSHED_KIND))?.payload.ids ?? []);
 }
 
 /** Notes the pushes made. The tenders' id is kept whatever else is noted (once a season; the rows' only matter for a day). */
 async function savePushed(db: Db, now: Date, day: string, ids: ReadonlySet<string>): Promise<void> {
-  const tenderIds = [...ids].filter((id) => id.startsWith("tenders:"));
-  const rowIds = [...ids].filter((id) => !id.startsWith("tenders:")).slice(-(50 - tenderIds.length));
+  const tenderIds = [...ids].filter((id) => id.startsWith("tenders"));
+  const rowIds = [...ids].filter((id) => !id.startsWith("tenders")).slice(-(50 - tenderIds.length));
   await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_PUSHED_KIND, periodKey: day, fetchedAt: now, payload: { ids: [...tenderIds, ...rowIds] } });
 }
 
@@ -482,6 +546,23 @@ export async function recordOffseasonMoves(db: Db, plan: OffseasonMovesPlan, out
   return { recorded, pushed, expiresAt };
 }
 
+export const NO_BIDS_TITLE = "Gwinnett: no bids planned yet today";
+
+/**
+ * The push of a run with no usable desk read (audit BUG-031): a desk read that comes in later today (the desk's last try
+ * in the 11 AM hour PT, or one started from the site) still starts the day's run, so the push never says "tomorrow"
+ * alone; an open FODS sign-in hold, when there is one, is named as the cause and how to clear it.
+ */
+export function noBidsBody(skipped: string, signInSince?: Date): string {
+  const cause = signInSince ? `FODS's sign-in has been on hold since ${ptTime(signInSince.toISOString())}, so the desk could not read it` : "the desk's morning read of FODS missed it";
+  const clear = signInSince ? " Resolve the open \"FODS needs a sign-in\" exception on the site's Exceptions page and the desk's next try signs in again." : "";
+  return (
+    `${skipped[0]!.toUpperCase()}${skipped.slice(1)} (${cause}), so no bid, raise or restructure is planned yet and the bid watch's passes wait. ` +
+    `A bid you approved waits too, until a read has the payroll.${clear} ` +
+    `If the desk's read comes in later today (its last try is in the 11 AM hour PT), the moves run then; if not, the desk reads FODS again tomorrow morning.`
+  );
+}
+
 /** The morning's moves run (see the module's header). */
 export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise<BaseballMovesResult> {
   const { now } = deps;
@@ -502,7 +583,7 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
     const skipped = `no desk read of the last ${DESK_MAX_AGE_MS / 3_600_000} hours has Gwinnett's roster page with its ${plan.season} payroll`;
     let pushed = 0;
     try {
-      await deps.notify({ title: "Gwinnett: no bids planned today", body: `${skipped[0]!.toUpperCase()}${skipped.slice(1)} (the desk's morning read of FODS missed it), so no bid, raise or restructure is planned and the bid watch's passes wait. A bid you approved waits too, until a read has the payroll. The desk reads FODS again tomorrow morning.`, mode: "info" });
+      await deps.notify({ title: NO_BIDS_TITLE, body: noBidsBody(skipped, await openFodsSignInSince(db)), mode: "info" });
       pushed = 1;
     } catch (e) {
       deps.warn?.("baseball moves: the push failed", { error: (e as Error).message });
@@ -525,22 +606,29 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
       deps.warn?.("bid watch: settings not read; the watch is off this morning", { error: (e as Error).message });
     }
   }
-  const fods = deps.openFods();
-  let market: MarketEntry[];
+  let market: MarketEntry[] = [];
   let read: BidMarketRead | undefined;
   let pendingMissed = false;
+  // A FODS sign-in stop (audit Dec 27 2026, BUG-027): it opens the sign-in hold and is told once a day, and the run is
+  // started again once the hold clears (`startBaseballMovesIfDue`), instead of throwing with no word.
   try {
-    if (config) read = await readBidMarket(fods, plan.fodsLeagueId, () => now);
-    const teams = leagueTeamKeys(deps.read);
-    market = await readOffseasonMarket(fods, plan, {
-      ...(config ? { since: config.offseasonFrom } : {}),
-      ...(read?.pending ? { pending: read.pending } : {}),
-      ...(teams ? { teams } : {}),
-      pendingMissed: () => (pendingMissed = true),
-      listMissed: (error) => deps.warn?.("baseball moves: FODS's free-agent list did not read; each target was searched by name", { error }),
-    });
-  } finally {
-    await fods.close();
+    const fods = deps.openFods();
+    try {
+      if (config) read = await readBidMarket(fods, plan.fodsLeagueId, () => now);
+      const teams = leagueTeamKeys(deps.read);
+      market = await readOffseasonMarket(fods, plan, {
+        ...(config ? { since: config.offseasonFrom } : {}),
+        ...(read?.pending ? { pending: read.pending } : {}),
+        ...(teams ? { teams } : {}),
+        pendingMissed: () => (pendingMissed = true),
+        listMissed: (error) => deps.warn?.("baseball moves: FODS's free-agent list did not read; each target was searched by name", { error }),
+      });
+    } finally {
+      await fods.close();
+    }
+  } catch (e) {
+    if (e instanceof LoginRequiredError) return movesSignInStop(db, e, deps, day);
+    throw e;
   }
   // The watch: every team's bids this offseason, where each target stands, Kyle's stretch, AAA's clock.
   // Signed elsewhere is out of play; one Kyle turned down is not (his Reject is "not at this price": audit U-07).
@@ -580,6 +668,8 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
     market,
     bids: ledger.bids,
     ...(teamControlText(desk.payload) ? { teamControlText: teamControlText(desk.payload)! } : {}),
+    ...(teamControlPlayers(desk.payload) ? { teamControlPlayers: teamControlPlayers(desk.payload)! } : {}),
+    ...(tenderDeadlineFrom(desk.payload.calendars, plan.tenders.season) ? { tenderDeadline: tenderDeadlineFrom(desk.payload.calendars, plan.tenders.season)! } : {}),
     ...(watch && Object.keys(watch.stretch).length ? { stretch: watch.stretch } : {}),
     ...(watch?.closeAt && config ? { closeAt: watch.closeAt, lastCallHours: config.lastCallHours } : {}),
   });
@@ -590,19 +680,26 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
   // Saved now for the site, and again with `complete: true` once the rows are recorded and the push attempted (B-19).
   const planPayload = { ...outcome, market, deskReadAt: desk.payload.readAt, ...(deskNote ? { deskNote } : {}), generatedAt: now.toISOString(), ...(watch ? { watch: { live: watch.live, clock: watch.clock, stretch: watch.stretch } } : {}) };
   await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_PLAN_KIND, periodKey: day, fetchedAt: now, payload: { ...planPayload, complete: false } });
-  // Rows already pushed (`row:<id>`) and the tenders' push (`tenders:<season>`): a second pass never pushes one twice.
+  // Rows already pushed (`row:<id>`) and the tenders' pushes (`tenders-open:` / `tenders-remind:<season>`): a second pass never pushes one twice.
   const pushedIds = await pushedSoFar(db);
 
   const replaced = superseded.filter((x) => x.cancelled);
   const { recorded, pushed: movesPushed } = await recordOffseasonMoves(db, plan, outcome, { now, notify: deps.notify, ...(deps.arm ? { arm: deps.arm } : {}), ...(deps.warn ? { warn: deps.warn } : {}), ...(deps.autopilot ? { autopilot: deps.autopilot } : {}), replaced, pushedIds });
   let pushed = movesPushed;
   try {
-    // The tenders: one push per season when FODS opens the window.
-    const tenderId = `tenders:${plan.tenders.season}`;
-    if (outcome.tenders.open && !pushedIds.has(tenderId)) {
-      await deps.notify({ title: "Gwinnett: the tender window is open on FODS", body: `${outcome.tenders.lines.join("\n")}\nSend them on FODS's Team Control page yourself (the system has not seen that form yet). TC = the league's TC salary.`, mode: "info" });
+    // The tenders: one push when FODS opens the window (its TC salary shown), and one reminder before the deadline
+    // while FODS still lists players the plan has a call on. (`tenders:<season>` was the old once-a-season id, spent on
+    // Dec 12 2026 before the window opened; the new ids are their own.)
+    const openId = `tenders-open:${plan.tenders.season}`;
+    const remindId = `tenders-remind:${plan.tenders.season}`;
+    const t = outcome.tenders;
+    const kind = t.open && !pushedIds.has(openId) ? "open" : t.remind && !pushedIds.has(remindId) ? "remind" : undefined;
+    if (kind) {
+      await deps.notify({ ...tenderPush(t, kind), mode: "info" });
       pushed++;
-      pushedIds.add(tenderId);
+      pushedIds.add(openId);
+      // An opening this close to the deadline already says it: no second push the same week.
+      if (kind === "remind" || t.remind) pushedIds.add(remindId);
     }
   } catch (e) {
     deps.warn?.("baseball moves: a push failed; the rows wait on the to-do", { error: (e as Error).message });

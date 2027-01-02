@@ -7,13 +7,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LoginRequiredError, RecordedBrowser, baseballUrls } from "@fa/connector-fods";
-import { exceptions, snapshots } from "@fa/db";
+import { leagues, exceptions, snapshots } from "@fa/db";
 import { openMemoryDb } from "@fa/db/testing";
 import { BASEBALL_DESK_KIND, BASEBALL_DESK_READ_KIND, BASEBALL_LEAGUE_ROSTERS_KIND, type BaseballDesk, type BaseballDeskRead } from "@fa/planner/mlb-desk";
 import { and, eq, isNull } from "drizzle-orm";
 import { BASEBALL_DESK_EXCEPTION, baseballDeskConfig, baseballDeskFailed, carryMissedRosters, deskStartIfDue, deskStartKey, runBaseballDesk } from "../src/lib/baseball-desk";
 
-const fixture = (name: string) => readFileSync(new URL(`../../../fixtures/baseball/fods/${name}-2026-12-10.html`, import.meta.url), "utf8");
+const fixture = (name: string, day = "2026-12-10") => readFileSync(new URL(`../../../fixtures/baseball/fods/${name}-${day}.html`, import.meta.url), "utf8");
 const config = baseballDeskConfig();
 const L = config.leagueId;
 const GW = config.myTeam.id;
@@ -35,6 +35,7 @@ function pages(over: Record<string, string> = {}): Record<string, string> {
     [baseballUrls.arbitration()]: fixture("arbitration"),
     [baseballUrls.draftRoom()]: fixture("draft-room"),
     [baseballUrls.rule5(L)]: fixture("rule5-draft"),
+    [baseballUrls.rule5Eligible(L)]: fixture("rule5-eligible", "2027-01-02"),
     [baseballUrls.lottery(L)]: fixture("fypd-lottery"),
     ...over,
   };
@@ -82,13 +83,15 @@ describe("the baseball desk run", () => {
     expect(read!.payload.myTeam!.players).toHaveLength(52);
     expect(read!.payload.activity).toHaveLength(30); // the last 60 days (none here) and at least the newest 30 rows
     expect(read!.payload.tradeBlock).toHaveLength(55);
-    expect(Object.keys(read!.payload.windows!).sort()).toEqual(["arbitration", "draft-room", "qualifying-offers", "rule5", "team-control", "team-options"]);
+    expect(Object.keys(read!.payload.windows!).sort()).toEqual(["arbitration", "draft-room", "qualifying-offers", "rule5", "rule5-eligible", "team-control", "team-options"]);
+    // The eligible list is stored for the Rule V plan, and being quiet it adds no matter of its own.
+    expect(read!.payload.windows!["rule5-eligible"]!.tables[0]!.rows).toHaveLength(4);
     expect(read!.payload.missed.map((m) => m.page)).toHaveLength(28);
     const [rosters] = await latest<{ teams: Array<{ team: string; teamId: string }> }>(db, BASEBALL_LEAGUE_ROSTERS_KIND);
     expect(rosters!.payload.teams.map((t) => t.team).sort()).toEqual(["Durham Bulls", "Gwinnett Stripers"]);
     const [desk] = await latest<BaseballDesk>(db, BASEBALL_DESK_KIND);
     expect(desk!.payload.sections.find((s) => s.id === "windows")!.lines.some((l) => l.startsWith("Qualifying offers: ") && l.includes("Yours: Yandy Diaz 1B,DH"))).toBe(true);
-    expect(r.note).toMatch(/^read 13 pages and 2 rosters, 28 missed \(Albuquerque Isotopes's roster, Buffalo Bisons's roster, Charlotte Knights's roster and 25 more\); 4 things that matter, pushed$/);
+    expect(r.note).toMatch(/^read 14 pages and 2 rosters, 28 missed \(Albuquerque Isotopes's roster, Buffalo Bisons's roster, Charlotte Knights's roster and 25 more\); 4 things that matter, pushed$/);
     await close();
   });
 
@@ -119,6 +122,8 @@ describe("the baseball desk run", () => {
 
   it("a sign-in stop is one exception and one push, closed by the next good read", async () => {
     const { db, close, pushes, notify } = await setup();
+    // FODS's sign-in hold is filed under the Hawks, as the reads' own.
+    await db.insert(leagues).values({ id: "hawks", name: "Hawks", sport: "nba", platform: "fantrax" });
     const stopped = new Browser(pages());
     stopped.get = async (url: string) => {
       throw new LoginRequiredError(url);
@@ -135,10 +140,16 @@ describe("the baseball desk run", () => {
     expect((await fail()).raised).toBe(false);
     expect(pushes.map((p) => p.title)).toEqual(["Baseball desk: the FODS read stopped"]);
     expect(pushes[0]!.body).toContain("the stored FODS login");
+    // It opens FODS's sign-in hold too (audit BUG-027), and the push no longer says nothing else is affected.
+    expect(pushes[0]!.body).toMatch(/Gwinnett's bids, raises and watch passes use the last good desk read/);
+    expect(pushes[0]!.body).not.toMatch(/Nothing else is affected/);
+    expect(await db.select().from(exceptions).where(and(eq(exceptions.kind, "fods-login-required"), eq(exceptions.status, "open")))).toHaveLength(1);
     expect(await db.select().from(snapshots).where(isNull(snapshots.leagueId))).toEqual([]);
     await runBaseballDesk(db, { now: new Date("2026-12-12T16:30:00Z"), openFods: () => new Browser(pages()), notify, config, rosters: false });
     const open = await db.select().from(exceptions).where(and(eq(exceptions.kind, BASEBALL_DESK_EXCEPTION), eq(exceptions.status, "open")));
     expect(open).toEqual([]);
+    // FODS let the desk in: the hold the stop opened closes with it.
+    expect(await db.select().from(exceptions).where(and(eq(exceptions.kind, "fods-login-required"), eq(exceptions.status, "open")))).toEqual([]);
     await close();
   });
 

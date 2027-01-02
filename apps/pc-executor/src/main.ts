@@ -21,8 +21,10 @@
  * `read`, `run` or `export-session`. A second command meets the open profile, stops before any move and leaves the
  * approved moves as they are.
  *
- * Environment: DATABASE_URL (Supabase), YAHOO_PROFILE_DIR (default ./.yahoo-profile, gitignored),
- * SEASON (2026), optional CHROME_PATH, HEADLESS=1, YAHOO_SESSION_KEY (export-session). No Yahoo password anywhere.
+ * Environment: DATABASE_URL (Supabase), YAHOO_PROFILE_DIR (default ./.yahoo-profile, gitignored), optional SEASON
+ * (default: the date's NFL season), CHROME_PATH, HEADLESS=1, YAHOO_SESSION_KEY (export-session). The Yahoo league id is
+ * the league row's (`platformLeagueId`, from leagues.json by Set up database; YAHOO_LEAGUE_ID only when neither has
+ * one). A pass needs the season's crosswalk (`pnpm crosswalk:build`). No Yahoo password anywhere. Audit BUG-041.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
@@ -30,15 +32,16 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { eq, sql } from "drizzle-orm";
-import { approvedSinceLastPass, currentLease, leagues, openPostgres, ownStoppedLease, releaseLease, resolveOpenExceptions, saveExportedSession } from "@fa/db";
-import { type PassContext, leagueUrl, parseMarketPsv, readPass, resolveMarket, runPass, sealSession, teamPageUrl, yahooCookieCount } from "@fa/connector-yahoo";
-import { fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
+import { approvedSinceLastPass, currentLease, leagues, openPostgres, ownLeaguePause, ownStoppedLease, releaseLease, resolveOpenExceptions, saveExportedSession } from "@fa/db";
+import { type PassContext, leagueUrl, parseMarketPsv, readPass, resolveMarket, runPass, scheduleWeek, sealSession, teamPageUrl, yahooCookieCount } from "@fa/connector-yahoo";
+import { type PlayerIndex, fixtureCrosswalkPath, indexFromCrosswalkFile } from "@fa/players";
 import { requireRuleset } from "@fa/rules";
 import { PlaywrightYahooBrowser } from "./playwright-browser";
 import { parseExecutorArgs } from "./args";
 import { SetupError, type Wake, loopEvery } from "./loop";
 import { recordExecutorVersion, recordVersionIfDue } from "./version";
 import { outcomeNotifier, passWithPushes } from "./outcomes";
+import { crosswalkGate, defaultSeason, seasonNote, yahooLeagueId } from "./season";
 
 // Relative paths (leagues/, fixtures/, .yahoo-profile/, .env) are the repo root's, whichever directory
 // `pnpm --filter @fa/pc-executor start` is launched from.
@@ -53,7 +56,7 @@ const { positionals, values } = parseArgs({
     week: { type: "string" },
     loop: { type: "string" },
     league: { type: "string", default: "hypeseason" },
-    season: { type: "string", default: process.env.SEASON ?? "2026" },
+    season: { type: "string", default: defaultSeason(process.env.SEASON, new Date()) },
     teams: { type: "string", default: "12" },
     "reimport-hours": { type: "string", default: "6" },
     "wake-seconds": { type: "string", default: "15" },
@@ -64,11 +67,17 @@ const command = positionals[0] ?? "run";
 // Checked before the league file, the browser or the database is opened: a typo stops here (audit R-25).
 const args = parseExecutorArgs(command, values);
 const season = args.season;
-const leagueCfg = (JSON.parse(readFileSync("leagues/leagues.json", "utf8")) as { leagues: Array<{ id: string; myTeam: number; rulesetPath: string }> }).leagues.find((l) => l.id === values.league);
+const leagueCfg = (JSON.parse(readFileSync("leagues/leagues.json", "utf8")) as { leagues: Array<{ id: string; myTeam: number; rulesetPath: string; platformLeagueId?: string }> }).leagues.find((l) => l.id === values.league);
 if (!leagueCfg) throw new Error(`league ${values.league} is not in leagues/leagues.json`);
-const ref = { leagueId: process.env.YAHOO_LEAGUE_ID ?? "751011", team: leagueCfg.myTeam };
+// The file's id until the database is read (`login` never reads it); `requireDb` sets the league row's.
+const ref = { leagueId: yahooLeagueId(leagueCfg.id, { file: leagueCfg.platformLeagueId, env: process.env.YAHOO_LEAGUE_ID }), team: leagueCfg.myTeam };
 const ruleset = requireRuleset(JSON.parse(readFileSync(leagueCfg.rulesetPath, "utf8")));
-const index = indexFromCrosswalkFile(fixtureCrosswalkPath(season));
+const note = seasonNote(season, new Date());
+if (note) console.log(note);
+// The season's crosswalk, read when the first pass needs it (`crosswalkGate`): missing, a pass refuses unless the league
+// is paused for the offseason.
+let index: PlayerIndex | undefined;
+let idleSaid = false;
 const browser = new PlaywrightYahooBrowser({
   profileDir: process.env.YAHOO_PROFILE_DIR ?? ".yahoo-profile",
   headless: process.env.HEADLESS === "1",
@@ -84,8 +93,10 @@ async function requireDb() {
   const handle = openPostgres(url);
   try {
     await handle.db.execute(sql`select 1`);
-    const row = await handle.db.select({ id: leagues.id }).from(leagues).where(eq(leagues.id, leagueCfg!.id)).limit(1);
+    const row = await handle.db.select({ id: leagues.id, platformLeagueId: leagues.platformLeagueId }).from(leagues).where(eq(leagues.id, leagueCfg!.id)).limit(1);
     if (row.length === 0) throw new SetupError(`league ${leagueCfg!.id} is not in the database yet: run \`pnpm db:seed\` first (docs/SETUP.md §1)`);
+    // The league row's Yahoo id: a new season's league moves with Set up database, not with this PC (audit BUG-041).
+    ref.leagueId = yahooLeagueId(leagueCfg!.id, { row: row[0]!.platformLeagueId, file: leagueCfg!.platformLeagueId, env: process.env.YAHOO_LEAGUE_ID });
     // The lease and session tables came with migration 0003: say so plainly instead of failing on a missing relation.
     const [tables] = (await handle.db.execute(sql`select to_regclass('public.executor_leases') is not null as leases, to_regclass('public.browser_sessions') is not null as sessions`)) as unknown as Array<{ leases: boolean; sessions: boolean }>;
     if (!tables?.leases || !tables?.sessions) throw new SetupError("the database is missing the executor tables: run GitHub → Actions → Set up database (or `pnpm db:seed`) first (docs/SETUP.md §9)");
@@ -118,9 +129,25 @@ async function releaseOwnStoppedLease(db: Db): Promise<void> {
   console.log(`released the lease left by a stopped run on this PC (${lease.holder})`);
 }
 
-function passContext(db: Db): PassContext {
+function passContext(db: Db, index: PlayerIndex): PassContext {
   const teams = Array.from({ length: args.teams }, (_, i) => i + 1);
-  return { db, browser, leagueId: leagueCfg!.id, ref, season, ruleset, index, teams, holder, log: (l) => console.log(l), error: (l) => console.error(l) };
+  // A new season with no plan yet: the schedule's upcoming week, from nflverse (cached in data/raw), so the loop's first
+  // re-import happens by itself (audit BUG-067).
+  const week = () => scheduleWeek(season, new Date(), { cacheDir: process.env.DATA_RAW_DIR ?? "data/raw" });
+  return { db, browser, leagueId: leagueCfg!.id, ref, season, ruleset, index, teams, holder, scheduleWeek: week, log: (l) => console.log(l), error: (l) => console.error(l) };
+}
+
+/** The season's crosswalk for a pass, or undefined to skip it (the file not built and the league paused as a whole). */
+async function crosswalkFor(db: Db): Promise<PlayerIndex | undefined> {
+  if (index) return index;
+  const path = fixtureCrosswalkPath(season);
+  if (crosswalkGate(season, path, !!(await ownLeaguePause(db, leagueCfg!.id))) === "idle") {
+    if (!idleSaid) console.log(`${leagueCfg!.id} is paused for the offseason and the ${season} crosswalk is not built yet: no pass until it is (pnpm crosswalk:build) and the league is unpaused.`);
+    idleSaid = true;
+    return undefined;
+  }
+  index = indexFromCrosswalkFile(path);
+  return index;
 }
 
 async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
@@ -129,11 +156,13 @@ async function once(opts: { loop: boolean } = { loop: false }): Promise<void> {
     await releaseOwnStoppedLease(db);
     // Which code this is, for the watchdog and the System page (version.ts, audit X-01): at the start, then every 6 hours.
     if (command === "run") await recordVersionIfDue(versionState, { now: new Date(), host: hostname(), leagueId: leagueCfg!.id, record: (v) => recordExecutorVersion(db, v), log: (l) => console.log(l) });
-    const ctx = passContext(db);
+    const crosswalk = await crosswalkFor(db);
+    if (!crosswalk) return;
+    const ctx = passContext(db, crosswalk);
     if (command === "read") {
       const week = args.week!;
       // Yahoo's market (preseason / current ranks) from the psv ATMFL's browser script writes; the HTML parser waits for a capture.
-      const market = values["market-psv"] ? resolveMarket(parseMarketPsv(readFileSync(values["market-psv"], "utf8")), index, { season, week, fetchedAt: new Date(), source: "atmfl-psv" }) : undefined;
+      const market = values["market-psv"] ? resolveMarket(parseMarketPsv(readFileSync(values["market-psv"], "utf8")), crosswalk, { season, week, fetchedAt: new Date(), source: "atmfl-psv" }) : undefined;
       const r = await readPass(ctx, week, market);
       if (r.outcome !== "done" && !opts.loop) process.exitCode = 1;
     } else {

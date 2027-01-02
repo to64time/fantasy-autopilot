@@ -7,14 +7,19 @@ opening day (Mar 24); nothing runs before it. The ledger: `set_lineup` at `auto`
 `roster_move` at Approve (`leagues/leagues.json` and `leagues/autopilot.json` → `gwinnett`). **While the ruleset is a draft** (Kyle's card, Dec 17 2026: "Ask me until it's accepted"; audit B-10) each lineup the autopilot would save by itself waits for his Approve instead; the saves start by themselves once `leagues/baseball/ruleset.v1.json` is accepted. **Nor until a game day's page has
 been seen** (audit X-04, Dec 22 2026): the only real Lineup page (Dec 11 2026) was an off day with no locked or injured
 row, so every save also waits for Approve while `lineups.json` `gameDayCapture` is null. A session sets it to a recorded
-game-day page (a locked row and an injured row) once the reader's test passes on it.
+game-day page (a locked row and an injured row) once the reader's test passes on it. The site says the same (audit
+BUG-032; its recommended reading, Kyle's "fix it all", Dec 28 2026): the Autopilot page shows Gwinnett's lineups as
+"Approve (until the ruleset is accepted and a game-day page is captured)", not a green Auto, and the Lineup card before
+the first run says each save waits for his Approve; both read the same two files as the worker's gate (`@fa/autopilot`
+`gwinnettLineupHolds`). A newer lineup for the day, waiting on him or saved by itself, closes the older one still waiting
+(audit BUG-017: approving the older one hours later saved its stale lineup over the newer plan).
 
 ## The day
 
 | When (PT) | What | Browserless |
 | --- | --- | --- |
 | 4 AM | `daily-planner` books the morning run on a regular-season day (`leagues/baseball/lineups.json` `regularSeason`), and on each of the 7 days before it (`spring`) | none |
-| 8:30 AM, Mar 17-23 | `gwinnett-lineup` (spring roster check, no lineup): FODS's roster page, where MLB has each player and MLB's season dates; the call-ups (`docs/BASEBALL-SPRING.md`) | about 2 |
+| 8:30 AM, Mar 17-23 | `gwinnett-lineup` (spring roster check, no lineup): FODS's roster page, where MLB has each player and MLB's season dates; who would come up on Opening Day, none proposed before it (audit BUG-042, `docs/BASEBALL-SPRING.md`) | about 2 |
 | 40 min before a game of Gwinnett's clubs that starts before 9:10 AM PT | `gwinnett-lineup` (early, audit D-21): booked the day before by the morning run (on Opening Day's eve by the spring check) from tomorrow's schedule, read in the same MLB connection; it saves the lineup as a later-slate run does, and the 8:30 run still comes | about 2, on those few days |
 | 8:30 AM | `gwinnett-lineup` (morning): MLB's schedule, yesterday's and today's roster moves and where MLB has each player (one connection), FODS's Lineup page; saves the best lineup; IL moves; call-ups; on Mondays the pickups; books the later runs | about 2 |
 | 40 min before each later slate (at most 2) | `gwinnett-lineup` (follow-up): MLB's schedule again (the batting orders posted since) and where MLB has each player (the same connection); FODS only when the best lineup differs from the one saved | about 1, 2 with FODS |
@@ -34,7 +39,9 @@ An off day (no regular-season game, the All-Star break) costs one short MLB read
 **When a run stops** (audit R-02, Dec 17 2026): the later slates are booked as soon as MLB's schedule is read, and again
 from the stopped run (the clubs of the last stored Lineup page, else every club playing); a morning run that set no
 lineup is tried again 30 minutes on, twice at most; a planner started after 8:30 AM PT books the morning run for now
-when no lineup run of the day left a heartbeat (until 8 PM PT). The push says whether the lineup was saved before the
+when no morning run of the day (or its retry) left a heartbeat (until 8 PM PT; audit BUG-069: the early run before an
+11 AM Eastern game is a later slate's, and its heartbeat used to keep the morning's IL moves, call-ups and pickups from
+being booked). The push says whether the lineup was saved before the
 stop and the time of the next booked try. A start time MLB has not set (`startTimeTBD`) is no first pitch: the club
 takes the slate's earliest known start. **Held** (audit R-03): with Stop on, a pause or an open blocking exception for
 Gwinnett the save posts nothing and says so once a day (`gwinnett-lineup-held`). **Made again** (audit B-05): a lineup
@@ -52,7 +59,9 @@ projection model"'s files):
 
 - **Hitter**: points per start (season points over plate appearances / 4.2) × his starts today. A posted batting order
   decides it (in = a start, out = none); before it is posted, his share of the club's games (starts / 162). A
-  doubleheader counts both games.
+  doubleheader counts each game on its own (audit BUG-011): in one posted order of two is one start, and a game not
+  posted yet counts at his share. A two-way player (FODS's TWP) counts as a hitter only (audit BUG-052; its recommended
+  reading, Kyle's "fix it all", Dec 28 2026: FODS lists him at UT); the rates file gets his row at the Mar 18 rebuild.
 - **Starting pitcher**: points per start when MLB lists him as a probable starter today; nothing otherwise (a starter
   who does not pitch scores nothing); a fifth of a start when his club has not named its starter yet.
 - **Reliever**: points per appearance (innings / 1.0) × his share of the club's games.
@@ -67,7 +76,10 @@ The lineup itself is `@fa/decisions` `optimizeLineup` (exact) over the slots FOD
 eligibility) and the smaller of FODS's footnote and the CBA per slot. **FODS's Lineup page says 1 SP, the CBA 2
 SP** (a question for Justin): the lineup uses 1 until it is settled, and every plan says so. It always fills a slot
 when anyone can play it (Kyle's rule from the Hawks, Nov 24 2026). Rows past first pitch keep their slot; IL and
-minors rows are never moved. **The reader fails closed** (audit X-04): a row is locked on any lock sign (a `locked`
+minors rows are never moved. **A row the lineup cannot move that sits at a starting slot holds that slot** (audit
+BUG-039): the plan fills only what is left of it and says who was kept where (it used to plan a full set beside him, and
+the save was refused as one too many at the slot). A property test checks that no plan from a parsed page breaks FODS's
+counts. **The reader fails closed** (audit X-04): a row is locked on any lock sign (a `locked`
 class on it or anything in it, as the page's legend dot is drawn, a lock icon, a disabled select, a slot sent from a
 hidden input, `data-locked`), injured on any injury sign (an IL or IR tag or class, the IL or IR slot: the legend says
 "MINORS / IR"), and held where it is when its selected slot is one the reader does not know. A page that lets nothing
@@ -108,7 +120,9 @@ player placed before Opening Day, in the All-Star break or on a morning the run 
 
 - **A Gwinnett active player on MLB's IL**: FODS's IL (10 days for a hitter, 15 for a pitcher, 60 for MLB's 60; the
   7-day concussion list → 10) and the best call-up for his spot: a 40-man player in the minors who plays his position,
-  else one of his role; a player off the 40-man only when the 40-man has a spot (a 60-day IL move opens one).
+  else one of his role; a player off the 40-man only when the 40-man has a spot (a 60-day IL move opens one). Only one
+  MLB has on an active roster comes up (audit BUG-006: one MLB has in the minors scores nothing, and the 3-day hold kept
+  him up for days); with nobody who fits up, the IL move goes alone and the push says a pickup may fill the spot.
   A call-up from off the 40-man is two steps, the 40-man then the 26-man (FODS's `40man` move alone leaves him in the
   40-man's minors; fixed Dec 16 2026).
 - **A Gwinnett player on FODS's IL whom MLB activated**: back on the 26-man, after optioning the least projected
@@ -116,18 +130,23 @@ player placed before Opening Day, in the All-Star break or on a morning the run 
   lineup scoring 0 until fixed, so an activation without both rooms is never tried: the push says what Kyle must clear.
 
 One `roster_move` row per event, its steps in order, one tap for all of them; the executor stops at the first step FODS
-refuses (and opens an exception when a step before it went through).
+refuses (and opens an exception when a step before it went through). A FODS sign-in or a Browserless browser that does
+not open before the first step leaves the row approved for the next pass and says the sign-in once (audit BUG-012: the
+connector used to return it as a failed move, so the row failed, no sign-in hold opened and the player was left alone 3
+days); after a step went through, such a stop fails the row behind an exception like any stop part way.
 
 
 ## Call-ups (`@fa/planner/mlb-pickups` `callUpIdeas`; `docs/BASEBALL-SPRING.md`)
 
-Each morning (and each morning of the week before Opening Day), where MLB has every Gwinnett player (the Stats API's
+Each season morning (the week before Opening Day only says who would come up: `docs/BASEBALL-SPRING.md`, audit
+BUG-042), where MLB has every Gwinnett player (the Stats API's
 people with their roster entries, `@fa/ingest` `parseMlbPeople`): a minor leaguer MLB has on an active roster comes up
 for the active player of his side who scores least now (one MLB has in the minors or without a club first; never one
 of the last two catchers for a non-catcher), when the
 season left times the difference is 15 points or more (`callUps`); option, 40-man and call-up in one `roster_move` row
 for Kyle's Approve. Someone who cannot be optioned is his DFA or release: the push says so and the row has no steps.
-Starters count against the six as FODS counts them (listed at SP alone).
+Starters count against the six as the commissioner counts them (Dec 29 2026): every pitcher listed at SP, one listed
+at SP and RP too (`fodsSpCounts`; `spring-2027.json` `roster.spCount`).
 ## Pickups (`pickupIdeas`, Mondays)
 
 What a player adds to Gwinnett's projected points for the rest of the season, against the man he would replace: a
@@ -188,7 +207,9 @@ field, where a type cast let it run on as missing numbers.
   26-man), beside the ruleset's daily hitters and four relievers; tests tie that copy, the Python model's
   (`mlb/src/fa_mlb/league.py`), the writer's slots and the site's slot order to `ruleset.v1.json` (audit H-10). If
   Justin answers 1, the values overrate starters: the value files and the bid list are rerun then.
-- **Two-way players** take the larger of their hitting and pitching value in one slot.
+- **Two-way players** count as hitters only (audit BUG-052, above); no starter's value on his start days.
+- **A real game-day Lineup page** (audit X-04, BUG-039): the planner now holds a kept row's slot, but the page with a
+  locked and an injured row can only be captured on a game day (Mar 25 2027 on); `gameDayCapture` stays null until then.
 
 ## Files
 

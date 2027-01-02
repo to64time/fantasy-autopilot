@@ -38,7 +38,12 @@ and pitch stays where it was (Kyle's Approve, or his own hand on FODS).
 the Pacific day) and shown on `/baseball/rivals`:
 
 1. **The race.** Each division team's projected lineup strength (`mlb/strength.ts`, the report's and the planner's
-   number: PAR of the best daily lineup), its rank of 30, Gwinnett's gap, and Gwinnett with its bid plan signed.
+   number: PAR of the best daily lineup; a pitcher the offseason plan's `bidStrategy.pitcherRoles` names (Nick Martinez:
+   SP, Justin's answer 4 of Dec 29 2026: an SP or an RP, never both) fills only his role's slots (`strength.ts`
+   `withPitcherRoles`, applied where the jobs read the values: `lib/baseball-report.ts` `mlbValues`)), its rank of 30,
+   Gwinnett's gap, and Gwinnett with its bid plan signed. With Martinez an SP (Jan 1 2027, Dec 10 rosters): Gwinnett
+   1,086 as it stands, 1,650 with the plan; Jacksonville 1,592, and 1,652 if it spends its room well (Yandy Diaz), 2
+   ahead of the plan (the plan led by 15 while Martinez could relieve).
 2. **Each rival's dossier.** Direction (compete / retool / rebuild, from `rivals.json` with its source, else the offer
    sheet's reading), strength and its top players, thin spots (a slot under `thinPar`), money (FODS's 2027 payroll,
    room under the line, the tenders it likely makes: TC players at the minimum, an arbitration player kept when his

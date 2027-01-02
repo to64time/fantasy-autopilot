@@ -2,6 +2,9 @@
   "leagues": [
     {
       "id": "hypeseason",
+      "platform": "yahoo",
+      "platformLeagueId": "751011",
+      "platformNote": "Yahoo's id for ATMFL2013's 2026 season (audit BUG-049, Dec 27 2026: it was a fallback in tools/db-seed.ts and two push links). A renewed Yahoo league usually gets a new id each season: put the new one here and run Set up database before Unpause (the new NFL season checklist, docs/RULES-IN-DETAIL.md).",
       "myTeam": 6,
       "rulesetPath": "leagues/hypeseason/ruleset.v1.json",
       "fitPath": "fixtures/models/nfl-v1.json",

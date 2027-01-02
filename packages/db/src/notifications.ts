@@ -9,9 +9,10 @@
  * The channels (ntfy, the Slack DM) stay the caller's (`send`); this package only records and decides.
  */
 import { randomUUID } from "node:crypto";
-import { getTableColumns, and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { getTableColumns, and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "./client";
 import { raiseException, resolveException } from "./exceptions";
+import { JOBS_STOPPED_KIND } from "./jobs-alive";
 import { editLeagueSettings, SettingsError } from "./site-settings";
 import { type LeagueSettings, NOTICE_GROUPS, NOTICE_RINGS, type NoticeDelivery, type NoticeGroup, type NoticeRing, type Notification, actions, exceptions, leagues, notifications } from "./schema";
 
@@ -88,6 +89,12 @@ export interface NoticeInput {
   actionId?: string;
   /** When it must be acted on by (a decision's lock or buttons' expiry, a lock warning's lock): due before 7 AM, it still rings. */
   dueBy?: Date;
+  /**
+   * After this, ringing it is wrong (a lock check after its lock): the 7 AM release and the sweep that rings failed
+   * pushes again leave it in the inbox unrung (audit BUG-059). Kept in the stored message's JSON as `goodUntil` (ISO),
+   * which no channel reads, so the table needs no new column.
+   */
+  goodUntil?: Date;
   /** Rings whatever the switches and the quiet hours say (the test push Kyle starts by hand); still recorded. */
   alwaysRings?: boolean;
 }
@@ -217,6 +224,7 @@ export async function deliverNotice(
   }
   const decided = deliveryFor(n, ring, now);
   let id: string | undefined = opts.id ?? randomUUID();
+  const stored = n.goodUntil ? { ...((message ?? {}) as Record<string, unknown>), goodUntil: n.goodUntil.toISOString() } : message;
   try {
     await db.insert(notifications).values({
       id,
@@ -227,7 +235,7 @@ export async function deliverNotice(
       body: n.body,
       path: n.path ?? null,
       actionId: n.actionId ?? null,
-      message: message ?? null,
+      message: stored ?? null,
       delivery: decided.delivery,
       heldUntil: decided.heldUntil ?? null,
       createdAt: now,
@@ -267,16 +275,30 @@ async function ringNotice(
   return { id, delivery: "ring", result, ...(newlyFailing.length ? { newlyFailing } : {}) };
 }
 
+/** When ringing a stored push stops being right (`NoticeInput.goodUntil`), or undefined when it has no such time. */
+export function goodUntilOf(row: Pick<Notification, "message">): Date | undefined {
+  const raw = (row.message as { goodUntil?: unknown } | null)?.goodUntil;
+  if (typeof raw !== "string") return undefined;
+  const at = new Date(raw);
+  return Number.isNaN(at.getTime()) ? undefined : at;
+}
+
+const stillGood = (now: Date) => (row: Notification) => {
+  const until = goodUntilOf(row);
+  return !until || until.getTime() > now.getTime();
+};
+
 /**
  * Held pushes whose time has come and that have not gone out, oldest first. Only those made in the last two days: a
- * push that keeps failing is in the inbox and stops being retried.
+ * push that keeps failing is in the inbox and stops being retried. One past its good-until time stays in the inbox.
  */
 export async function dueHeldNotices(db: Db, now: Date = new Date()): Promise<Notification[]> {
-  return db
+  const rows = await db
     .select()
     .from(notifications)
     .where(and(eq(notifications.delivery, "held"), isNull(notifications.sentAt), lte(notifications.heldUntil, now), gte(notifications.createdAt, new Date(now.getTime() - 2 * 86_400_000))))
     .orderBy(notifications.createdAt);
+  return rows.filter(stillGood(now));
 }
 
 /** A push meant to ring at once that every channel refused is tried again by the sweep for this long (audit R-18). */
@@ -288,15 +310,19 @@ export const FAILED_RING_WAIT_MS = 5 * 60_000;
  * Pushes that were to ring at once and that no channel took (audit R-18): recorded with their error, never marked
  * sent, and until Dec 22 2026 never tried again, so "Approve this bid" could stay in the inbox unrung while Slack and
  * the app's push service both had a bad minute. The sweep that releases held pushes now takes these too, for three
- * hours, with the same claim (`held_until`, unused on a ring row, is the claim's clock).
+ * hours, with the same claim (`held_until`, unused on a ring row, is the claim's clock). Never one past its good-until
+ * time (audit BUG-059: a lock check whose every channel failed at 9:50 is not rung at 10:05, after the 10:00 lock).
  */
 export async function dueFailedRings(db: Db, now: Date = new Date()): Promise<Notification[]> {
-  return db
+  const rows = await db
     .select()
     .from(notifications)
     .where(
       and(
         eq(notifications.delivery, "ring"),
+        // The site's "jobs have stopped" (audit BUG-066): the sweep runs on those jobs, so by the time it could ring
+        // that push, it is false.
+        ne(notifications.kind, JOBS_STOPPED_KIND),
         isNull(notifications.sentAt),
         isNotNull(notifications.error),
         or(isNull(notifications.heldUntil), lte(notifications.heldUntil, now)),
@@ -305,6 +331,7 @@ export async function dueFailedRings(db: Db, now: Date = new Date()): Promise<No
       ),
     )
     .orderBy(notifications.createdAt);
+  return rows.filter(stillGood(now));
 }
 
 /** How long a release keeps the held pushes it claimed: one that dies before sending leaves them to a sweep after this. */

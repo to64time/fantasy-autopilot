@@ -279,11 +279,13 @@ export interface PickInput {
   /** Kyle's kept and named-core players and the ceiling (`parseTradeProtections`): held to whatever the sheet says. */
   protect?: Pick<TradeProtections, "keep" | "core"> & { ceiling?: number };
   /**
-   * Gwinnett's 2027 money for the ceiling test (audit B-64): FODS's payroll from the desk's read and what the open
-   * bids hold. With `protect.ceiling` set, an offer that adds 2027 salary is pitched only when the payroll is known
-   * and stays under the ceiling with it.
+   * Gwinnett's 2027 money for the ceiling test (audit B-64): FODS's payroll from the desk's read, what the open bids
+   * hold, and the plan's tenders FODS does not carry as dollars yet (audit BUG-071: the bids' copy of the ceiling counts
+   * them, `tendersNotOnPayroll`). With `protect.ceiling` set, an offer that adds 2027 salary is pitched only when the
+   * payroll is known and stays under the ceiling with all three. `payrollNote` says why the payroll is left out (a desk
+   * read older than the bids allow).
    */
-  money?: { payroll2027?: number; heldBids?: number };
+  money?: { payroll2027?: number; heldBids?: number; tenders?: number; payrollNote?: string };
 }
 
 export interface PitchPick {
@@ -387,9 +389,10 @@ export function pickPitches(input: PickInput): PickResult {
     const adds = (o.salary2027M ?? 0) * 1e6;
     if (input.protect?.ceiling !== undefined && adds > 0) {
       const pay = input.money?.payroll2027;
-      if (pay === undefined) { skip("adds 2027 salary, and Gwinnett's 2027 payroll is not known (the desk's read): not pitched until it is"); continue; }
-      const after = pay + (input.money?.heldBids ?? 0) + adds;
-      if (after > input.protect.ceiling) { skip(`would take 2027 payroll to $${(after / 1e6).toFixed(1)}M with the open bids, over the $${(input.protect.ceiling / 1e6).toFixed(1)}M ceiling`); continue; }
+      if (pay === undefined) { skip(`adds 2027 salary, and Gwinnett's 2027 payroll is not known (${input.money?.payrollNote ?? "the desk's read"}): not pitched until it is`); continue; }
+      const tenders = input.money?.tenders ?? 0;
+      const after = pay + (input.money?.heldBids ?? 0) + tenders + adds;
+      if (after > input.protect.ceiling) { skip(`would take 2027 payroll to $${(after / 1e6).toFixed(1)}M with the open bids${tenders > 0 ? ` and $${(tenders / 1e6).toFixed(1)}M of tenders not on FODS's payroll yet` : ""}, over the $${(input.protect.ceiling / 1e6).toFixed(1)}M ceiling`); continue; }
     }
     if (!((o.gwinnettGainM ?? 0) >= c.minGainM)) { skip(`Gwinnett gains under $${c.minGainM}M`); continue; }
     if (!((o.partnerGainM ?? 0) >= c.minGainM)) { skip(`${o.team} gains under $${c.minGainM}M: not an offer they should take`); continue; }

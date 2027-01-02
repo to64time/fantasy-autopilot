@@ -436,6 +436,32 @@ describe("picks", () => {
     expect(r.findings.find((f) => f.level === "illegal")?.text).toContain("2030 or 2031");
     expect(stepienGaps(cap, hawks)).toEqual([]);
   });
+  it("BUG-058 (Dec 27): from June 1 of the next draft's year the horizon is a draft later, and what turns on the draft's date is unknown", () => {
+    const firsts = (years: number[]): DraftPick[] => years.map((year) => ({ year, round: 1 as const, from: "ATL" }));
+    // Firsts 2029-2033 only: before June 1 2027 the 2027 and 2028 drafts are a gap; after the 2027 draft only 2028 is
+    // missing, which is no gap, and the horizon runs to 2034.
+    expect(stepienGaps(cap, firsts([2029, 2030, 2031, 2032, 2033]))).toEqual([[2027, 2028]]);
+    expect(stepienGaps(cap, firsts([2029, 2030, 2031, 2032, 2033]), "2027-05-31")).toEqual([[2027, 2028]]);
+    expect(stepienGaps(cap, firsts([2029, 2030, 2031, 2032, 2033]), "2027-06-01")).toEqual([]);
+    // Firsts 2028-2032: no gap before; after the draft, 2033 and 2034 are one.
+    expect(stepienGaps(cap, firsts([2028, 2029, 2030, 2031, 2032]))).toEqual([]);
+    expect(stepienGaps(cap, firsts([2028, 2029, 2030, 2031, 2032]), "2027-07-02")).toEqual([[2033, 2034]]);
+    // The check itself: sending the 2028 1st while holding 2029-2033 leaves 2027-2028 empty only if the 2027 draft is
+    // still ahead: unknown from June 1, illegal before it.
+    const holding = firsts([2028, 2029, 2030, 2031, 2032, 2033]);
+    const send2028 = (date: string) => checkTradeSalary(rs, { date, a: side("Me", 190, [], { ownedPicks: holding, givesPicks: [{ year: 2028, round: 1, from: "ATL" }] }), b: side("Them", 190, []) });
+    expect(send2028("2027-05-20").findings.some((f) => f.level === "illegal" && f.text.includes("2027 or 2028"))).toBe(true);
+    const june = send2028("2027-06-10");
+    expect(june.findings.some((f) => f.level === "illegal" && f.text.includes("Stepien"))).toBe(false);
+    expect(june.findings.some((f) => f.level === "unknown" && f.text.includes("2027 or 2028"))).toBe(true);
+    // Sending the 2033 1st while holding 2028-2033: no gap on the 2026-27 horizon, a gap in 2033-2034 once the 2027 draft
+    // is held: unknown from June 1, never checked before.
+    const send2033 = (date: string) => checkTradeSalary(rs, { date, a: side("Me", 190, [], { ownedPicks: holding, givesPicks: [{ year: 2033, round: 1, from: "ATL" }] }), b: side("Them", 190, []) });
+    expect(send2033("2027-05-20").findings.some((f) => f.text.includes("2033 or 2034"))).toBe(false);
+    const after = send2033("2027-06-10").findings.find((f) => f.text.includes("2033 or 2034"));
+    expect(after?.level).toBe("unknown");
+    expect(after?.text).toContain("once the 2027 draft is held");
+  });
   it("freezes the pick 7 drafts out within apron #2", () => {
     const r = check(side("Me", 230, [], { ownedPicks: hawks, givesPicks: [{ year: 2033, round: 1, from: "ATL" }] }), side("Them", 190, [], { givesPicks: [{ year: 2033, round: 1, from: "BOS" }] }));
     expect(r.findings.some((f) => f.level === "illegal" && f.text.includes("frozen"))).toBe(true);

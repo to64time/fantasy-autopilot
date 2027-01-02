@@ -514,24 +514,16 @@ function pushFor(deadline: { id: string; date: string; title: string }, daysLeft
  */
 export async function contractReminders(db: Db, deps: { now: Date; notify: (p: ReminderPush) => Promise<void> }): Promise<{ created: number; pushes: number; expired: number; cancelled: number; failed: number; errors: string[] }> {
   const out = { created: 0, pushes: 0, expired: 0, cancelled: 0, failed: 0, errors: [] as string[] };
-  const latest = await latestPayload<ContractsSnapshot>(db, "hawks-contracts");
-  if (!latest) return out;
-  const board = latest.payload;
-  const fo = board.frontOffice;
-  if (!fo.reminders.todo && !fo.reminders.push) return out;
   const today = pacificDay(deps.now);
-  // The rows' key: a real season only. A board built while the dynasty inputs failed says 0 (audit BUG-020); the
-  // season then comes from today's date, the same one NBA_SEASON names.
-  const season = knownSeason(board.currentSeason) ?? nbaSeasonOfDay(today);
-  const first = Math.max(...fo.reminders.daysBefore);
-  const second = Math.min(...fo.reminders.daysBefore);
   const open = await db
     .select({ id: actions.id, payload: actions.payload, periodKey: actions.periodKey, explanation: actions.explanation })
     .from(actions)
     .where(and(eq(actions.leagueId, HAWKS), eq(actions.type, "contract"), eq(actions.status, "alerted")));
   const payloadOf = (p: unknown) => (p ?? {}) as { deadline?: string; player?: string };
 
-  // Rows of a deadline now past expire (only the board's deadline rows: a drafted signing is a contract row too).
+  // Rows of a deadline now past expire (only the board's deadline rows: a drafted signing is a contract row too). First,
+  // before any return below (audit BUG-018 of Dec 27): with no board on record or both reminder switches off, a passed
+  // deadline's rows still close.
   for (const r of open.filter((x) => payloadOf(x.payload).deadline)) {
     // Any season prefix, so a row keyed `0-<date>` (audit BUG-020) expires too.
     const date = r.periodKey.replace(/^\d+-(?=\d{4}-\d{2}-\d{2}$)/, "");
@@ -540,6 +532,17 @@ export async function contractReminders(db: Db, deps: { now: Date; notify: (p: R
       if (t.ok) out.expired++;
     }
   }
+
+  const latest = await latestPayload<ContractsSnapshot>(db, "hawks-contracts");
+  if (!latest) return out;
+  const board = latest.payload;
+  const fo = board.frontOffice;
+  if (!fo.reminders.todo && !fo.reminders.push) return out;
+  // The rows' key: a real season only. A board built while the dynasty inputs failed says 0 (audit BUG-020); the
+  // season then comes from today's date, the same one NBA_SEASON names.
+  const season = knownSeason(board.currentSeason) ?? nbaSeasonOfDay(today);
+  const first = Math.max(...fo.reminders.daysBefore);
+  const second = Math.min(...fo.reminders.daysBefore);
 
   for (const d of board.deadlines) {
     const daysLeft = daysUntil(today, d.date);

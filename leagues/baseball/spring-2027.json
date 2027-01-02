@@ -18,10 +18,11 @@
     "minorsMaxCba": 100,
     "minorsMaxFods": 125,
     "source": "aaa-cba \"Rosters\": \"Maximum: 26 players (28 players from 30 days before the regular season ends thru playoffs)\", \"Minimum: 20 players\", \"MiLB: no min, 100 max (not including those on 40 man)\", \"Starting Pitchers: MAXIMUM OF 6 ON ACTIVE ROSTER\"; FODS's roster header (desk read Dec 16 2026): \"26-Man 21/26 Minimum 22, maximum 26\", \"40-Man 35/40 Minimum 22, maximum 40\", \"Minors 79/125\", \"SP on 26-Man 5/6\".",
-    "openQuestion": "The minimum: the CBA says 20, FODS 22 (the plan keeps 22). The minors: the CBA caps the non-40 minors at 100, FODS counts every minor leaguer (40-man ones too) against 125 (the plan checks both). The starting pitchers: the CBA says \"Max of 6 SP\" without saying who counts; FODS showed 5/6 on Dec 16 with six SP-eligible players on the 26-man, so it counts only pitchers eligible at SP alone (Nick Martinez, SP and RP, not counted). The plan follows FODS (spCount).",
+    "openQuestion": "The minimum: the CBA says 20, FODS 22 (the plan keeps 22). The minors: the CBA caps the non-40 minors at 100, FODS counts every minor leaguer (40-man ones too) against 125 (the plan checks both). The starting pitchers: the commissioner has said who counts (spCount); still open is whether the six-SP limit stays once AAA moves to one SP slot and a rotation (his same answer of Dec 29 2026, a tutorial to come). The plan keeps the CBA's six until then.",
     "spCount": {
-      "reading": "sp-only",
-      "note": "A pitcher counts against the six when FODS lists him at SP and not at RP: FODS's own count on Dec 16 2026 (5/6 with Cole, Gil, Peterson, Roupp, Webb; Martinez SP/RP not counted). A planned SP/RP signing (Sean Newcomb) does not count either."
+      "reading": "sp-listed",
+      "note": "Every pitcher FODS lists at SP counts against the six, one listed at SP and RP too, and he fills SP slots only. The stricter count: FODS's own counter left Nick Martinez (SP, RP) out on Dec 16 2026 (5/6 with Cole, Gil, Peterson, Roupp, Webb).",
+      "source": "The commissioner's answer 4 in Kyle's AAA Slack DM, Dec 29 2026 (summarized in leagues/baseball/sources/justin-2026-12-29.txt; the ruleset's provision pitcher-single-role): a pitcher is an SP or an RP, never both, and Nick Martinez counts as an SP until he moves to a real-life bullpen."
     }
   },
   "fortyMan": {
@@ -41,7 +42,7 @@
     "use": "aaa-cba: \"Once you send a player down, an option year is used, which means that that player can be sent down as many times as you want for that given year. Once the new league year starts, a new option year must be used. No player can be sent down to the minors more than five times in a given calendar year.\" FODS's Opts column: \"Nyr / Ns\" = option years used of 3 / send-downs this season of 5.",
     "stay": "aaa-cba: a position player optioned down stays 10 calendar days, a pitcher 15, \"Exception: If the player is replacing a player put onto the IL as a corresponding move then they are eligible regardless of the date sent down.\"",
     "noOptions": "aaa-cba \"Designating a Player for Assignment (DFA)\": with no option years left he must clear 48-hour waivers to go down; a claim takes his whole contract; called up again, he needs waivers again.",
-    "openQuestion": "FODS shows Woodruff, Musgrove, Cortes, Wright, Raley and Gipson-Long in the 40-man's minors with 0 option years used, though the CBA gives options only to team control and arbitration players (Woodruff, Musgrove and Cortes are on guaranteed deals). The plan reads the CBA: a guaranteed-contract veteran on the 26-man cannot be optioned, only waived; one already in the minors may stay there. A question for Justin."
+    "answer": "The commissioner's answer 5 in Kyle's AAA Slack DM, Dec 29 2026 (summarized in leagues/baseball/sources/justin-2026-12-29.txt): only team control and arbitration players can be optioned; a veteran on a guaranteed contract goes down only through waivers. So a guaranteed-contract veteran on the 26-man is kept or waived (48-hour waivers, a claim takes his contract); one already in the minors may stay there. FODS still shows Woodruff, Musgrove, Cortes, Wright, Raley and Gipson-Long with 0 option years used (Raley, arbitration, and Gipson-Long, team control, can be; Wright's final arbitration year is declined)."
   },
   "qualifyingOffer": {
     "amount": 23150000,
@@ -58,7 +59,7 @@
   },
   "ruleV": {
     "state": "FODS has a Rule V draft for AAA 2027 (\"The Rule V draft room is closed. The commissioner opens it when the draft is ready. Until then you can see who is eligible on the Rule V Eligible list.\", desk read Dec 16 2026). The CBA does not mention it.",
-    "openQuestion": "Which Gwinnett minor leaguers are on the Rule V Eligible list, and does a 40-man spot protect them? A question for Justin, and a page for the desk to read."
+    "openQuestion": "Which Gwinnett minor leaguers are on the Rule V Eligible list, and does a 40-man spot protect them? The commissioner is adding the Rule V draft to AAA (Jan 15 2027, with the 40-man lock) and said on Jan 1 2027 not to protect anyone yet. The Rule V plan (leagues/baseball/rule5.json, docs/BASEBALL-RULE5.md, /baseball/rule5) reads FODS's list each morning and names who to protect; each rule it stands on says whether Justin posted it."
   },
   "plan": {
     "seed": 2027,

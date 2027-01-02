@@ -45,6 +45,11 @@ export interface MatchupPlayer {
   sd?: number;
   /** IR players are never started. */
   onIr?: boolean;
+  /**
+   * Days his team plays by the schedule that do not count for him: Fantrax showed no game in his row on the day it was
+   * read (a postponed game, a trade), and the lineup takes Fantrax's word (audit BUG-007 of Dec 27 2026).
+   */
+  noGameOn?: readonly string[];
 }
 
 export const DEFAULT_SD_RATIO = 0.45;
@@ -86,7 +91,7 @@ export function matchupOdds(input: MatchupInput): MatchupOdds {
   const draws = input.draws ?? 10_000;
   const seed = input.seed ?? 20261021;
   const games = input.teamGames ?? remainingGames(input.schedule ?? [], input.dates[0] ?? "0000-00-00");
-  const plays = (p: MatchupPlayer, date: string) => !!p.team && (games.get(p.team) ?? []).includes(date);
+  const plays = (p: MatchupPlayer, date: string) => !!p.team && !p.noGameOn?.includes(date) && (games.get(p.team) ?? []).includes(date);
   const sdScale = input.sdScale ?? 1;
   const shock = input.shock ?? 0;
   // Each side's starters per day on expectation.

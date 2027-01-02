@@ -36,6 +36,22 @@
       "capturedAt": "2026-12-10",
       "note": "Scoring reference, lineup page, Kyle's roster header, league ids, calendar, bid calculator, money page, divisions. Page GETs only.",
       "textPath": "leagues/baseball/sources/fods-2026-12-10.txt"
+    },
+    {
+      "id": "justin-2026-12-29",
+      "title": "The commissioner's answers to Kyle's questions, AAA Slack DM, Dec 29 2026 (a summary)",
+      "kind": "user-statement",
+      "capturedAt": "2027-01-01",
+      "note": "Justin (Memphis Redbirds) answered Kyle's Dec 21 questions 1-13 on Tue Dec 29 2026, 4:51 PM PST; 14-18 had no answer. The text is a summary, not the DM's words (the repo is public; CLAUDE.md hard rules 8), with his draft sheet's screenshot read the same day.",
+      "textPath": "leagues/baseball/sources/justin-2026-12-29.txt"
+    },
+    {
+      "id": "slack-2026-12-30",
+      "title": "The league's Slack and FODS's 2027 calendar, Dec 30 2026 to Jan 1 2027 (a summary)",
+      "kind": "user-statement",
+      "capturedAt": "2027-01-01",
+      "note": "The commissioner's posts in #league-announcements and #general (summarized) and FODS's league calendar rows as posted and as the morning desk read them.",
+      "textPath": "leagues/baseball/sources/slack-2026-12-30.txt"
     }
   ],
   "fields": [
@@ -811,8 +827,8 @@
         "quote": "Quality Starts +7.0",
         "locator": "/baseball/stats/hitting and /baseball/stats/pitching, Scoring Reference"
       },
-      "commissionerQuestion": "Is an intentional walk worth 1.5 points (a walk plus an intentional walk) or only 0.5?",
-      "note": "Every line of FODS's scoring reference (the CBA only says the scoring 'can be seen on Fantrax'; the league is on FODS now). Hits score 0 (singles, doubles, triples and homers score instead), so no rule for b_h. b_bb counts intentional walks too, so as written an intentional walk scores 1.5: the doubt. Keys no current source fills yet (they score 0 until one does): b_cyc, b_po, f_ofa, f_a, f_dp, f_tp, f_e, f_pb, p_irs, p_pko, p_nh, p_pg, p_bs; p_qs and p_hld need a source that has them (lines.ts)."
+      "commissionerQuestion": "Do the fielding points on FODS's Scoring Reference (assists +0.2, outfield assists +1, double plays +0.2, triple plays +2, errors -1, passed balls -0.5) count in 2027? The 2026 totals left them out.",
+      "note": "Every line of FODS's scoring reference (the CBA only says the scoring 'can be seen on Fantrax'; the league is on FODS now). Hits score 0 (singles, doubles, triples and homers score instead), so no rule for b_h. b_bb counts intentional walks too, so an intentional walk scores 1.5: settled by the commissioner (Dec 29 2026, justin-2026-12-29 answer 3: 0.5 for the intentional walk and 1.0 for the walk). The doubt left: the fielding points, which FODS's 2026 totals skipped; he asked which page lists them (Kyle chose Jan 1 2027 not to send a follow-up). Keys no current source fills yet (they score 0 until one does): b_cyc, b_po, f_ofa, f_a, f_dp, f_tp, f_e, f_pb, p_irs, p_pko, p_nh, p_pg, p_bs; p_qs and p_hld need a source that has them (lines.ts)."
     },
     {
       "id": "scoring.matchupPeriod",
@@ -851,7 +867,7 @@
       "why": "Lineup legality (@fa/rules validateLineup) and the optimizer.",
       "kind": "json:starters",
       "required": true,
-      "status": "answered",
+      "status": "doubt",
       "answer": [
         {
           "slot": "C",
@@ -928,7 +944,8 @@
         "quote": "C 1B 2B SS 3B OF (3) Utility SP (2) RP (4) Total: 15",
         "locator": "Starting Lineups"
       },
-      "note": "Utility takes any hitter (FODS's lineup page offers UT to every hitter, e.g. Cronenworth 1B 2B 3B UT). A player with both SP and RP (Nick Martinez) may fill either."
+      "note": "The CBA's 15 slots with SP (2). The commissioner (Dec 29 2026, justin-2026-12-29 answer 4): AAA is moving to 1 SP slot and a rotation, as in the MLB league, with a tutorial to come; FODS's lineup page already shows 1 SP. Until the rotation's rules are known the best reading stays the CBA's 2 SP (the lineup and pitching plans are built on it; their rebuild waits on the tutorial). Utility takes any hitter (FODS's lineup page offers UT to every hitter, e.g. Cronenworth 1B 2B 3B UT). A pitcher is SP or RP, never both (same answer): Nick Martinez counts as an SP until he moves to a real-life bullpen.",
+      "commissionerQuestion": "How does the new 1-SP lineup with a rotation work (the tutorial you mentioned), and does the 6-SP active limit still apply?"
     },
     {
       "id": "roster.bench",
@@ -1166,7 +1183,7 @@
       "required": false,
       "status": "ask-commissioner",
       "commissionerQuestion": "What is the 2027 trade deadline?",
-      "note": "CBA: about two months before the season ends, announced each league year. 2026's was Jul 15 (FODS calendar)."
+      "note": "CBA: about two months before the season ends, announced each league year. 2026's was Jul 15 (FODS calendar). The 2027 calendar posted Dec 30 2026 has no trade deadline yet."
     },
     {
       "id": "trades.review",
@@ -1317,12 +1334,13 @@
       "kind": "text",
       "required": false,
       "status": "answered",
-      "answer": "Up to 2 extensions each offseason (not team control or arbitration players), at 150% of the contract's highest year, adding up to 8 years. One restructure a year: move up to 50% of one year's salary to another year, once per contract, offseason only",
+      "answer": "Up to 2 extensions each offseason (not team control or arbitration players; an arbitration player once his last arbitration year is decided), adding up to 8 years, priced by FODS's extension calculator (the CBA's 150% of the highest year is out of date). Real-life extensions use Spotrac's payroll numbers. One restructure a year: move up to 50% of one year's salary to another year, once per contract, offseason only. 2027's extension deadline: Mar 23",
       "source": {
-        "source": "aaa-cba",
-        "quote": "Each offseason, teams are allowed to extend up to two contracts of any player (excluding team control/arbitration players) with at least one year remaining.",
-        "locator": "Contract Extensions"
-      }
+        "source": "justin-2026-12-29",
+        "quote": "Extensions are priced by the FODS calculator, not the CBA's 150%: the CBA is old and needs updating.",
+        "locator": "answer 7"
+      },
+      "note": "The count, the years and the restructure are the CBA's (Contract Extensions: \"Each offseason, teams are allowed to extend up to two contracts of any player (excluding team control/arbitration players) with at least one year remaining.\"); the price is the commissioner's answer (Dec 29 2026). Extensions and restructures opened Dec 31 2026; Spotrac payroll numbers: slack-2026-12-30 (Jan 1 2027)."
     },
     {
       "id": "contracts.release",
@@ -1346,15 +1364,14 @@
       "why": "Fee reminders and the cost of a trade.",
       "kind": "text",
       "required": false,
-      "status": "doubt",
-      "answer": "A real-money buy-in tied to payroll, billed at the league year's start and after free agency, trades and the draft; a payroll increase must be paid within 48 hours or the move is reversed; luxury tax on top. FODS's money page charges $0.40 per $1M of payroll (capped at $96.40 at the 2026 line): Gwinnett's 2026 total was $107.94 ($11.54 of it tax)",
+      "status": "answered",
+      "answer": "A real-money buy-in tied to payroll: a minimum of about $10-17 plus a part that depends on payroll, about $100 for Gwinnett in 2027 at its payroll (the commissioner, Dec 29 2026; no due date given). The CBA bills at the league year's start and after free agency, trades and the draft; a payroll increase must be paid within 48 hours or the move is reversed; luxury tax on top. FODS's money page charges $0.40 per $1M of payroll (capped at $96.40 at the 2026 line): Gwinnett's 2026 total was $107.94 ($11.54 of it tax)",
       "source": {
-        "source": "aaa-cba",
-        "quote": "If your team’s salary increases at any point, you must pay the difference, or the transaction will be reversed.",
-        "locator": "Buy-in"
+        "source": "justin-2026-12-29",
+        "quote": "the 2027 buy-in is a bare minimum of about $10 to $17 plus a part that depends on payroll; at Gwinnett's payroll it comes to about $100.",
+        "locator": "answer 1"
       },
-      "commissionerQuestion": "Is the 2027 buy-in FODS's 40 cents per $1M of payroll, or the CBA's band table, and what do I owe on Gwinnett and when?",
-      "note": "The CBA's band table (2027: $11.25 + $17.00 + $8.50 a band ... + $15.00 to the line, about $111 at the line) does not match FODS's figures ($96.40 at the 2026 line)."
+      "note": "Settled by the commissioner (Dec 29 2026): payroll-based, as FODS's money page figures it (about $98 at the 2027 line), not the CBA's band table (about $111). Billing times and the 48-hour rule: CBA, Buy-in (\"If your team's salary increases at any point, you must pay the difference, or the transaction will be reversed.\"). When a release lowers the bill (Kyle's question 16) is still unanswered."
     },
     {
       "id": "draft.rookieDraft",
@@ -1393,7 +1410,28 @@
       "why": "The deadline reminders (like the Hawks' calendar).",
       "kind": "text-list",
       "required": false,
-      "status": "unknown"
+      "status": "answered",
+      "answer": [
+        "2027-01-12: Draft Lottery",
+        "2027-01-12: Non-Tender Deadline for Team Control",
+        "2027-01-15: 40 Man Roster Locks (Rule V)",
+        "2027-01-15: Rule V Draft",
+        "2027-01-20: MiLB FA Window Opens",
+        "2027-01-20: Qualifying Offer Deadline",
+        "2027-01-21: MLB FA Window Opens",
+        "2027-02-01: IFA Window Opens",
+        "2027-03-23: Extension Deadline",
+        "2027-03-23: Spring Training Invite Deadline",
+        "2027-03-24: Opening Day",
+        "2027-09-27: IFA Window Closes",
+        "2027-09-27: MiLB FA Window Closes"
+      ],
+      "source": {
+        "source": "slack-2026-12-30",
+        "quote": "2027-03-24: Opening Day",
+        "locator": "League calendar, AAA 2027 (FODS)"
+      },
+      "note": "The commissioner called these rough dates (Dec 30 2026). No trade deadline yet; unchallenged qualifying offers re-sign on Jan 21."
     },
     {
       "id": "takeover.team",
@@ -1424,8 +1462,70 @@
         "quote": "I’ll get you added right now.",
         "locator": "DM with Memphis Redbirds (Justin), Dec 9, 12:57 PM"
       },
-      "commissionerQuestion": "What league fees do I owe, and is there a deadline to set the roster after the takeover?"
+      "commissionerQuestion": "Besides the normal 2027 buy-in, were there any terms to the takeover (a deadline to set the roster, a freeze)?",
+      "note": "Fees: the commissioner's Dec 29 2026 answer (contracts.fees) gives the 2027 buy-in as about $100 at Gwinnett's payroll, with no takeover charge named. Kyle has run the team on FODS since Dec 10 2026 with no freeze seen."
     }
   ],
-  "provisions": []
+  "provisions": [
+    {
+      "id": "cba-out-of-date",
+      "summary": "The commissioner says the 2024-25 AAA CBA is not the current version and he will rewrite it (Dec 29 2026). Rules read from it stand until the new text; where he has answered since, his answer wins.",
+      "status": "ask-commissioner",
+      "source": {
+        "source": "justin-2026-12-29",
+        "quote": "The 2024-25 AAA CBA is not the current version; he will work on editing it.",
+        "locator": "answer 13"
+      }
+    },
+    {
+      "id": "pitcher-single-role",
+      "summary": "A pitcher is an SP or an RP, never both. Nick Martinez counts as an SP until he moves to a real-life bullpen, then can be switched to RP.",
+      "status": "manual-only",
+      "source": {
+        "source": "justin-2026-12-29",
+        "quote": "A pitcher cannot be SP/RP: he is one or the other.",
+        "locator": "answer 4"
+      }
+    },
+    {
+      "id": "trade-cover-current-season",
+      "summary": "Salary a team covers in a trade (up to 50%, CBA) counts for the current season only; future years cannot be covered.",
+      "status": "manual-only",
+      "source": {
+        "source": "justin-2026-12-29",
+        "quote": "Trades: covered salary counts for the current season only; future years cannot be covered.",
+        "locator": "answer 9"
+      }
+    },
+    {
+      "id": "fa-bid-years",
+      "summary": "Free-agent bids may run up to 8 years (the CBA's limit); FODS's bid form stopped at 5 years until the commissioner amends it (Dec 29 2026).",
+      "status": "manual-only",
+      "source": {
+        "source": "justin-2026-12-29",
+        "quote": "Free-agent bids may run up to 8 years; he will amend the website, which stops at 5.",
+        "locator": "answer 8"
+      }
+    },
+    {
+      "id": "tc-salary-2027",
+      "summary": "The 2027 team control salary is $780,000; tenders and non-tenders are made on FODS, due by the non-tender deadline (Jan 12 2027). A team control or arbitration year may be added on a player's profile only to match his real-life status.",
+      "status": "manual-only",
+      "source": {
+        "source": "slack-2026-12-30",
+        "quote": "the team control contract value is $780,000",
+        "locator": "#league-announcements, Dec 30"
+      }
+    },
+    {
+      "id": "fypd-room-and-clock",
+      "summary": "The FYPD runs in FODS's draft room in straight order, with a 4-hour pick clock that freezes overnight (US); when it runs out with an empty queue the pick is skipped. The bonus pool is known after the lottery (Jan 12 2027).",
+      "status": "manual-only",
+      "source": {
+        "source": "justin-2026-12-29",
+        "quote": "It runs in the FODS draft room, with a 4-hour pick clock that freezes overnight in the US",
+        "locator": "answer 10"
+      }
+    }
+  ]
 }

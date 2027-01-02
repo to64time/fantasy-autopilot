@@ -9,6 +9,7 @@
  * Reads only: the browser refuses every POST, and only `/baseball/` pages are read (never the NBA side: Kyle, Dec 10
  * 2026, "make sure its the baseball one").
  */
+import { FODS_LOGIN_REQUIRED, noteFodsSignIn } from "./fods-session";
 import { readFileSync } from "node:fs";
 import { DEFAULT_KEEP_DAYS, pruneKinds } from "./prune";
 import {
@@ -27,7 +28,7 @@ import {
   parseTradeBlock,
   parseWaivers,
 } from "@fa/connector-fods";
-import { type Db, exceptions, raiseException, resolveException, snapshots } from "@fa/db";
+import { type Db, exceptions, raiseException, resolveException, resolveOpenExceptions, snapshots } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import {
   BASEBALL_DESK_KIND,
@@ -130,6 +131,8 @@ function windowUrl(key: string, leagueId: string): string | undefined {
       return baseballUrls.draftRoom();
     case "rule5":
       return baseballUrls.rule5(leagueId);
+    case "rule5-eligible":
+      return baseballUrls.rule5Eligible(leagueId);
     case "lottery":
       return baseballUrls.lottery(leagueId);
     default:
@@ -337,6 +340,9 @@ export async function runBaseballDesk(db: Db, deps: RunBaseballDeskDeps): Promis
   }
   const open = await db.select({ id: exceptions.id }).from(exceptions).where(and(isNull(exceptions.leagueId), eq(exceptions.kind, BASEBALL_DESK_EXCEPTION), eq(exceptions.status, "open")));
   for (const o of open) await resolveException(db, o.id, "the baseball desk read FODS again");
+  // FODS let the desk in (a kept session or a fresh FODS_COOKIE): the sign-in its hold was waiting for has happened, as
+  // a Hawks salary read that gets in says (audit BUG-027: the Gwinnett moves run waits on the hold to clear).
+  if (read.myTeam) await resolveOpenExceptions(db, "hawks", FODS_LOGIN_REQUIRED, "FODS let the baseball desk in again").catch(() => 0);
   const pruned = await pruneBaseballDesk(db, deps.now);
   const note = `${read.myTeam ? "" : "Gwinnett's roster page was not read (tried again within the morning's retry hours); "}read ${pageCount(read)} pages${rosters ? ` and ${rosters.length} rosters${carried.length ? ` (${carried.map((t) => t.team).join(", ")} kept from the last read)` : ""}` : ""}${read.missed.length ? `, ${read.missed.length} missed (${read.missed.slice(0, 3).map((m) => m.page).join(", ")}${read.missed.length > 3 ? ` and ${read.missed.length - 3} more` : ""})` : ""}; ${desk.matters.length} thing${desk.matters.length === 1 ? "" : "s"} that matter${desk.matters.length === 1 ? "s" : ""}${pushed ? ", pushed" : desk.push ? "" : ", no push"}${pushNote}${pruned ? `; pruned ${pruned} old snapshots` : ""}`;
   return { note, desk, pushed };
@@ -348,15 +354,21 @@ function pageCount(r: BaseballDeskRead): number {
 
 /**
  * A failed morning: one non-blocking exception and one push while it lasts (the next good read closes it). A sign-in
- * stop says so: the same stored login serves the Hawks' salary reads, whose own exception tells the same story.
+ * stop also opens FODS's sign-in hold, as the executors' sends do (audit Dec 27 2026, BUG-027): the desk's retries
+ * then never type a login FODS refused, and every FODS job knows to wait. Gwinnett's bids, raises and watch passes plan
+ * on the desk's read, so the push says they wait too.
  */
 export async function baseballDeskFailed(db: Db, error: unknown, deps: { notify: (p: { title: string; body: string }) => Promise<void> }): Promise<{ message: string; raised: boolean }> {
   const message = (error as Error).message ?? String(error);
   const signIn = error instanceof LoginRequiredError;
+  if (signIn) await noteFodsSignIn(db, error, { waiting: "The baseball desk's morning read (Gwinnett's bids, raises and watch passes plan on it)", read: true }).catch(() => undefined);
   const r = await raiseException(db, { kind: BASEBALL_DESK_EXCEPTION, message: `The baseball desk's FODS read stopped: ${message}`, blocks: false, dedupeOn: "The baseball desk's FODS read stopped" });
   if (r.created) {
     await deps
-      .notify({ title: "Baseball desk: the FODS read stopped", body: `${message}\n${signIn ? "FODS wants a sign-in: the stored FODS login (the same as basketball's) did not get in." : "It tries again in the next hours of the morning, then tomorrow."} Nothing else is affected.` })
+      .notify({
+        title: "Baseball desk: the FODS read stopped",
+        body: `${message}\n${signIn ? "FODS wants a sign-in: the stored FODS login (the same as basketball's) did not get in, so it is not typed again until that is cleared (the \"FODS needs a sign-in\" item on the to-do)." : "It tries again in the next hours of the morning, then tomorrow."} Until a read works, Gwinnett's bids, raises and watch passes use the last good desk read (up to 30 hours old), then wait.`,
+      })
       .catch(() => undefined);
   }
   return { message, raised: r.created };

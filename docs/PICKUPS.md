@@ -51,6 +51,8 @@ NBA side has no waivers): it never waives, drops or calls anyone up, and never u
   - The Stop button turns every verdict into a log.
   - An agency's answer on My Offers (signed, turned down, countered) is one push, once. A signing adds payroll: FODS
     bills the league fee, paid within 48 hours (CBA Pg. 6 B).
+  - Each push (the plan, the answers, the old-My-Team notice) is tried on its own, and an answer or a notice is marked
+    told only once its own push went (audit BUG-013, Dec 2026): a failed plan push no longer swallows a counter offer.
 - **Executor** (`hawks-execute`, every 15 min 9 AM-7 PM and at once on Approve): `@fa/connector-fods` `submitFaOffer`
   in a Browserless browser opened for the offer form only: reads My Offers (an open offer to him → nothing posted), the
   pool, the form (free agent, the Hawks offered, Min open, his minimum under the cap, years allowed), posts FODS's own

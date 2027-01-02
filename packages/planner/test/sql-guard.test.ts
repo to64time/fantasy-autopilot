@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { GM_DRAFT_KIND, GM_REQUEST_KIND, gmSubmitSql, type GmSession } from "../src/nba/gm-session";
 // The repo's hook on Supabase's execute_sql (audit S-01): plain JavaScript, so Claude Code can run it with no build.
 // @ts-expect-error no types for the hook file
-import { GM_HAND_OFF_KINDS, LOOKUP_TIMEOUT, bare, decide, isGmHandOff, isRead, lookupSql } from "../../../.claude/hooks/sql-guard.mjs";
+import { GM_HAND_OFF_KINDS, LOOKUP_TIMEOUT, bare, decide, decideTool, isGmHandOff, isRead, lookupSql } from "../../../.claude/hooks/sql-guard.mjs";
 
 const ask = (q: string) => expect(decide(q).permissionDecision, q).toBe("ask");
 const allow = (q: string) => expect(decide(q).permissionDecision, q).toBe("allow");
@@ -71,6 +72,37 @@ describe("the SQL guard (Kyle, Dec 21 2026: ask before a command on the live dat
     ask("select 1 /* never closed");
     ask("select 1 -- Kyle's note");
     expect(bare("select 'unclosed")).toBeUndefined();
+  });
+  it("sees a call behind a carriage-return comment, a Unicode-escaped name or a query given as text (audit Dec 27 2026, BUG-024)", () => {
+    // Each was answered "allow" before, and Postgres ran the call it hid.
+    ask("select 1 --\r, pg_terminate_backend(1234)");
+    ask("select 1 --\r, set_config(chr(114) || chr(111) || chr(108) || chr(101), chr(110), false)");
+    ask("select U&\"!0070g_terminate_backend\" UESCAPE '!' (1234)");
+    ask("select U&\"s!0065t_config\" UESCAPE '!' ('application_name', 'x', false)");
+    ask("select u&'\\0041'");
+    ask("select query_to_xml('select pg_advisory_lock(777)', true, true, '')");
+    ask("select query_to_xmlschema('select 1', true, true, '')");
+    ask("select query_to_xml_and_xmlschema('select 1', true, true, '')");
+    ask("select * from ts_stat('select to_tsvector(set_config(''application_name'',''x'',false))')");
+    ask("select ts_rewrite('a & b'::tsquery, 'select t, s from aliases')");
+    ask("select * from crosstab('select 1, 2, 3') as t(a int, b int)");
+    // A comment that ends at a newline, and a carriage return in an honest lookup, are still reads.
+    allow("select id -- the newest\r\nfrom actions");
+    allow("select id from actions -- newest first\n order by created_at desc");
+  });
+  it("guards every Supabase tool: a migration is refused, a read left alone, every other change asks (audit Dec 27 2026, BUG-045)", () => {
+    const settings = JSON.parse(readFileSync(new URL("../../../.claude/settings.json", import.meta.url), "utf8")) as { hooks: { PreToolUse: Array<{ matcher: string }> } };
+    const matcher = new RegExp(`^(?:${settings.hooks.PreToolUse[0]!.matcher})$`);
+    for (const tool of ["mcp__Supabase__execute_sql", "mcp__Supabase__apply_migration", "mcp__Supabase__reset_branch", "mcp__supabase__restore_project"]) expect(matcher.test(tool), tool).toBe(true);
+    expect(matcher.test("mcp__Slack__slack_send_message")).toBe(false);
+    expect(decideTool("mcp__Supabase__apply_migration", { name: "x", query: "select 1" })).toMatchObject({ permissionDecision: "deny", permissionDecisionReason: expect.stringContaining("Set up database") });
+    for (const tool of ["merge_branch", "reset_branch", "rebase_branch", "restore_project", "pause_project", "deploy_edge_function", "create_edge_function_secret", "run_notebook", "create_branch", "delete_branch"])
+      expect(decideTool(`mcp__Supabase__${tool}`, {})?.permissionDecision, tool).toBe("ask");
+    for (const tool of ["list_tables", "list_migrations", "get_advisors", "search_docs", "query_logs", "generate_typescript_types"]) expect(decideTool(`mcp__Supabase__${tool}`, {}), tool).toBeUndefined();
+    // execute_sql keeps its own answers, and a call with no tool name is read as one.
+    expect(decideTool("mcp__Supabase__execute_sql", { project_id: "p", query: "select 1" })).toMatchObject({ permissionDecision: "allow", updatedInput: { project_id: "p" } });
+    expect(decideTool("mcp__Supabase__execute_sql", { query: "delete from actions" })?.permissionDecision).toBe("ask");
+    expect(decideTool(undefined, undefined)?.permissionDecision).toBe("ask");
   });
   it("runs a read as a lookup: read-only, as fa_lookup, time-limited, every other field of the call kept", () => {
     const read = "select id, status from actions where league_id = 'hawks' -- newest first\norder by created_at desc limit 5";

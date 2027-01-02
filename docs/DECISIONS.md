@@ -1285,6 +1285,17 @@ Kept verbatim so nothing of the old wording is lost.
   of their test (his override of "no model change without beating the current version" for this rule): MV-c still
   scores the pick rule. `docs/TRADE-BRAINSTORM.md` → Asks capped at what the league has paid.
 
+**Dec 22** (Tue, 12:34 PM PST; the thread "Decide the Dec 31 Hawks extensions")
+- His card "Extend any Hawks player before the Dec 31 deadline?": **"Extend nobody"**. None of the eight Hawks deals
+  that can still be extended in their final season (Kuzma, Ayton, Bogdanovic, Keon Johnson, Grant Williams, Lonzo Ball,
+  Simmons, Cole Anthony) is extended; Topic's is a rookie-scale deal with its option declined, extendable only in the
+  offseason (CBA Pg. 11). Each becomes a UFA after the season with Bird rights and a cap hold, and stays an expiring
+  contract for the Jan 15 trades. The thread's numbers (the summer plan of Dec 22, on the "compete" charge): none
+  projects at the 2029-30 starter line (757 points), and a 4-year deal helps only under a year-1 salary of $4.9M
+  (Simmons) to $8.7M (Kuzma), about half the going rate; Kuzma's agent said on Dec 3 that about 4 years / $69M was too
+  low. The other option was agent quotes on Ayton and Grant Williams first. Nothing in the code changes: the contracts
+  board already says "no extension" for each, and its Dec 31 to-do rows close after the date.
+
 **Dec 22** (Tue, about 4:50-7:10 PM PST; the thread "Start something new with Kyle": the second full audit)
 - A full read-only audit in two stages (his message): stage 1 writes `AUDIT.md` and stops; stage 2 fixes "only what I
   approved, one batch at a time, on a new branch, one commit per finding with the ID in the message", never tests
@@ -1376,6 +1387,9 @@ Kept verbatim so nothing of the old wording is lost.
   standard Linux machines are free here". For the deploys: they use none of the 2,000 minutes while it stays public, and
   no longer wait for Jan 1 (the first public-repo run, CI run 52167257711 at 12:30 PM PST, went through and passed with
   December's minutes spent); the 2-minute and 1,600 figures apply only if it is private again.
+- 12:58 PM PST, his card **"Merge and deploy main once"** on "Merge PR 309 so merges that change the jobs deploy by
+  themselves?" (over "Merge it now" and "Wait"): PR 309 merged (main 8bafa20) and Deploy jobs run once by hand, which put
+  20261227.1 live at 1:00 PM PST from GitHub (PRs 308 and 310 with it), no PC.
 
 **Dec 27** (Sun, 12:17 PM PST; the thread "Turn pull request tests back on")
 - "This repo is public since Dec 27 2026, so GitHub's standard Linux machines are free here. Turn the tests back on for
@@ -1388,3 +1402,104 @@ Kept verbatim so nothing of the old wording is lost.
   this repo's runs are free while it is public and asks no session to stop. Replaces, while the repo is public, Dec 10's
   "no CI on pull requests". `.github/workflows/ci.yml`; CLAUDE.md → Hard rules 8 and Commands → CI;
   `docs/RULES-IN-DETAIL.md` → Commands → CI.
+
+**Dec 27** (Sun, about 1:15 PM PST; the project chat, then the thread "Scout the other Hawks league GMs")
+- After "what more can we build", his pick "Hawks GM scouting reports" on "What should I build next?" ("One page per
+  owner: what they buy, what they turn down and what they need, used to aim your trade pitches"). Built as facts over
+  stored reads, no new model: the reports nudge the trade agent's order a little and add one line to each pitch's push;
+  prices and the Approve on every pitch are unchanged. The reports hold owners' words from Slack, so they live only in
+  the database (`hawks-scouting`) and behind the site's sign-in, never in the repository. `docs/GM-SCOUTING.md`.
+
+**Dec 28** (Mon, 5:03 PM PST; the project chat, then the thread "Fix the first audit bugs")
+- "ok did all the fixes get done", then **"fix it all pleaase"**: the Dec 27 audit's fixes are made, section 6's batches
+  over four threads (`audit/AUDIT-2026-12-27.md` in the project files). The section 5 questions he has not answered one
+  by one are built on the audit's recommended option (the coordinator told him so; he can pick another). In this
+  thread: **BUG-025 (a)**, other owners' and the commissioner's DM lines in the current public files are summarized in
+  place with their locators kept, history left as he decided Dec 27; **BUG-028 (a)**, when Apple drops the last phone a
+  to-do item stays open and one Slack push says so, until a phone signs up again.
+- In the thread "Fix Hawks trade and lineup bugs" (batches 2 and 3): **BUG-005 (a)**, a plain reply to an open offer is
+  refused unless it plainly declines or defers; **BUG-015 (a)**, an edited offer or DM is pushed again as "Edited:";
+  **BUG-021 (a)**, a same-day refresh drafts no pitch; **BUG-038 (b)**, the executor sends the moves whose tip-off is
+  ahead and lets Fantrax's preview decide; **BUG-046 (a)**, an approved lineup never saved is told before the first
+  tip-off. `docs/RULES-IN-DETAIL.md` → Hawks, `docs/SLACK-INTEL.md`, `docs/GM-SESSION.md`.
+- 5:07 PM PST, on BUG-054 (Boston, the Lakers and Portland have two Slack members each): "it doesnt matter who runs
+  them you can just day hi and team name". Read as: a pitch to a co-owned team does not wait for an owner's name; it
+  goes to whichever of the two he DMed last (either one when neither), and opens with "Hi" and the team's name. It still
+  waits for his Approve. Replaces the audit's recommended option (b), "nowhere until Kyle names one owner".
+  `apps/worker/src/lib/pitch-send.ts` `pitchRoute`, `greetTeam`; Ask Memphis: `@fa/planner` `commissionerRoute`.
+- 9:54 PM PST, his card **"Merge all the fixes"** ("Merge all the audit fixes now and put them live?"): PRs 316, 317,
+  318, 319 and this thread's follow-up are merged, each only once its checks pass, one at a time so no two deploys
+  overlap; the merges that change the jobs put them live by themselves.
+- The same "fix it all pleaase", in the thread "Fix Gwinnett in-season bugs": the Gwinnett in-season batch (batch 4)
+  takes three of the recommended options, each easy to change:
+  - BUG-042 (question 8, option a): **call-ups wait for Opening Day's rosters.** The spring mornings (Mar 17-23) only say
+    who would come up, in one push when the list changes; the first season morning proposes them, each on his Approve.
+    `docs/BASEBALL-SPRING.md` → The call-ups in the autopilot.
+  - BUG-052 (question 12, option a): **a two-way player counts as a hitter only** (FODS lists him at UT; no starter's
+    value on his start days). `docs/BASEBALL-LINEUPS.md` → The lineup.
+  - BUG-032 (question 6, option a): **the site shows Gwinnett's lineups as "Approve (until the ruleset is accepted and a
+    game-day page is captured)"**, not a green Auto, on the Autopilot page and in the Lineup card before the first run;
+    his Dec 11 card's Auto stays the tier once both holds are gone. `docs/BASEBALL-LINEUPS.md` (top).
+- The same "fix it all pleaase", in the thread "Fix Hawks offseason and HypeSeason bugs": batches 6 (the Hawks' 2027
+  offseason) and 7 (HypeSeason's next season) take three of the recommended options, each easy to change:
+  - BUG-047 (question 11, option a): **from July 1 the Hawks' jobs plan the new season**, with an empty schedule, box
+    scores, injury file and depth charts while none of its games has tipped off and its files are not out, and last
+    season's rosters standing in; the plan's text says so. `apps/worker/src/lib/hawks.ts` `loadHawksSources`.
+  - BUG-044 (question 9, option a): **a newer plan's HypeSeason lineup closes the week's older lineup still waiting on
+    him**, as the Hawks and the NFL auto path already do; never one he built or answered himself, never an approved one.
+    `docs/RULES-IN-DETAIL.md` → HypeSeason.
+  - BUG-068 (question 14, option a): **an Unpause after 4 AM books that day's runs**: within 15 minutes the planner runs
+    again for a league it skipped as paused that morning. `docs/RULES-IN-DETAIL.md` → HypeSeason.
+  - Settled from the CBA without him (the audit's note): the sign-and-trade check's "over the first apron" means above
+    $209,015,000 (the Salary Bands table starts Tax Apron #1 at $209,015,001), so a payroll of exactly that is under it
+    (BUG-010).
+
+## January 2027
+
+**Jan 1** (Fri, 4:49-4:50 PM PST; the thread "Catch up on Slack and Justin's answers")
+- His card **"Don't send"** ("Send Justin the follow-up above from your Slack?"): Justin answered questions 1-13 on Dec
+  29 and left 14-18 (the money follow-ups) and the fielding-points link open; no follow-up goes to him. Not offered again
+  unless Kyle asks. The release of Woodruff, Cortes and Winker stays his call (Dec 21's "wait to hear from Justin" is
+  not resolved by an answer): `docs/HANDOFF.md` → Waiting on Kyle.
+- His card **"Yes, reprice those three first"** ("Count the draft picks a QO signing costs before bidding on King,
+  Sale, Arozarena?"): the three got QOs on Dec 31, so signing one costs a taxpayer its 2nd and 5th picks and $1M ISBP, a
+  second its 3rd and 6th (`leagues/baseball/cba/aaa-cba.txt`, the QO table). Their asks lapse, and the bid plan counts
+  what a QO signing costs before free agency opens Jan 21
+  (`mlb/src/fa_mlb/bids.py`, `leagues/baseball/offseason-2027.json` `qualifyingOffer.signing` and `bidStrategy.qoCost`;
+  `docs/BASEBALL-FA-BIDS.md` → Qualifying offers). Bohm's ask is unaffected.
+- 5:53 PM PST, his card **"Sale only"** on "Which qualifying-offer players should Gwinnett still bid on?" (the thread
+  "Plan Gwinnett's free-agent bids"; the picks counted at the draft board's full value, none of the three worth his
+  price alone): Sale keeps his 2-year $14.74M ask and the cost of his QO (the 2nd and 5th round picks and $1M of pool
+  money) is Kyle's (`bidStrategy.qoCost.kept`); Arozarena and King leave the list (`bidStrategy.skip`, out of `must`);
+  Luzardo moves up from backup, asked now. The other rows keep the prices he approved (`--only`).
+- 6:14 PM PST, his card **"Merge once CI passes"** on "Merge the 'Sale only' bid list (PR 327) now?": merged 6:29 PM
+  PST (main fabc6bc), live as Trigger.dev 20270102.3 at 6:30 PM PST.
+- 7:08 PM PST, his card **"Add Bryan Abreu"** on "Use the $3.26M left on Gwinnett's bid list for a cheap reliever?":
+  with Nick Martinez counted as an SP only (Justin's answer 4, `bidStrategy.pitcherRoles`) two relief slots were empty;
+  Abreu (RP) joins the list eighth at 5 years, $2.58M (walk-away $3.36M), opening on "answer" (`must`, `--only`).
+
+**Jan 1** (Fri, 5:53 PM PST; the thread "Find Gwinnett's next trades")
+- On the card "Merge the new Gwinnett offer sheet built on Justin's cover answer?": **"Merge it"**. The commissioner
+  (Justin), Slack DM to Kyle, Dec 29 2026: covered salary counts for the current season only; future years can't be
+  covered. The trade finder now holds a cover for 2027 only (`offseason-2027.json` `trades.rules.coverSeasons` 1), and
+  the trade agent pitches from the sheet of 2027-01-02 (seven gets, stops Jan 23), each pitch still on his Approve
+  (PR 325, `docs/BASEBALL-TRADES.md` → Rerun on the commissioner's cover answer).
+- The same evening (9:07 PM PST), on the card "Swap in the refreshed Gwinnett offer sheet, now with Martinez counted
+  as a starter?": **"Merge it"**. The sheet is rerun on PR 331's pitcher roles: six gets, Max Meyer from Tacoma out
+  (PR 332).
+
+**Jan 1** (Fri, 8:27 PM and 8:35 PM PST; the thread "Plan Gwinnett's Rule V draft")
+- His tap **"Gwinnett Rule V draft plan"** on the coordinator's list: "Shows who you could lose, who deserves a 40-man
+  spot, and the best players to take from other teams. Protect and pick calls stay yours." Built as a read-only plan
+  (`docs/BASEBALL-RULE5.md`, `leagues/baseball/rule5.json`): it names who to protect and who to take; Kyle makes both
+  moves on FODS. Justin's Jan 1 "don't protect anyone yet" stands in the plan until he opens protection. No message to
+  Justin about the rules (his Jan 1 "Don't send" stands): each rule says whether Justin posted it.
+- His card **"Read it now"** ("Read FODS's Rule V eligible list now with one cloud read?"): one `fods-page` read request
+  for `/baseball/rule5/eligible`. From then the desk reads the list each morning (the window `rule5-eligible`).
+- The same evening (9:29 PM PST), on the coordinator's post of the plan: **"merge"** (PR 333).
+
+**Jan 1** (Fri, 9:55 PM PST; the project chat, on the coordinator's post naming PR 314 under "Also open")
+- **"merge all"**: PR 314 (the GMs' scouting reports) is merged once its checks pass on main of that evening; it deploys
+  itself. Read with it (the coordinator's reading): the three older notes-only pull requests still open, 289, 313 and
+  307, each brought up to date and merged one at a time after 314, main's newer text kept where they clash; one that
+  changes running code stays open. Dependabot's 283 and 322 are not read as covered.

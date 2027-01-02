@@ -60,7 +60,7 @@ try {
         name: l.id === "hypeseason" ? "HypeSeason" : l.id === "hawks" ? "Atlanta Hawks (The Dynasty Association)" : l.id === "gwinnett" ? "Gwinnett Stripers (Moneyball Dynasty AAA)" : l.id,
         sport: l.sport ?? "nfl",
         platform: l.platform ?? (l.id === "hypeseason" ? "yahoo" : "manual"),
-        platformLeagueId: l.platformLeagueId ?? (l.id === "hypeseason" ? "751011" : null),
+        platformLeagueId: l.platformLeagueId ?? null,
         platformTeamId: l.platformTeamId ?? String(l.myTeam),
         settings: { strategy: "compete", automation: { set_lineup: "observe" } },
       })
@@ -69,7 +69,7 @@ try {
       // printed "ready" (audit, Dec 1 2026).
       .onConflictDoUpdate({
         target: leagues.id,
-        set: { sport: l.sport ?? "nfl", platform: l.platform ?? (l.id === "hypeseason" ? "yahoo" : "manual"), platformLeagueId: l.platformLeagueId ?? (l.id === "hypeseason" ? "751011" : null), platformTeamId: l.platformTeamId ?? String(l.myTeam) },
+        set: { sport: l.sport ?? "nfl", platform: l.platform ?? (l.id === "hypeseason" ? "yahoo" : "manual"), platformLeagueId: l.platformLeagueId ?? null, platformTeamId: l.platformTeamId ?? String(l.myTeam) },
       });
     console.log(`league ${l.id} ready`);
     const reg = await seedRegistry(db, l, { overwrite: registryFromFile });

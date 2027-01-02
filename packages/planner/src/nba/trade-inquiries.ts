@@ -9,7 +9,7 @@
  *
  * - **Which posts**: another owner's DM or group DM with Kyle (never a channel: Kyle's "DMs only"), not an offer (an
  *   offer has both sides: `detectTradeOffers`), that names at least one Hawks player (`readOffer`'s one-sided reading on
- *   the two rosters: "Interested in precious", "Maybe Achiuwa or Poole") in a sentence that asks ("interested",
+ *   the two rosters: a first name alone after "interested in", "Maybe Achiuwa or Poole") in a sentence that asks ("interested",
  *   "lemme know", "what would it take"…; `ASKING`) and does not say no ("not interested in Poole anymore"). Kyle's own
  *   first name is never a player's ("Kyle what would it take…" is not Kyle Kuzma).
  * - **Theirs**: the poster's later posts in the same conversation, up to a day and before their next inquiry or offer

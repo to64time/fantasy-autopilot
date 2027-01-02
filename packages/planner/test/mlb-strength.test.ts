@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { BaseballRosterPlayer } from "../src/mlb/desk";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { HIT_SLOTS, type MlbValuesFile, RP_SLOTS, SP_SLOTS, bestLineup, bestPar, hitterPar, hungarian, leagueFarms, leagueStrength, onTeamIn, playerNameKey, teamStrength, valueOf } from "../src/mlb/strength";
+import { HIT_SLOTS, type MlbValuesFile, RP_SLOTS, SP_SLOTS, bestLineup, bestPar, hitterPar, hungarian, leagueFarms, leagueStrength, onTeamIn, playerNameKey, teamStrength, valueOf, withPitcherRoles } from "../src/mlb/strength";
 
 const REPL = { C: 1.7, "1B": 1.8, "2B": 1.9, SS: 1.9, "3B": 2.0, OF: 2.0, UT: 2.0, SP: 8.3, RP: 1.9 };
 
@@ -84,6 +84,25 @@ describe("the lineup", () => {
     // The two starters left over cannot relieve (SP only); a pitcher tagged RP or with no tag can.
     expect(lu.starters.filter((s) => s.slot === "RP").map((s) => s.name).sort()).toEqual(["Generic", "Swing"]);
     expect(lu.pitch).toBeCloseTo(100 + 99 + 98 + 97 + 96 + 95 + 30 + 20);
+  });
+
+  it("holds a pitcher the league counts as a starter to the SP slots (Justin's answer 4: an SP or an RP, never both)", () => {
+    const file = (players: MlbValuesFile["players"], freeAgents?: MlbValuesFile["freeAgents"]): MlbValuesFile => ({ season: 2027, modelDate: "2026-12-24", model: "test", sources: {}, replacement: REPL, players, ...(freeAgents ? { freeAgents } : {}) });
+    // Six starters better than him and one open relief slot: listed RP,SP he relieves; held to SP he sits.
+    const sp = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`s${i}`, { name: `SP${i}`, elig: ["SP"], pitchPar: 100 - i }]));
+    const values = file({ ...sp, m: { name: "Nick Martinez", elig: ["RP", "SP"], pitchPar: 32.8 } }, { "sean newcomb": { name: "Sean Newcomb", elig: ["RP", "SP"], pitchPar: 52.6 } });
+    const lineup = (v: MlbValuesFile) => bestLineup(Object.entries(v.players).map(([id, value]) => ({ id, value })), REPL);
+    expect(lineup(values).starters.find((s) => s.name === "Nick Martinez")?.slot).toBe("RP");
+    const held = withPitcherRoles(values, [{ player: "Nick Martinez", role: "SP" }]);
+    expect(held.players.m!.elig).toEqual(["SP"]);
+    expect(held.players.m!.pitchPar).toBe(32.8);
+    expect(lineup(held).starters.some((s) => s.name === "Nick Martinez")).toBe(false);
+    expect(lineup(held).pitch).toBeCloseTo(lineup(values).pitch - 32.8);
+    // Matched by name, free agents too; a pitcher not named keeps FODS's list; the input is untouched.
+    expect(withPitcherRoles(values, [{ player: "Seán Newcomb", role: "RP" }]).freeAgents!["sean newcomb"]!.elig).toEqual(["RP"]);
+    expect(held.freeAgents!["sean newcomb"]!.elig).toEqual(["RP", "SP"]);
+    expect(values.players.m!.elig).toEqual(["RP", "SP"]);
+    expect(withPitcherRoles(values, [])).toBe(values);
   });
 });
 

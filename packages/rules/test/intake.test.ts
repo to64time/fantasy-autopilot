@@ -12,7 +12,13 @@ const text = (p: string) => readFileSync(new URL(p, root), "utf8");
 const kyleText = text("leagues/baseball/sources/kyle-2026-12-08.txt");
 const slackText = text("leagues/baseball/sources/slack-2026-12-09.txt");
 const texts = (...more: Array<[string, string]>) => new Map<string, string>([["kyle-2026-12-08", kyleText], ["slack-2026-12-09", slackText], ...more]);
-const allTexts = () => texts(["aaa-cba", text("leagues/baseball/cba/aaa-cba.txt")], ["fods-2026-12-10", text("leagues/baseball/sources/fods-2026-12-10.txt")]);
+const allTexts = () =>
+  texts(
+    ["aaa-cba", text("leagues/baseball/cba/aaa-cba.txt")],
+    ["fods-2026-12-10", text("leagues/baseball/sources/fods-2026-12-10.txt")],
+    ["justin-2026-12-29", text("leagues/baseball/sources/justin-2026-12-29.txt")],
+    ["slack-2026-12-30", text("leagues/baseball/sources/slack-2026-12-30.txt")],
+  );
 
 describe("quotes", () => {
   it("matches across curly quotes, dashes, case and line breaks", () => {
@@ -44,8 +50,11 @@ describe("quotes", () => {
       ["fods-2026-12-10", text("leagues/baseball/sources/fods-2026-12-10.txt")],
       ["kyle-2026-12-08", text("leagues/baseball/sources/kyle-2026-12-08.txt")],
       ["slack-2026-12-09", text("leagues/baseball/sources/slack-2026-12-09.txt")],
+      ["justin-2026-12-29", text("leagues/baseball/sources/justin-2026-12-29.txt")],
+      ["slack-2026-12-30", text("leagues/baseball/sources/slack-2026-12-30.txt")],
     ]));
     expect(baseball.checked).toBeGreaterThan(0);
+    expect(baseball.unchecked).toBe(0);
     listing.baseball = baseball.notVerbatim.map((q) => `${q.at}: ${q.quote}`);
     // The listing: a quote that is not verbatim shows here by its place in the file. The Hawks' one paraphrase
     // (provision matchup-tiebreakers) now marks its cuts with an ellipsis.
@@ -71,20 +80,28 @@ describe("the MLB intake", () => {
     expect(promoteIntake(template).ruleset).toBeUndefined();
   });
 
-  it("the baseball league's answers cite the AAA CBA, FODS's pages, Kyle's words and the Slack, found word for word", () => {
+  it("the baseball league's answers cite the AAA CBA, FODS's pages, Kyle's words, the Slack and the commissioner's answers, found word for word", () => {
     const r = checkIntake(baseball, allTexts());
     expect(r.ok).toBe(true);
     expect(r.issues).toEqual([]);
-    expect(r.quotes).toEqual({ checked: 83, found: 83, unchecked: 0 });
+    expect(r.quotes).toEqual({ checked: 90, found: 90, unchecked: 0 });
     expect(r.blocking).toEqual([]);
     const answered = Object.fromEntries(baseball.fields.filter((f) => f.status === "answered").map((f) => [f.id, f.answer]));
     expect(answered).toMatchObject({ "league.platform": "fods", "league.teams": 30, "league.season": 2027, "scoring.type": "points", "roster.bench": 11, "roster.minors": 100, "lineup.cadence": "daily", "trades.review": "commissioner", "contracts.capType": "luxury-tax-only" });
-    expect(answered["roster.starters"]).toHaveLength(9);
-    // The scoring is known line by line; the one doubt is whether an intentional walk also scores as a walk.
+    // The CBA's 9 kinds of slot stay the best reading while the commissioner's 1-SP rotation (Dec 29 2026) waits on
+    // his tutorial: a doubt, not settled.
+    const starters = baseball.fields.find((f) => f.id === "roster.starters")!;
+    expect(starters.status).toBe("doubt");
+    expect(starters.answer).toHaveLength(9);
+    // The commissioner settled the fees (Dec 29 2026) and FODS's calendar gives the 2027 dates.
+    expect(answered["contracts.fees"]).toContain("about $100");
+    expect(answered["calendar.keyDates"]).toContain("2027-03-24: Opening Day");
+    // The scoring is known line by line; an intentional walk scores 1.5 (the commissioner); the doubt left is the fielding points.
     const scoring = baseball.fields.find((f) => f.id === "scoring.rules")!;
     expect(scoring.status).toBe("doubt");
+    expect(scoring.commissionerQuestion).toContain("fielding");
     expect((scoring.answer as { rules: Array<{ stat: string; points: number }> }).rules.find((x) => x.stat === "p_qs")?.points).toBe(7);
-    expect(r.forCommissioner.map((q) => q.id).sort()).toEqual(["contracts.fees", "league.firstDay", "lineup.lock", "scoring.rules", "takeover.terms", "trades.deadline"]);
+    expect(r.forCommissioner.map((q) => q.id).sort()).toEqual(["league.firstDay", "lineup.lock", "roster.starters", "scoring.rules", "takeover.terms", "trades.deadline"]);
     expect(baseball.fields.map((f) => f.id)).toEqual(template.fields.map((f) => f.id));
   });
 
@@ -100,11 +117,17 @@ describe("the MLB intake", () => {
     expect(res.ruleset).toEqual(requireRuleset(read("leagues/baseball/ruleset.v1.json")));
     expect(loadRuleset(res.ruleset!).ok).toBe(true);
     expect(res.ruleset!.provisions.map((p) => [p.id, p.status])).toEqual([
+      ["cba-out-of-date", "ask-commissioner"],
+      ["pitcher-single-role", "manual-only"],
+      ["trade-cover-current-season", "manual-only"],
+      ["fa-bid-years", "manual-only"],
+      ["tc-salary-2027", "manual-only"],
+      ["fypd-room-and-clock", "manual-only"],
       ["intake-league-firstDay", "ask-commissioner"],
       ["intake-scoring-rules", "disputed"],
+      ["intake-roster-starters", "disputed"],
       ["intake-lineup-lock", "disputed"],
       ["intake-trades-deadline", "ask-commissioner"],
-      ["intake-contracts-fees", "disputed"],
       ["intake-takeover-terms", "disputed"],
     ]);
   });

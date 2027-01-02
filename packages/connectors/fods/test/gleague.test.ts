@@ -10,6 +10,7 @@ import {
   assertAllowedWrite,
   ForbiddenWriteError,
   GLEAGUE_BID_URL,
+  findRow,
   gleagueFaUrl,
   guarded,
   HAWKS_TEAM_ID,
@@ -140,13 +141,40 @@ describe("placeGleagueBid", () => {
   });
 
   it("posts nothing when the budget table is missing or a cell is not dollars (audit B-27)", async () => {
-    for (const page of [lawal.replace("Your G-League Budget", "Your Budget"), lawal.replace(/(Your G-League Budget[\s\S]*?<tbody>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>\s*<td[^>]*>)[\s\S]*?(<\/td>)/, "$1n/a$2")]) {
+    // A missing budget section is a page that changed (audit BUG-043): the bid fails with that reason, nothing posted.
+    const renamed = lawal.replace("Your G-League Budget", "Your Budget");
+    expect(() => parseGleagueFaPage(renamed)).toThrow(/no "Your G-League Budget" section/);
+    const rb = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: renamed });
+    expect(await placeGleagueBid(rb, { ...bid, name: "Tobi Lawal", amount: 1_000 })).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/the page changed.*nothing was posted/) });
+    expect(rb.posts).toEqual([]);
+    for (const page of [lawal.replace(/(Your G-League Budget[\s\S]*?<tbody>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<\/td>\s*<td[^>]*>)[\s\S]*?(<\/td>)/, "$1n/a$2")]) {
       expect(parseGleagueFaPage(page).budget).toBeUndefined();
       const b = new RecordedBrowser({ [gleagueFaUrl("Tobi Lawal")]: page });
       const r = await placeGleagueBid(b, { ...bid, name: "Tobi Lawal", amount: 1_000 });
       expect(b.posts).toEqual([]);
       expect(r).toMatchObject({ outcome: "failed", posted: false, reason: expect.stringMatching(/budget table could not be read/) });
     }
+  });
+
+  it("a renamed badge or section is a page that changed, never \"closed\" or \"no live auctions\" (audit BUG-043)", () => {
+    const p = parseGleagueFaPage(live);
+    expect(p.periodOpen).toBe(true);
+    expect(p.live.length).toBeGreaterThan(0);
+    expect(() => parseGleagueFaPage(live.replace(/PERIOD OPEN/g, "AUCTIONS LIVE"))).toThrow(/no PERIOD OPEN or PERIOD CLOSED badge/);
+    expect(() => parseGleagueFaPage(live.replace(/Live Auctions/g, "Open Auctions").replace(/Eligible Players/g, "Free Agents"))).toThrow(/neither a "Live Auctions" nor an "Eligible Players" section/);
+    // One section renamed and the other there still reads (a search page may show only one).
+    expect(parseGleagueFaPage(live.replace(/Eligible Players/g, "Free Agents")).live).toEqual(p.live);
+    // Closed is read only from FODS's own words, and a closed page need not show the auctions.
+    const closed = parseGleagueFaPage(live.replace(/PERIOD OPEN/g, "PERIOD CLOSED").replace(/Live Auctions/g, "x").replace(/Eligible Players/g, "y"));
+    expect(closed).toMatchObject({ periodOpen: false, live: [], eligible: [] });
+  });
+
+  it("a known FODS id that is not on the page finds no row, never a namesake's (audit BUG-050)", () => {
+    const p = parseGleagueFaPage(live);
+    const row = p.live[0]!;
+    expect(findRow(p, { id: row.id, name: row.name })?.row.id).toBe(row.id);
+    expect(findRow(p, { name: row.name })?.row.id).toBe(row.id);
+    expect(findRow(p, { id: "00000000-0000-4000-8000-000000000000", name: row.name })).toBeUndefined();
   });
 
   it("reads a cell's dollars whole: a minus sign counts, a K or M suffix or a word leaves it unread (audit H-07)", async () => {

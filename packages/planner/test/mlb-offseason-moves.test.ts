@@ -7,7 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type LedgerBid, type MarketEntry, type OffseasonMovesPlan, type OffseasonState, bidsOut, commitmentText, offseasonMovesPush, payrollWithBid, planOffseasonMoves, validateOffseasonMovesPlan } from "../src/mlb/offseason-moves";
+import { type LedgerBid, type MarketEntry, type OffseasonMovesPlan, type OffseasonState, bidsOut, commitmentText, offseasonMovesPush, payrollWithBid, planOffseasonMoves, tenderDeadlineFrom, tenderNotice, tenderPush, validateOffseasonMovesPlan } from "../src/mlb/offseason-moves";
 
 const raw = JSON.parse(readFileSync(new URL("../../../fixtures/baseball/offseason-moves-2026-12-11.json", import.meta.url), "utf8"));
 const live = JSON.parse(readFileSync(new URL("../../../leagues/baseball/offseason-moves.json", import.meta.url), "utf8"));
@@ -163,9 +163,12 @@ describe("planOffseasonMoves", () => {
     expect(planOffseasonMoves(decided({ amount: 14_510_000 }), state()).restructure).toBeUndefined();
   });
 
-  it("sees the tender window open when FODS's team-control page lists his players", () => {
-    const o = planOffseasonMoves(plan, state({ teamControlText: "Team Control AAA · 2027 DL Hall TC Accept Non-tender Landen Roupp TC Accept Non-tender" }));
-    expect(o.tenders.open).toBe(true);
+  it("sees the tender window open only once FODS's team-control page shows the TC salary and lists his players", () => {
+    // Dec 12 2026: the rollover listed his TC players while the TC salary was not set. Not open (that morning spent the old once-a-season push).
+    const listed = planOffseasonMoves(plan, state({ teamControlText: "Team Control AAA · 2027 The commissioner hasn't set the 2027 TC salary yet. Non-tenders still work. DL Hall TC Accept Non-tender Landen Roupp TC Accept Non-tender" }));
+    expect(listed.tenders).toMatchObject({ open: false, listed: true, remind: false, pending: [] });
+    const o = planOffseasonMoves(plan, state({ teamControlText: "Team Control AAA · 2027 2027 TC salary: $780,000 DL Hall TC Accept Non-tender Landen Roupp TC Accept Non-tender" }));
+    expect(o.tenders).toMatchObject({ open: true, salary: 780_000 });
     expect(o.tenders.lines[0]).toBe("Tender (7): Jackson Holliday, DL Hall, Landen Roupp, Nick Sogard, Nasim Nunez, Nick Loftin, Ronel Blanco");
   });
 });
@@ -322,6 +325,24 @@ describe("after an auction is over (audit D-05)", () => {
     expect(blind.waiting.find((w) => w.player === "Randy Arozarena")).toMatchObject({ why: "not a free agent in AAA on FODS yet", holds: 18_270_000 });
   });
 
+  it("a target his page shows won by Gwinnett, not yet on the desk read's roster, holds his price (audit BUG-001)", () => {
+    // Arozarena's auction closed after the desk read: his page shows Gwinnett, the roster (and its Total Payroll) does
+    // not carry him yet. His confirmed $18.27M counts until a desk read lists him with a salary.
+    const market = allFound().map((m) => (m.player === "Randy Arozarena" ? { player: m.player, found: false, fantasyTeam: "Gwinnett Stripers" } : m));
+    const bids = [row("Randy Arozarena", "confirmed", 18_270_000)];
+    expect([...bidsOut(plan, { now: NOW, contracts, bids, market })]).toEqual([["randyarozarena", 18_270_000]]);
+    const o = planOffseasonMoves(plan, state({ payroll: after, market, bids }));
+    expect(o.waiting.find((w) => w.player === "Randy Arozarena")).toEqual({ player: "Randy Arozarena", why: "signed with Gwinnett Stripers; held at $18.27M a year until FODS's roster page carries his salary", holds: 18_270_000 });
+    // The same morning with his salary on the roster page (and in the payroll): counted once, by FODS.
+    const listed = planOffseasonMoves(plan, state({ payroll: after + 18_270_000, contracts: { ...contracts, randyarozarena: { "2027": 18_270_000 } }, market, bids }));
+    expect(listed.bids.map((b) => [b.player, b.aav])).toEqual(o.bids.map((b) => [b.player, b.aav]));
+    // A bid made by hand on FODS (no ledger row): the plan's price.
+    const byHand = plan.bids.find((b) => b.player === "Randy Arozarena")!.aav;
+    expect(bidsOut(plan, { now: NOW, contracts, bids: [], market }).get("randyarozarena")).toBe(byHand);
+    // Won by another team: nothing held.
+    expect(bidsOut(plan, { now: NOW, contracts, bids, market: [{ player: "Randy Arozarena", found: false, fantasyTeam: "Durham Bulls" }] }).size).toBe(0);
+  });
+
   it("a confirmed bid on a player now on Gwinnett's roster page is not counted again", () => {
     const won = { ...contracts, randyarozarena: { "2027": 18_270_000 } };
     expect(bidsOut(plan, { now: NOW, contracts: won, bids: [row("Randy Arozarena", "confirmed", 18_270_000)], market: [{ player: "Randy Arozarena", found: false }] }).size).toBe(0);
@@ -392,5 +413,61 @@ describe("a bid's whole commitment (audit D-28)", () => {
     expect(commitmentText(5, 2_030_000)).toBe("$10.15M in all");
     expect(commitmentText(5, 2_400_000)).toBe("$12.00M in all");
     expect(commitmentText(1, 760_000)).toBe("$0.76M in all");
+  });
+});
+
+describe("the tenders as FODS holds them (the window of Dec 30 2026, the Jan 12 2027 deadline)", () => {
+  // The live plan's calls and FODS's Team Control page as the desk read it Jan 1 2027: 16 TC players, the 2027 TC
+  // salary $780,000; Holliday and Blanco are in arbitration years on FODS (ARB1), so they are not on that page.
+  const p = validateOffseasonMovesPlan(live);
+  const page = ["Hunter Bigge", "Sawyer Gipson-Long", "DL Hall", "Kyle Hurt", "Jahmai Jones", "Alex Lange", "Nick Loftin", "Jake Mangum", "Nasim Nunez", "Eric Orze", "Pedro Pages", "Landen Roupp", "Anthony Seigler", "Nick Sogard", "Eric Wagaman", "Jared Young"];
+  const text = "Team Control AAA · 2027 2027 TC salary: $780,000 Gwinnett Stripers · 16";
+  const arb = { jacksonholliday: { "2027": "ARB1" }, ronelblanco: { "2027": "ARB1" } };
+  const calendars = [{ year: 2027, dates: [{ date: "Tue, Jan 12", event: "Draft Lottery" }, { date: "Tue, Jan 12", event: "Non-Tender Deadline for Team Control" }, { date: "Fri, Jan 15", event: "Rule V Draft" }] }, { year: 2028, dates: [] }];
+
+  it("reads the deadline from FODS's calendar, and the plan carries the same day", () => {
+    expect(tenderDeadlineFrom(calendars, 2027)).toBe("2027-01-12");
+    expect(tenderDeadlineFrom(calendars, 2028)).toBeUndefined();
+    expect(p.tenders.deadline).toBe("2027-01-12");
+  });
+
+  it("splits the calls by what FODS holds: 9 tenders and 7 non-tenders on the page, Holliday and Blanco off it", () => {
+    const t = tenderNotice(p, text, { day: "2027-01-02", players: page, contracts: arb, deadline: "2027-01-12" });
+    expect(t).toMatchObject({ open: true, salary: 780_000, deadline: "2027-01-12", remind: false });
+    expect(t.pending).toHaveLength(16);
+    expect(t.lines[0]).toBe("Tender (9): DL Hall, Landen Roupp, Nick Sogard, Nasim Nunez, Nick Loftin, Pedro Pages, Alex Lange, Jake Mangum, Jared Young");
+    expect(t.lines[1]).toBe("Non-tender (7): Eric Wagaman, Jahmai Jones, Kyle Hurt, Hunter Bigge, Eric Orze, Anthony Seigler, Sawyer Gipson-Long");
+    expect(t.lines).toContain("Accept arbitration when the real-life figure comes in, not on the Team Control page (2): Jackson Holliday, Ronel Blanco");
+    expect(t.lines.some((l) => /not in the plan/.test(l))).toBe(false);
+    const push = tenderPush(t, "open");
+    expect(push.title).toBe("Gwinnett: tenders are open on FODS (TC salary $780,000), deadline Tue Jan 12");
+    expect(push.body).toMatch(/^Tender \(9\): DL Hall/);
+  });
+
+  it("reminds from 3 days before the deadline while FODS still lists calls, never after it", () => {
+    const at = (day: string, players = page) => tenderNotice(p, text, { day, players, contracts: arb, deadline: "2027-01-12" });
+    expect(at("2027-01-08").remind).toBe(false);
+    expect(at("2027-01-09").remind).toBe(true);
+    expect(at("2027-01-12").remind).toBe(true);
+    expect(at("2027-01-13").remind).toBe(false);
+    // Kyle sent all but Pages and Wagaman: only those two are left, and the rest read as done.
+    const left = at("2027-01-10", ["Pedro Pages", "Eric Wagaman"]);
+    expect(left.pending).toEqual(["Pedro Pages", "Eric Wagaman"]);
+    expect(left.lines).toContain("Already off FODS's Team Control page (14): DL Hall, Landen Roupp, Nick Sogard, Nasim Nunez, Nick Loftin, Alex Lange, Jake Mangum, Jared Young, Jahmai Jones, Kyle Hurt, Hunter Bigge, Eric Orze, Anthony Seigler, Sawyer Gipson-Long");
+    const push = tenderPush(left, "remind");
+    expect(push.title).toBe("Gwinnett: 2 tender calls still open on FODS, deadline Tue Jan 12");
+    expect(push.body).toBe("FODS still lists them on the Team Control page:\nTender (1): Pedro Pages\nNon-tender (1): Eric Wagaman\nSend them on FODS's Team Control page yourself: Accept for a tender, Non-tender for the rest. The arbitration calls are not on that page.");
+    // All sent: nothing to remind.
+    expect(at("2027-01-10", []).remind).toBe(false);
+  });
+
+  it("names a TC player FODS lists that the plan has no call on", () => {
+    const t = tenderNotice(p, text, { day: "2027-01-10", players: [...page, "New Guy"], contracts: arb, deadline: "2027-01-12" });
+    expect(t.lines).toContain("On FODS's Team Control page but not in the plan, your call (1): New Guy");
+    expect(t.remind).toBe(true);
+  });
+
+  it("refuses a deadline that is not a day", () => {
+    expect(() => validateOffseasonMovesPlan({ ...live, tenders: { ...live.tenders, deadline: "Jan 12" } })).toThrow(/tenders.deadline/);
   });
 });

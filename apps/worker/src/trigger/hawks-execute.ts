@@ -21,11 +21,13 @@ import { and, eq } from "drizzle-orm";
 import { env } from "../lib/env";
 import { type FantraxSession, archiveFantraxRoster, fantraxSignInStop, hawksConfig, lineupExceptions, openFantrax } from "../lib/hawks";
 import { AUTO_ACTOR } from "../lib/auto";
+import { withHeartbeat } from "../lib/watchdog";
 import { HAWKS_READ, startStaleReads } from "../lib/hawks-reads";
 import type { hawksRead } from "./hawks-read";
 import { heldPushOncePerDay, notePushed } from "../lib/alerts";
 import { BROWSER_UNAVAILABLE, EXECUTOR_BROWSER_NOTICE } from "../lib/hawks-skip";
 import { EXECUTE_NOW_PRIORITY, HAWKS_EXCEPTIONS_PATH, HAWKS_EXECUTE_NOW, HAWKS_LEAGUE_ID, noticeOnce, notifyHawks } from "./hawks-daily";
+import type { hawksDaily } from "./hawks-daily";
 import { FODS_ROW_ROOM_MS, SLACK_SEND_ROOM_MS, passBudget } from "../lib/pass-budget";
 import { executeGleagueSubmitted, gleagueOutcomePush, rowPlayers, submittedGleague } from "../lib/hawks-gleague";
 import { openFods } from "../lib/hawks-reads";
@@ -51,7 +53,8 @@ import type { baseballNews } from "./baseball-news";
 export interface HawksExecuteReport {
   considered: number;
   /**
-   * `posted`: a failed row whose lineup was sent to Fantrax but not seen on the re-read. `auto`: the row was submitted
+   * `posted`: whether the lineup was sent to Fantrax (on a failed row: sent but not seen on the re-read; on a confirmed
+   * one, false when Fantrax already had it). `auto`: the row was submitted
    * by the `auto` level, not by Kyle's Approve; then `date`, `gain` and `planText` (the plan's own text) go in the push.
    */
   results: Array<{ actionId: string; outcome: "confirmed" | "failed" | "skipped"; note: string; posted?: boolean; /** Sent, and the re-read shows nothing changed (audit X-07): no hold. */ unchanged?: boolean; auto?: boolean; date?: string; gain?: number; planText?: string }>;
@@ -73,7 +76,16 @@ function submissions<E extends { fromStatus: string | null; toStatus: string }>(
   return events.filter((e) => e.toStatus === "submitted" && e.fromStatus !== "submitted");
 }
 
-export async function executeHawksSubmitted(db: Db, deps: { client: () => FantraxClient; now?: Date; warn?: (message: string, data: Record<string, unknown>) => void }): Promise<HawksExecuteReport> {
+export async function executeHawksSubmitted(
+  db: Db,
+  deps: {
+    client: () => FantraxClient;
+    now?: Date;
+    warn?: (message: string, data: Record<string, unknown>) => void;
+    /** Starts a fresh Hawks plan now, once per row (audit BUG-064); true when it started. */
+    replan?: (actionId: string) => Promise<boolean>;
+  },
+): Promise<HawksExecuteReport> {
   const now = deps.now ?? new Date();
   const today = easternDay(now);
   const actor = "executor:fantrax";
@@ -160,16 +172,27 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
       skip(r.ok ? `superseded by ${newer.id}` : `superseded by ${newer.id}, could not expire (${r.reason})`);
       continue;
     }
-    if (a.approvalExpiresAt && a.approvalExpiresAt < now) {
+    const payload = a.payload as { lineup?: SlotAssignment[]; fantraxPeriod?: number; teamId?: string; moves?: Array<{ playerId: string; name: string; tipoff?: string }>; lockMarks?: "ignored" };
+    // A plan's row expires at its earliest moved player's tip-off (hawks-daily): that is the tip-off check below, move
+    // by move, once the lineup was approved in time (audit BUG-064). Any other expiry still ends the row.
+    const tips = (payload.moves ?? []).flatMap((m) => (m.tipoff ? [Date.parse(m.tipoff)] : [])).filter((t) => Number.isFinite(t));
+    const expiryIsTipoff = !!a.approvalExpiresAt && tips.length > 0 && a.approvalExpiresAt.getTime() === Math.min(...tips);
+    if (a.approvalExpiresAt && a.approvalExpiresAt < now && !expiryIsTipoff) {
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note: `approval expired at ${pacificStamp(a.approvalExpiresAt)} before execution` });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note: "approval expired before execution" });
       continue;
     }
-    const payload = a.payload as { lineup?: SlotAssignment[]; fantraxPeriod?: number; teamId?: string; moves?: Array<{ playerId: string; name: string; tipoff?: string }> };
     const started = (payload.moves ?? []).filter((m) => m.tipoff && Date.parse(m.tipoff) <= now.getTime());
     if (started.length) {
       // Fantrax locks a player at his game's tip-off; a move for him now would be refused or, worse, applied to tomorrow.
-      const note = `game already started for ${started.map((m) => m.name).join(", ")}: the lineup is locked by the schedule; the next plan proposes afresh`;
+      // The row is one lineup, its moves made for each other (a bench move often makes room for a start), so it is not
+      // sent in part. With moves for games still ahead, a fresh plan runs now: it sees the started players locked and
+      // plans the rest (audit BUG-064: after the day's last plan, those later moves were lost, and the note promised a
+      // next plan that was not booked).
+      const ahead = (payload.moves ?? []).filter((m) => !started.includes(m));
+      const replanned = ahead.length && deps.replan ? await deps.replan(a.id).catch((e: unknown) => ((deps.warn ?? ((m, d) => logger.warn(m, d)))("hawks execute: the re-plan did not start", { actionId: a.id, error: (e as Error).message }), false)) : false;
+      const next = replanned ? `; a new plan runs now for the games still ahead (${ahead.map((m) => m.name).join(", ")})` : ahead.length ? `; the moves for later games (${ahead.map((m) => m.name).join(", ")}) were not saved either: set them on Fantrax yourself if they matter` : "";
+      const note = `game already started for ${started.map((m) => m.name).join(", ")}: the lineup is locked by the schedule; nothing was sent${next}`;
       const r = await transition(db, { actionId: a.id, from: "submitted", to: "failed", actor, note });
       report.results.push({ actionId: a.id, outcome: r.ok ? "failed" : "skipped", note });
       continue;
@@ -200,7 +223,9 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
     };
     try {
       client ??= deps.client();
-      result = await setLineup(client, { ruleset, lineup: payload.lineup.filter((x) => x.slot !== "IR"), period: payload.fantraxPeriod, teamId: league.platformTeamId ?? undefined, onRead: (phase, data) => reads.push({ phase, data }) });
+      // A plan that did not believe Fantrax's lock marks: neither does the save; a started game was refused above, and
+      // Fantrax's preview decides the rest (audit BUG-038).
+      result = await setLineup(client, { ruleset, lineup: payload.lineup.filter((x) => x.slot !== "IR"), period: payload.fantraxPeriod, teamId: league.platformTeamId ?? undefined, ...(payload.lockMarks === "ignored" ? { ignoreLockMarks: true } : {}), onRead: (phase, data) => reads.push({ phase, data }) });
     } catch (e) {
       if (e instanceof FantraxBrowserUnavailableError) {
         // Nothing was changed on Fantrax (no browser, or Fantrax busy / the browser dropping on the read or the preview,
@@ -238,7 +263,7 @@ export async function executeHawksSubmitted(db: Db, deps: { client: () => Fantra
         const told = await reportWriteAfterEnd(db, { leagueId: HAWKS_LEAGUE_ID, actionId: a.id, actor, note: message, platformRef }).catch(() => undefined);
         if (told?.exceptionId) report.raised.push({ id: told.exceptionId, kind: WROTE_AFTER_END, created: !!told.created, push: { title: `Hawks: a lineup was saved although ${ended === "cancelled" ? "you cancelled it" : `it had ${ended}`}`, body: message } });
       }
-      report.results.push({ actionId: a.id, outcome: r.ok ? "confirmed" : "skipped", note, ...about });
+      report.results.push({ actionId: a.id, outcome: r.ok ? "confirmed" : "skipped", note, posted: result.posted, ...about });
       continue;
     }
     const note = `${result.reason}${result.detail ? ` ${JSON.stringify(result.detail).slice(0, 300)}` : ""}`;
@@ -279,6 +304,8 @@ export function outcomePushes(report: Pick<HawksExecuteReport, "considered" | "r
 
 function outcomePush(r: HawksExecuteReport["results"][number]): Array<{ title: string; body: string }> {
   const changes = `Fantrax ${r.note.startsWith("already") ? "already had it" : "confirmed it on a re-read"}: ${r.note.replace(/^confirmed from the re-read: /, "")}.`;
+  // Nothing posted (Fantrax already had it): no change and no gain to claim (audit BUG-076).
+  if (r.outcome === "confirmed" && r.auto && r.posted === false) return [{ title: `Hawks ${r.date}: lineup already set`, body: r.planText ? `${changes}\n\n${r.planText}` : changes }];
   if (r.outcome === "confirmed" && r.auto) return [{ title: `Hawks ${r.date}: lineup changed (+${(r.gain ?? 0).toFixed(1)})`, body: r.planText ? `${changes}\n\n${r.planText}` : changes }];
   if (r.outcome === "confirmed") return [{ title: "Hawks: lineup saved", body: changes }];
   if (r.outcome === "failed" && r.posted && r.unchanged) return [{ title: "Hawks: lineup not saved", body: `Fantrax did not take it, and its roster shows the lineup as it was (${r.note}). Nothing is held: the next run reads Fantrax and saves again.` }];
@@ -347,7 +374,7 @@ async function runHawksExecute(reason: string, continued = 0): Promise<HawksExec
       logger.warn("hawks execute: the sweep of lapsed asks failed", { error: (e as Error).message });
     }
     // By-hand reminders nobody answered in a week clear themselves (Kyle, Dec 21 2026), every league's; contract
-    // deadlines and fee rows keep their own rule (`BY_HAND_KEPT`). Never fails the pass.
+    // deadlines and fee rows keep their own rule (`BY_HAND_KEPT_PAYLOAD_KEYS`); a drafted signing clears like the rest. Never fails the pass.
     try {
       const stale = await expireStaleByHand(db, new Date());
       if (stale.length) logger.info("expired by-hand reminders older than a week", { reason, expired: stale });
@@ -359,7 +386,14 @@ async function runHawksExecute(reason: string, continued = 0): Promise<HawksExec
     // still run. The lineup stays approved; the next pass reads Fantrax first, so nothing is sent twice.
     let report: HawksExecuteReport = { considered: 0, results: [], raised: [], blocking: [] };
     try {
-      report = await executeHawksSubmitted(db, { client: () => (fx ??= openFantrax({ allowWrites: true })).client });
+      report = await executeHawksSubmitted(db, {
+        client: () => (fx ??= openFantrax({ allowWrites: true })).client,
+        // One re-plan per row whose first game started before it ran (audit BUG-064).
+        replan: async (actionId) => {
+          await tasks.trigger<typeof hawksDaily>("hawks-daily", { reason: "re-plan: a lineup's first game started before it was saved" }, { idempotencyKey: await idempotencyKeys.create(`hawks-replan-${actionId}`, { scope: "global" }) });
+          return true;
+        },
+      });
       if (report.considered) logger.info("hawks execute", { reason, ...report, browserlessConnections: fx?.connections() ?? 0 });
       for (const p of outcomePushes(report)) {
         try {
@@ -573,7 +607,7 @@ export const hawksExecute = schedules.task({
   // It saves lineups: never retried by the platform (rule 4; a throw mid-save waits for the next pass, which re-reads
   // Fantrax first), like `hawks-execute-now` (audit BUG-182: it inherited trigger.config.ts's two attempts).
   retry: { maxAttempts: 1 },
-  run: async () => runHawksExecute("scheduled"),
+  run: async () => executorBeat("scheduled", () => runHawksExecute("scheduled")),
 });
 
 /** Started by the approval endpoint with the move's wake token: the same pass, now. Never retried by the platform (rule 4). */
@@ -581,5 +615,17 @@ export const hawksExecuteNow = task({
   id: HAWKS_EXECUTE_NOW,
   concurrency: hawksExecutorLimit,
   retry: { maxAttempts: 1 },
-  run: async (payload: { actionIds?: string[]; continued?: number }) => runHawksExecute(payload?.continued ? `continued (${payload.continued})` : `approved ${(payload?.actionIds ?? []).join(", ")}`.trim(), payload?.continued ?? 0),
+  run: async (payload: { actionIds?: string[]; continued?: number }) => {
+    const reason = payload?.continued ? `continued (${payload.continued})` : `approved ${(payload?.actionIds ?? []).join(", ")}`.trim();
+    return executorBeat(reason, () => runHawksExecute(reason, payload?.continued ?? 0));
+  },
 });
+
+/**
+ * Each pass that returns records a heartbeat (audit BUG-046): a pass the platform kills (a timeout, a crash) records
+ * none and writes nothing else, so the watchdog watches what such passes leave behind, a lineup still approved and not
+ * run (`stuckLineupGaps`).
+ */
+function executorBeat(reason: string, run: () => Promise<HawksExecuteReport>): Promise<HawksExecuteReport> {
+  return withHeartbeat({ task: "hawks-execute", leagueId: HAWKS_LEAGUE_ID, reason, databaseUrl: env.databaseUrl(), tz: env.timezone(), warn: (m, d) => logger.warn(m, d), beat: (r) => ({ outcome: `${r.considered} lineup(s) considered, ${r.results.filter((x) => x.outcome === "confirmed").length} confirmed` }) }, run);
+}

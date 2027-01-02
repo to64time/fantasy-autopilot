@@ -32,9 +32,28 @@ part for what you change). The session log: `docs/history/` (never required read
     deleted). A league's own whole-league pause (`@fa/db` `ownLeaguePause`, never the global Stop) is the NFL offseason
     switch: the daily planner books nothing for it (no plan run, lock check or cloud read), a cloud read already booked
     ends unread, the PC loop reads no Yahoo page, the Tuesday grade keeps the history without a push or trade ideas,
-    the Sunday report leaves it out and the watchdog stops watching its rosters and its loop. From August on the planner
-    says once a season that it is still paused. **Unpause** on the same page turns it all back on; a new Yahoo season
-    also needs that season's league id, ruleset and schedule in `leagues/leagues.json`.
+    the Sunday report leaves it out, its scans do not run, the watchdog stops watching its rosters and its loop, and the
+    site's strip shows one grey "paused since" chip in place of its red ones. From August on the planner says once a
+    season that it is still paused. **Unpause** on the same page turns it all back on, after the checklist below; an
+    Unpause after 4 AM starts the planner again within 15 minutes, so that day's runs are booked (audit BUG-068).
+  - **Lineups waiting on Kyle:** a newer plan's lineup closes the week's older lineups still waiting on him (proposed,
+    alerted, awaiting approval), never one he built or answered himself and never an approved one (audit BUG-044, the
+    audit's option (a)); an executor never runs a lineup of a past season.
+  - **New NFL season checklist** (audit BUG-049 of Dec 27 2026; a chat on this repo does it in August, before Unpause;
+    the August push names it). Skip one and the first plans fail or hold:
+    1. `leagues/leagues.json` → `hypeseason`: the renewed Yahoo league's `platformLeagueId` (a new id most seasons; the
+       pushes' Yahoo buttons and both executors take it from the league row), `myTeam`, `teamNames` and the new season's
+       `schedule`; then Set up database (it writes the row and the registry).
+    2. The ruleset: a `leagues/hypeseason/ruleset.v2.json` with the new `effective.season`, playoff weeks and
+       `trades.deadline` (2026-11-28 in v1 drops every later trade idea), `rulesetPath` pointed at it, accepted by Kyle.
+    3. The player crosswalk for the season, `fixtures/players/crosswalk-<season>.csv` (`pnpm crosswalk:build`): every
+       plan and cloud pass reads it, and the PC loop refuses to start without it.
+    4. `SEASON` on Trigger.dev: the new year, or unset (the date's season); last year's is caught only after Unpause.
+    5. The PC loop: restart it (`restart-loop.cmd`). It takes its season from the date and the league id from the row.
+    6. Unpause. The first roster read comes from the cloud read booked before each plan, or from the executors, which
+       re-import the new season's first week when no plan of that season exists; until one lands the plan holds and
+       says "no roster read this season yet". Before week 1's first kickoff a missing 2027 stats or injury file is
+       planned as empty (last season carries the prior) and said in the plan's inputs.
 - **Atlanta Hawks** — 30-team NBA dynasty, The Dynasty Association: head-to-head **points** on **Fantrax** (league
   `42tulb4qmo1jpsta`, team `ey8ec4urmo1jpsti`), daily lineups of 2 G, 2 F, C, FLEX, two-day matchups, real-NBA-style
   cap/CBA (`docs/CBA-DIGEST.md`, the CBA itself in `leagues/hawks/cba/`).
@@ -42,7 +61,14 @@ part for what you change). The session log: `docs/history/` (never required read
     request straight from Trigger.dev; his PC as fallback), through the ledger, the ladder, Approve and
     verify-by-re-read. No Fantrax password is ever stored; a login prompt or CAPTCHA stops the connector and alerts Kyle.
   - **Lineups on `auto`:** at 9 AM and 3 PM PT and 30 minutes before his first tip-off, each run saves the best lineup
-    itself (even over his own edits that day) and the push after the save lists what changed.
+    itself (even over his own edits that day) and the push after the save lists what changed ("already set" when
+    Fantrax had it and nothing was posted). Since the Dec 27 audit (section 5's recommended answers, Kyle told, Dec 28):
+    when the plan does not believe Fantrax's lock marks, the executor sends the moves whose tip-off is ahead and lets
+    Fantrax's preview decide (BUG-038, option b); a lineup whose first game started before it was saved is re-planned
+    at once for the games still ahead (BUG-064); an approved lineup the executor has not run within 30 minutes is a
+    problem on `/exceptions` and a push, before the first tip-off (BUG-046, option a); a planner that starts after 9 AM
+    books the 9 AM run at once and names the runs it missed (BUG-060). A traded player counts on his new team's games
+    from Fantrax's own team, ahead of ESPN's (BUG-037).
   - **FODS** (frontofficedynastysports.com) is the league's new site, not yet live: the salaries are read from it in the
     cloud (a Browserless browser, nightly and on request; every POST refused) with `FODS_COOKIE` or, when FODS asks for
     a sign-in, **Kyle's stored FODS login** (Kyle, Nov 21 2026: "Store my login"; `FODS_USERNAME` / `FODS_PASSWORD` on
@@ -165,10 +191,16 @@ part for what you change). The session log: `docs/history/` (never required read
 - **Supabase SQL: reads run without asking, every time; anything that can change the live database asks Kyle first,
   each time** (Kyle, Oct 29 2026: "do this automatically and not ask me ... every single time"; Dec 21 2026, on the
   audit's S-01, "Should I ask you each time before running a command directly on it?": "1. yes"). The repo's
-  `.claude/settings.json` runs `.claude/hooks/sql-guard.mjs` before every `mcp__Supabase__execute_sql`, read when a
+  `.claude/settings.json` runs `.claude/hooks/sql-guard.mjs` before every Supabase tool call, read when a
   session starts on this repo: one read-only statement is allowed with no prompt (never ask Kyle before a query), the
   daily GM session's hand-off statement (`gmSubmitSql`, by its exact shape) too, and every other statement shows him
-  the prompt; there is no allow rule, so a session where the hook cannot run asks for every statement. A read the hook
+  the prompt; there is no allow rule, so a session where the hook cannot run asks for every statement. The same hook
+  runs before every other Supabase tool (audit Dec 27 2026, BUG-045): `apply_migration` is refused (schema goes through
+  the repo's migrations and Set up database, so drizzle's journal stays right), a tool that only reads (`list_*`,
+  `get_*`, `search_*`, `query_*`) is left alone, and every other one (a branch merge or reset, a restore, a pause, a
+  notebook run, an edge function or its secret) asks Kyle. Statements given to the lookup as text are seen too: a
+  function that runs a query from text (`query_to_xml`, `ts_stat`, `ts_rewrite`, `crosstab`), a `U&` name or a `--`
+  comment ended by a carriage return asks (BUG-024). A read the hook
   allows runs as a **lookup** (Kyle, Dec 21 2026, "do all 4": "a read-only login for lookups and a time limit on slow
   commands"): rewritten into a read-only transaction, as the read-only role `fa_lookup` (migration 0021), stopped after
   30 seconds; a longer one is narrowed, never re-run as a write. The app's own login has limits too (60 s a statement,
@@ -345,6 +377,10 @@ A line or two each; `docs/ARCHITECTURE.md` has every package in detail and the b
     run (the Actions list, `gh api`, free) and says in the thread if it failed. **By hand** (Actions → Deploy jobs → Run
     workflow, which deploys main as it is now; never Re-run) only to put main live with nothing new merged: after Set
     up database, after a refused or failed run once the cause is fixed, after a change to Trigger.dev's own settings.
+  - **A merge of more than 300 files** (audit Dec 27 2026, BUG-075): GitHub reads only the first 300 changed files
+    against `paths`, so a big merge whose job files come later starts no run, and nothing else tells. After such a merge
+    that changes the jobs, the session checks that a Deploy jobs run for its commit started; if none did, it starts one
+    by hand (Run workflow), the one case where a merge needs that.
   - **A merge with a migration:** its automatic run stops at the migration check ("The database is behind by …"), by
     design (never jobs on an older schema). Then Set up database, on Kyle's OK each time (Where sessions run → Supabase SQL), and
     Run workflow.
