@@ -84,7 +84,7 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
 - Gwinnett: accept the baseball ruleset; Justin answered questions 1-13 on Dec 29, not the five money ones (14-18), so
   the release of Woodruff, Cortes and Winker still waits (to cut 2027's bill it must come before bids land, about Jan 19).
-- The money plan on FODS's extension price (the Jan 1 PR): his merge; any extension is his on FODS, by Mar 23.
+- PR 326 (the money plan on FODS's extension price): his merge; any extension is his on FODS, by Mar 23.
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).
 
 ## Next
