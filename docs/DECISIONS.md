@@ -1447,6 +1447,11 @@ Kept verbatim so nothing of the old wording is lost.
   price alone): Sale keeps his 2-year $14.74M ask and the cost of his QO (the 2nd and 5th round picks and $1M of pool
   money) is Kyle's (`bidStrategy.qoCost.kept`); Arozarena and King leave the list (`bidStrategy.skip`, out of `must`);
   Luzardo moves up from backup, asked now. The other rows keep the prices he approved (`--only`).
+- 6:14 PM PST, his card **"Merge once CI passes"** on "Merge the 'Sale only' bid list (PR 327) now?": merged 6:29 PM
+  PST (main fabc6bc), live as Trigger.dev 20270102.3 at 6:30 PM PST.
+- 7:08 PM PST, his card **"Add Bryan Abreu"** on "Use the $3.26M left on Gwinnett's bid list for a cheap reliever?":
+  with Nick Martinez counted as an SP only (Justin's answer 4, `bidStrategy.pitcherRoles`) two relief slots were empty;
+  Abreu (RP) joins the list eighth at 5 years, $2.58M (walk-away $3.36M), opening on "answer" (`must`, `--only`).
 
 **Jan 1** (Fri, 5:53 PM PST; the thread "Find Gwinnett's next trades")
 - On the card "Merge the new Gwinnett offer sheet built on Justin's cover answer?": **"Merge it"**. The commissioner

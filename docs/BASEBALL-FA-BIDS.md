@@ -191,8 +191,8 @@ list is worth 1,626 PAR, not 1,651 (Jacksonville 1,592), and $3.26M of the $61.9
 Bryan Abreu 5y $2.58M (walk-away $3.36M, about 24 PAR), Bryan Baker and Kyle Hart about the same, Jordan Hicks a
 little less; Chapman (about 56 PAR) costs $5.77M and does not fit.
 
-- **Kyle's answer:** waiting on his card "Use the $3.26M left on Gwinnett's bid list for a cheap reliever?"
-  (recommended: add Abreu, who is on FODS's AAA free-agent list). The branch carries Abreu: the eighth of `must`, written
+- **Kyle's answer:** his card of Fri Jan 1 2027, 7:08 PM PST, **"Add Bryan Abreu"** on "Use the $3.26M left on
+  Gwinnett's bid list for a cheap reliever?" (Abreu is on FODS's AAA free-agent list). He is the eighth of `must`, written
   with `--only "Bryan Abreu"` (a named player the list lacks joins after its primaries when he fits the budget). He opens
   on "answer": he is bid only to top a rival's bid, or at the plan's price from `lateFrom`. The eight cost $61.25M.
 
