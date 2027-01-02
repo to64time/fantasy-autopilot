@@ -20,11 +20,20 @@ entries as they were written.
   The other owners' protections are guessed from their open 40-man spots (Dec 27 counts) because the list holds every
   owner's best prospects until protection opens: 147 of 554 likely protected.
 - First read: protect no one (Tur $5.7M 47th of 407 left, Parks, Horvath, Albertus lower); picks likely there at 24 are
-  $7-9M prospects (Juarez, Alejandro Nunez, Osorio, Jose Escobar, Figueroa); every pick costs about $780K against $537K
-  of room under $274M. The run is in the project files' `mlb-rule5/first-plan-2027-01-02.md`.
+  $7-9M prospects (Juarez, Alejandro Nunez, Osorio, Jose Escobar, Figueroa); every pick costs about $780K against $677K
+  of room under $274M (the deadline plan on the Jan 1 bid list with Abreu; the trial read the morning's $537K, on the
+  list before him). The run is in the project files' `mlb-rule5/first-plan-2027-01-02.md`.
 - Tests: the planner (15, with a fast-check property), the worker run on the recorded page (2), the desk (quiet window,
   12-name cap). FODS renamed Scranton's team (RailRiders to Highlanders) after `desk.json` was written: the list keeps
   the name FODS shows; `desk.json` is unchanged.
+
+## The offer sheet with Martinez an SP (Find Gwinnett's next trades) — Fri Jan 1, 2027, about 8:50-9:15 PM PST: the branch `claude/project-thread-t93sre`, from main e9ba5bb
+- The deadline plan thread's note: PR 331 (live 20270102.9) makes `trades.find` hold each pitcher in
+  `bidStrategy.pitcherRoles` to one role (Martinez SP); the sheet merged at 6:11 PM PST was built before it.
+- `fa-mlb trades --today --offers` again (same rosters, values and block): six gets. Max Meyer from Tacoma drops out
+  (Gwinnett +$0.7M, under the $1M floor; +12.7 lineup points in 2027, was 20.3); Heliot Ramos moves up to second. The
+  seven-get tables kept in `/mnt/project-files/mlb-trades/today-2027-01-02/`.
+- Docs: `BASEBALL-TRADES.md`, `BASEBALL-TRADE-AGENT.md`, `HANDOFF.md`.
 
 ## Martinez an SP in the rival tracker, the report, the bid watch and the Python plans (Plan Gwinnett's 2027 trade deadline) — Fri Jan 1, 2027, about 8:25-9:00 PM PST: the branch `claude/project-thread-l8csee`, from main 9da6e35
 - PR 330 merged on Kyle's card "Merge now" (8:23 PM PST, main 9da6e35), live 8:24 PM PST (Deploy jobs run

@@ -101,8 +101,10 @@ files' `mlb-rule5/first-plan-2027-01-02.md`): 147 of the 554 likely protected by
 - **Picks likely there at 24:** Juarez (Omaha), Alejandro Nunez (Indianapolis), Osorio and Figueroa (Sugar Land), Jose
   Escobar (Salt Lake), Ekness (Worcester), all $7-9M prospects who would not start in 2027 (under the hold rule each sits
   on the 26-man all season).
-- **Money:** $537K of room under $274M on the Jan 1 morning plan; each added player costs about $780K (working), so any
-  pick passes the ceiling unless a bid lands under its top or a planned tender goes. Kyle's call.
+- **Money:** $677K of room under $274M on the deadline plan's count of the Jan 1 bid list (with Abreu; PR 330, first run
+  Sat Jan 2's morning; the trial read the Jan 1 morning run, $537K on the list before it). Each added player costs about
+  $780K (working), so any pick passes the ceiling unless a bid lands under its top or a planned tender goes. Kyle's call.
+  The plan reads the room from that morning's deadline run, so it follows the bid list by itself.
 
 ## When Justin posts his rules
 

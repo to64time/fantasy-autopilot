@@ -132,7 +132,8 @@ Jan 12).
 
 Rerun on the commissioner's cover answer Fri Jan 1 2027 (PST; `docs/BASEBALL-TRADES.md` → Rerun on the commissioner's
 cover answer): a cover now holds for 2027 only. Seven gets, Reynolds from Syracuse first, asOf 2027-01-02 (pitchable to
-Jan 23). No pitch sent or waiting used the old rule.
+Jan 23). No pitch sent or waiting used the old rule. Refreshed that evening with Martinez an SP only: six gets (Max
+Meyer from Tacoma out).
 
 ## Open
 
