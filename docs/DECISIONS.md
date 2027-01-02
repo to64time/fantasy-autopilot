@@ -1285,6 +1285,17 @@ Kept verbatim so nothing of the old wording is lost.
   of their test (his override of "no model change without beating the current version" for this rule): MV-c still
   scores the pick rule. `docs/TRADE-BRAINSTORM.md` → Asks capped at what the league has paid.
 
+**Dec 22** (Tue, 12:34 PM PST; the thread "Decide the Dec 31 Hawks extensions")
+- His card "Extend any Hawks player before the Dec 31 deadline?": **"Extend nobody"**. None of the eight Hawks deals
+  that can still be extended in their final season (Kuzma, Ayton, Bogdanovic, Keon Johnson, Grant Williams, Lonzo Ball,
+  Simmons, Cole Anthony) is extended; Topic's is a rookie-scale deal with its option declined, extendable only in the
+  offseason (CBA Pg. 11). Each becomes a UFA after the season with Bird rights and a cap hold, and stays an expiring
+  contract for the Jan 15 trades. The thread's numbers (the summer plan of Dec 22, on the "compete" charge): none
+  projects at the 2029-30 starter line (757 points), and a 4-year deal helps only under a year-1 salary of $4.9M
+  (Simmons) to $8.7M (Kuzma), about half the going rate; Kuzma's agent said on Dec 3 that about 4 years / $69M was too
+  low. The other option was agent quotes on Ayton and Grant Williams first. Nothing in the code changes: the contracts
+  board already says "no extension" for each, and its Dec 31 to-do rows close after the date.
+
 **Dec 22** (Tue, about 4:50-7:10 PM PST; the thread "Start something new with Kyle": the second full audit)
 - A full read-only audit in two stages (his message): stage 1 writes `AUDIT.md` and stops; stage 2 fixes "only what I
   approved, one batch at a time, on a new branch, one commit per finding with the ID in the message", never tests

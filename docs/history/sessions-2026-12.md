@@ -491,6 +491,23 @@ entries as they were written.
   (X-02, needs his word); an unranked player's value is unchanged (D-06, a model change needs a backtest); the new
   restart script has not run on Windows. Batches 3 to 8 are in five other threads; batches 2 and 9 follow here.
 
+## The extensions session (the Dec 31 Hawks extensions) — Tue Dec 22, 2026, about 10:37 AM-12:40 PM PST: the branch `claude/project-thread-azrzss`
+- Kyle, 10:36 AM PST: "ok lets start getting it all done" on the coordinator's list; this thread had the Dec 31
+  extensions (the trade push and the summer plan had their own). Read only: no code, no database write.
+- Eligible (CBA Pg. 11, standard and 2nd-round deals in their final season, to Jan 1; Kyle's Dec 31): Kuzma $35M,
+  Ayton $30M, Bogdanovic $20M, Keon Johnson $12M, Grant Williams $12M, Lonzo Ball $10M, Simmons $5.39M, Cole Anthony
+  $4.31M. Topic was on the board's list by mistake (rookie scale, option declined Nov 25); passed to the coordinator with
+  the Cap tab's "TB" team, both fixed in PR #286 by Session 7j.
+- Graded from the Dec 22 contracts board and summer plan: 2029-30 values 576 (Kuzma) down to 0 against the 757 line;
+  the most a 4-year deal can pay and still help, with the going rate: Kuzma $8.74M ($16.8M), Ayton $8.41M ($15.1M),
+  G. Williams $7.16M ($11.6M), Anthony $7.03M ($11.2M), Ball $6.52M ($10.1M), K. Johnson $5.38M ($7.07M), Bogdanovic
+  $5.18M ($7.54M), Simmons $4.93M ($5.84M). Kuzma's agent (DM Dec 3): about 4 years / $69M, "something more attractive"
+  wanted; Denver's Sam had asked for extension numbers before trading for him. Agencies from the league sheet's Agent
+  Directory: The Boys (Kuzma, Ayton, G. Williams, K. Johnson, Bogdanovic, Ball, Topic), Billy the Kid (Anthony,
+  Simmons).
+- The trade deadline thread was told: all nine stay expiring, and a buyer can extend one only until Dec 31.
+- Kyle's card, 12:34 PM PST: **"Extend nobody"** (DECISIONS, Dec 22).
+
 ## Session 7k (Hawks trade values from the league's market) — Tue Dec 22, 2026, about 11:05 AM-11:50 AM PST: the branch `claude/project-thread-wy9qxc`
 - Kyle, 11:04 AM PST: "this is very unrealstic", "your trade value is so far off", "we need to do a deep dive on trade
   values. lets brainstrom how we can do this correctly" (two Memphis firsts asked for Essengue); 11:08 AM: "ok i like
