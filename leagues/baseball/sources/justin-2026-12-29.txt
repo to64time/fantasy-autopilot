@@ -1,0 +1,39 @@
+The commissioner's answers to Kyle's questions, AAA Slack DM (Justin, Memphis Redbirds, to Kyle), Tue Dec 29 2026,
+4:51 PM PST. A SUMMARY written by a Claude session on Fri Jan 1 2027, not the DM's own words: this repository is public
+and private DMs are summarized here, never copied (CLAUDE.md, hard rules 8). The numbers follow Kyle's questions of Dec 21
+2026 (1-13 in one DM, 14-18 in a second). Justin answered 1 to 13; 14 to 18 (the 2028 tax line, a release before the
+rollover, a release before the bill, extending an arbitration player, the repeat-offender reset) had no answer.
+
+1. Fees: the 2027 buy-in is a bare minimum of about $10 to $17 plus a part that depends on payroll; at Gwinnett's
+payroll it comes to about $100. No due date was given.
+2. Cole: the -$18M FODS shows for 2029 is an old restructure that moved $18M from 2029 into 2026.
+3. Scoring: an intentional walk scores 0.5 for the intentional walk and 1.0 for the walk. He did not know which scoring
+page Kyle meant by the fielding points and asked for a link.
+4. Starting pitchers: AAA is moving to 1 SP slot and a rotation, as in the MLB league; he plans a tutorial for the site.
+A pitcher cannot be SP/RP: he is one or the other. Nick Martinez counts as an SP until he moves to a real-life bullpen,
+and can then be switched to RP.
+5. Options: only team control and arbitration players can be optioned. Veteran contracts must clear waivers to go down.
+6. Team control salaries for 2027 will be set soon, once the league is full.
+7. Extensions are priced by the FODS calculator, not the CBA's 150%: the CBA is old and needs updating.
+8. Free-agent bids may run up to 8 years; he will amend the website, which stops at 5.
+9. Trades: covered salary counts for the current season only; future years cannot be covered.
+10. Rookie draft: the AAA lottery has not been run yet; he said Gwinnett is tied for the highest odds for the first pick.
+The draft is straight, as in real life; the bonus pool is known once the lottery is done. It runs in the FODS draft
+room, with a 4-hour pick clock that freezes overnight in the US; when the clock runs out and the queue is empty, the
+pick is skipped automatically. The Competitive Balance picks are in an attached screenshot.
+11. 2027 dates: waiting until the league is full.
+12. The 404 pages: the site removes a team's links when its owner is removed; that was the open team (Lehigh Valley).
+13. The 2024-25 AAA CBA is not the current version; he will work on editing it.
+
+The screenshot attached to answer 10 (his draft sheet, read the same day):
+- FYPD lottery odds for the #1 pick: Syracuse, Rochester and Iowa 16.5% each, Scranton/Wilkes-Barre 13.25%, Charlotte
+10%, Sacramento 7.5%, Durham 5.5%, Tacoma 3.9%, Albuquerque 2.7%, Las Vegas 1.8%, Lehigh Valley 1.4%, Memphis 1.1%,
+Norfolk 0.9%, Columbus 0.76%, St. Paul 0.62%, Omaha 0.48%, El Paso 0.36%, Nashville 0.23%.
+- Then, with no lottery odds: Salt Lake, Buffalo, Jacksonville, Indianapolis, Round Rock, Gwinnett, Toledo, Louisville,
+Sugar Land, Reno, Oklahoma City, Worcester. Gwinnett is 24th in this list.
+- Draft pick notes: first picks sliding back ten slots for a luxury tax overage of $40M or more: Columbus 14 to 24, Las
+Vegas 10 to 20, Louisville 26 to 36, Reno 28 to 38, Round Rock 23 to 33.
+- Competitive Balance Round A: Memphis, Louisville (from Oklahoma City), Albuquerque, Nashville. Round B: Las Vegas,
+St. Paul, Toledo, Louisville. Gwinnett has none.
+- Forfeited picks for signing a qualifying-offer player: Columbus 2nd and 5th, Sugar Land 2nd and 5th, Louisville 2nd
+and 5th, and Louisville 3rd and 6th.

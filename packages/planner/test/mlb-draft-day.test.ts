@@ -50,12 +50,13 @@ describe("the files", () => {
     const c = realConfig();
     expect(c.draftYear).toBe(2026);
     expect([c.rounds, c.teams]).toEqual([6, 30]);
-    expect(c.order.slotRange).toEqual([19, 28]);
-    expect(c.order.slot).toBeNull();
+    // The commissioner's draft sheet (Dec 29 2026): Gwinnett 24th, its first pick about 22 after the tax slides.
+    expect(c.order.slotRange).toEqual([22, 24]);
+    expect(c.order.slot).toBe(24);
     expect(c.pool.amount).toBeNull();
     expect(c.myTeam.name).toBe(ME);
     expect(c.franchises.map((t) => t.id)).toEqual(["gw-id", "dur-id", "mem-id"]);
-    expect(c.questions!.length).toBeGreaterThan(3);
+    expect(c.questions!.length).toBeGreaterThanOrEqual(3);
     expect(() => parseDraftConfig(repoJson("leagues/baseball/draft.json"), {})).toThrow(/myTeam/);
     const raw = repoJson("leagues/baseball/draft.json") as { order: Record<string, unknown> };
     expect(() => parseDraftConfig({ ...raw, order: { ...raw.order, slotRange: [28, 19] } }, desk)).toThrow(/slotRange/);
@@ -288,8 +289,8 @@ describe("the board", () => {
     const b = buildDraftBoard({ now: NOW, config: c, file: f, room: { state: readDraftRoom(state({ text: "Draft Room is Closed" }), { teams: 30, rounds: 6, myTeam: ME }), readAt: NOW.toISOString(), source: "desk" } });
     expect(b.status).toBe("closed");
     expect(b.source).toBe("desk");
-    expect(b.order).toMatchObject({ known: false, assumed: true, slot: 24, myPicks: [24, 54, 84, 114, 144, 174] });
-    expect(b.plans.map((p) => p.slot)).toEqual([19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
+    expect(b.order).toMatchObject({ known: false, assumed: false, slot: 24, myPicks: [24, 54, 84, 114, 144, 174] });
+    expect(b.plans.map((p) => p.slot)).toEqual([22, 23, 24]);
     for (const p of b.plans) {
       expect(p.picks.length).toBe(6);
       expect(p.spentM).toBeLessThanOrEqual(p.poolM + 0.01);
