@@ -29,6 +29,7 @@
  */
 import { aavForPoints, bidPoints, pointsToBeat } from "@fa/rules";
 import { pacificDay } from "../nba/calendar";
+import { calendarDay } from "./desk";
 
 export interface OffseasonBidPlan {
   player: string;
@@ -72,7 +73,20 @@ export interface OffseasonMovesPlan {
   budget: { taxLine: number; overMax: number };
   bids: OffseasonBidPlan[];
   restructure?: OffseasonRestructurePlan;
-  tenders: { season: number; tender: Array<{ player: string; expected: number }>; nonTender: string[]; decline: string[]; matchOrDecline: string[] };
+  tenders: {
+    season: number;
+    tender: Array<{ player: string; expected: number }>;
+    nonTender: string[];
+    decline: string[];
+    matchOrDecline: string[];
+    /**
+     * The Pacific day (YYYY-MM-DD) of the non-tender deadline for team control, when FODS's calendar does not show it
+     * (the calendar's "Non-Tender Deadline for Team Control" wins).
+     */
+    deadline?: string;
+    /** How many days before the deadline the reminder goes out while FODS still lists undecided players (default 3). */
+    remindDays?: number;
+  };
 }
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -112,6 +126,8 @@ export function validateOffseasonMovesPlan(raw: unknown): OffseasonMovesPlan {
   const t = p!.tenders;
   if (!t || !Array.isArray(t.tender) || !Array.isArray(t.nonTender) || !Array.isArray(t.decline) || !Array.isArray(t.matchOrDecline)) bad("tenders needs tender, nonTender, decline and matchOrDecline lists");
   for (const x of t!.tender) if (!x.player || !isNum(x.expected)) bad("each tender needs player and expected dollars");
+  if (t!.deadline !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(t!.deadline)) bad("tenders.deadline must be a day, YYYY-MM-DD");
+  if (t!.remindDays !== undefined && (!Number.isInteger(t!.remindDays) || t!.remindDays < 0)) bad("tenders.remindDays must be a whole number of days");
   return p as OffseasonMovesPlan;
 }
 
@@ -187,6 +203,10 @@ export interface OffseasonState {
   bids: LedgerBid[];
   /** The team-control page's words (the desk's read), when read. */
   teamControlText?: string;
+  /** The players FODS's team-control page lists (its table), when read: the TC players still to tender or non-tender. */
+  teamControlPlayers?: string[];
+  /** The non-tender deadline from FODS's calendar (YYYY-MM-DD, Pacific), when the desk read it. */
+  tenderDeadline?: string;
   /**
    * Walk-aways Kyle allowed past against one rival (the bid watch's `stretch`, by `nameKey` of the player): used only
    * while that rival holds the high bid on him.
@@ -237,7 +257,25 @@ export interface OffseasonMovesOutcome {
   waiting: Array<{ player: string; why: string; holds: number }>;
   /** Asks still waiting for Kyle's Approve that can no longer win (another team's bid passed them, or he signed): cancel them. */
   supersede: Array<{ id: string; player: string; why: string }>;
-  tenders: { open: boolean; text: string; lines: string[] };
+  tenders: TenderNotice;
+}
+
+/** The tenders as FODS shows them this morning, for Kyle's push (he sends them on FODS's Team Control page himself). */
+export interface TenderNotice {
+  /** FODS's team-control page shows the season's TC salary and lists his players: the window is really open. */
+  open: boolean;
+  /** The page lists players of his (the Dec 12 2026 rollover did this before the TC salary was set). */
+  listed: boolean;
+  /** The season's TC salary as the page shows it. */
+  salary?: number;
+  /** The non-tender deadline (FODS's calendar, else the plan's), YYYY-MM-DD. */
+  deadline?: string;
+  /** The reminder is due: within `remindDays` of the deadline, the deadline not passed, and players still on the page. */
+  remind: boolean;
+  /** The plan's team-control calls FODS still lists (undecided on FODS), in the plan's words. */
+  pending: string[];
+  text: string;
+  lines: string[];
 }
 
 const OPEN = new Set(["proposed", "awaiting_approval", "alerted", "submitted"]);
@@ -270,19 +308,92 @@ const EXPIRED_QUIET_MS = 2 * 86_400_000;
 /** A failed send (not an outbid) is tried again after this long. */
 const FAILED_QUIET_MS = 86_400_000;
 
-/** The tender list in Kyle's words, and whether FODS's team-control page shows the window open. */
-export function tenderNotice(plan: OffseasonMovesPlan, text: string | undefined): OffseasonMovesOutcome["tenders"] {
+/**
+ * The tender list in Kyle's words, and whether FODS's team-control page shows the window open. Open means FODS shows
+ * the season's TC salary ("2027 TC salary: $780,000"): on Dec 12 2026 its rollover listed his TC players while the
+ * page still said the commissioner had not set it, and the once-a-season push spent on that morning kept the real
+ * opening (Dec 30) quiet. The calls are split by what FODS holds: a player in a TC year is on the Team Control page
+ * (tender = Accept, non-tender); a player in an arbitration year is not, and is accepted or declined when his real-life
+ * figure comes in (the CBA's Arbitration). The reminder goes out `remindDays` before the deadline while the page still
+ * lists players the plan has a call on.
+ */
+export function tenderNotice(plan: OffseasonMovesPlan, text: string | undefined, opts: { day?: string; players?: string[]; contracts?: OffseasonState["contracts"]; deadline?: string } = {}): TenderNotice {
   const t = plan.tenders;
-  const names = [...t.tender.map((x) => x.player), ...t.nonTender, ...t.decline, ...t.matchOrDecline];
+  const season = String(t.season);
   const words = (text ?? "").toLowerCase();
-  const open = !!text && names.some((n) => words.includes(n.toLowerCase()));
+  const onPage = opts.players ? new Set(opts.players.map(nameKey)) : undefined;
+  const all = [...t.tender.map((x) => x.player), ...t.nonTender, ...t.decline, ...t.matchOrDecline];
+  const listed = onPage ? onPage.size > 0 : !!text && all.some((n) => words.includes(n.toLowerCase()));
+  const m = (text ?? "").match(new RegExp(`${season}\\s+TC salary:?\\s*\\$\\s*([\\d,]+)`, "i"));
+  const salary = m ? Number(m[1]!.replace(/,/g, "")) : undefined;
+  const open = listed && isNum(salary) && salary > 0;
+  // A player in an arbitration year (ARB1-3 on FODS) is decided when his real-life figure comes in, off the Team
+  // Control page. Any other call is a Team Control one: still to make while the page lists him, made once it does not.
+  const word = (n: string) => {
+    const w = opts.contracts?.[nameKey(n)]?.[season];
+    return typeof w === "string" ? w.toUpperCase() : undefined;
+  };
+  const isArb = (n: string) => /^ARB/.test(word(n) ?? "");
+  const stillOn = (n: string) => !onPage || onPage.has(nameKey(n));
+  const tc = [...t.tender.map((x) => x.player), ...t.nonTender].filter((n) => !isArb(n));
+  const tender = t.tender.map((x) => x.player).filter((n) => !isArb(n) && stillOn(n));
+  const nonTender = t.nonTender.filter((n) => !isArb(n) && stillOn(n));
+  const done = onPage && open ? tc.filter((n) => !onPage.has(nameKey(n))) : [];
+  const accept = t.tender.map((x) => x.player).filter(isArb);
+  const known = new Set(all.map(nameKey));
+  const unplanned = (opts.players ?? []).filter((n) => !known.has(nameKey(n)));
+  const pending = open ? [...tender, ...nonTender] : [];
+  const deadline = opts.deadline ?? t.deadline;
+  const remindDays = t.remindDays ?? 3;
+  const day = opts.day;
+  const remind = open && !!deadline && !!day && day <= deadline && daysUntil(day, deadline) <= remindDays && (pending.length > 0 || unplanned.length > 0);
   const lines = [
-    `Tender (${t.tender.length}): ${t.tender.map((x) => x.player).join(", ")}`,
-    `Non-tender (${t.nonTender.length}): ${t.nonTender.join(", ")}`,
+    `Tender (${tender.length}): ${tender.join(", ")}`,
+    `Non-tender (${nonTender.length}): ${nonTender.join(", ")}`,
+    ...(unplanned.length ? [`On FODS's Team Control page but not in the plan, your call (${unplanned.length}): ${unplanned.join(", ")}`] : []),
+    ...(done.length ? [`Already off FODS's Team Control page (${done.length}): ${done.join(", ")}`] : []),
+    ...(accept.length ? [`Accept arbitration when the real-life figure comes in, not on the Team Control page (${accept.length}): ${accept.join(", ")}`] : []),
     `Decline arbitration (${t.decline.length}): ${t.decline.join(", ")}`,
     `Match his real-life deal or decline (${t.matchOrDecline.length}): ${t.matchOrDecline.join(", ")}`,
   ];
-  return { open, text: (text ?? "").slice(0, 300), lines };
+  return { open, listed, ...(isNum(salary) ? { salary } : {}), ...(deadline ? { deadline } : {}), remind, pending, text: (text ?? "").slice(0, 300), lines };
+}
+
+/** "2027-01-12" → "Tue Jan 12". */
+function dayLabel(day: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]} ${d.getUTCDate()}`;
+}
+
+/**
+ * Kyle's push for the tenders: `open` the morning FODS opens the window (the whole list, split as FODS holds it),
+ * `remind` a few days before the deadline with the calls FODS still lists. He sends them on FODS's Team Control page
+ * himself (Accept or Non-tender); the system has not seen that form's answer yet.
+ */
+export function tenderPush(t: TenderNotice, kind: "open" | "remind"): { title: string; body: string } {
+  const due = t.deadline ? `, deadline ${dayLabel(t.deadline)}` : "";
+  const salary = t.salary !== undefined ? ` (TC salary $${t.salary.toLocaleString("en-US")})` : "";
+  const how = "Send them on FODS's Team Control page yourself: Accept for a tender, Non-tender for the rest. The arbitration calls are not on that page.";
+  if (kind === "open") return { title: `Gwinnett: tenders are open on FODS${salary}${due}`, body: `${t.lines.join("\n")}\n${how}` };
+  const n = t.pending.length;
+  const still = t.lines.filter((l) => /^(Tender|Non-tender|On FODS's Team Control page)/.test(l) && !/\(0\):/.test(l));
+  return { title: `Gwinnett: ${n} tender ${n === 1 ? "call" : "calls"} still open on FODS${due}`, body: `FODS still lists them on the Team Control page:\n${still.join("\n")}\n${how}` };
+}
+
+/** Whole days from one Pacific day (YYYY-MM-DD) to another. */
+function daysUntil(fromDay: string, toDay: string): number {
+  return Math.round((Date.parse(`${toDay}T12:00:00Z`) - Date.parse(`${fromDay}T12:00:00Z`)) / 86_400_000);
+}
+
+/** The non-tender deadline on FODS's calendar for the season (the desk's read), YYYY-MM-DD. */
+export function tenderDeadlineFrom(calendars: ReadonlyArray<{ year?: number; dates: ReadonlyArray<{ date: string; event: string }> }> | undefined, season: number): string | undefined {
+  for (const c of calendars ?? []) {
+    if (c.year !== season) continue;
+    const row = c.dates.find((d) => /non-?tender deadline/i.test(d.event));
+    const day = row ? calendarDay(row.date, c.year) : undefined;
+    if (day) return day;
+  }
+  return undefined;
 }
 
 /**
@@ -386,7 +497,7 @@ export function planOffseasonMoves(plan: OffseasonMovesPlan, state: OffseasonSta
   // Tenders FODS does not carry as dollars yet (a "TC" or "ARB" year): the plan's expected salary.
   const tenders = tendersNotOnPayroll(plan, state.contracts);
   const base = state.payroll !== undefined ? state.payroll + tenders : undefined;
-  const out: OffseasonMovesOutcome = { season: plan.season, ceiling, payroll: { ...(state.payroll !== undefined ? { fods: state.payroll } : {}), tenders, held: 0 }, bids: [], waiting: [], tenders: tenderNotice(plan, state.teamControlText), supersede: [] };
+  const out: OffseasonMovesOutcome = { season: plan.season, ceiling, payroll: { ...(state.payroll !== undefined ? { fods: state.payroll } : {}), tenders, held: 0 }, bids: [], waiting: [], tenders: tenderNotice(plan, state.teamControlText, { day, contracts: state.contracts, ...(state.teamControlPlayers ? { players: state.teamControlPlayers } : {}), ...(state.tenderDeadline ? { deadline: state.tenderDeadline } : {}) }), supersede: [] };
 
   // Every bid already out, on any target and on players outside the list, counts whatever the order (audit B-04).
   const outBids = bidsOut(plan, state);
