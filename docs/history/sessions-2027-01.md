@@ -6,6 +6,27 @@ entries as they were written.
 
 ---
 
+## The deadline plan on the Jan 1 bid list, Martinez an SP only (Plan Gwinnett's 2027 trade deadline) — Fri Jan 1, 2027, about 8:00-8:45 PM PST: the branch `claude/project-thread-l8csee`, from main c762b2b
+- Kyle's yes (8:02 PM PST, through the project chat) to rerun the deadline plan on the new bid list (PR 327's "Sale
+  only", PR 329's Abreu) and check it against Justin's Dec 29 answers; the rerun only.
+- The preview on main (Dec 10 rosters, payroll $202,873,067): $273.3M with the plan, $677K of room (it was $273.5M and
+  $537K on the Dec 16 list); Gwinnett 1,667 on paper, Jacksonville 1,592; buys Adell (Norfolk, for Lara + Musgrove) and
+  Nootbaar (Iowa, for Albertus + Musgrove): with Arozarena off, three outfielders sign and the outfield rentals pass
+  again; Sale to El Paso if it came to selling. The live job reads the same list from the morning of Jan 2 (the Jan 1
+  snapshot still had the old list: 1,661, $536,933).
+- Justin's answer 4 (an SP or an RP, never both): the plan's lineups let Nick Martinez (FODS RP,SP) fill a relief
+  slot. `parseDeadlineConfig` now takes `offseason-2027.json` `bidStrategy.pitcherRoles` (the bid run's list) and
+  `buildDeadlinePlan` applies it to the values for every team (`strength.ts` `withPitcherRoles`: his slot only, his PAR
+  stays the model's). The preview tool now passes the offseason plan as the job does (it left Kyle's keep list out too).
+  With Martinez an SP: 1,650, and Syracuse's reliever Ryan Gusto (for Lara + Jared Young, payroll even) joins as a third
+  buy. The other eight RP,SP pitchers on rosters keep both until the league sets their role (none is in an offer).
+- Justin's answer 9 (a cover holds for the current season only): `coverSource` and the plan's rules line cite it; the
+  plan still uses no cover.
+- The three questions for Justin stay open (the Dec 30 calendar lists no trade deadline). The value tables are still in
+  step: `pnpm mlb:dynasty` to a scratch file matches the fixture (Dec 24, $157,683).
+- Docs: `BASEBALL-DEADLINE.md` (money, the roles, the cover, the one-SP note, First reads of Jan 2), `ARCHITECTURE.md`,
+  the handoff's deadline and Abreu lines. Tests: the role helper, the config and a plan-level lineup.
+
 ## Count SP/RP pitchers as starters, PR 328 (Plan Gwinnett's Opening Day roster) — Fri Jan 1, 2027, about 6:35-7:30 PM PST: the branch `claude/project-thread-pwpjhd`, from main fabc6bc (main 74bb538 merged in)
 - The bid list changed on Kyle's card "Sale only" (Jan 1, 5:53 PM PST; PR 327): Arozarena and King off, Luzardo a
   primary at 5y $13.57M. `fa-mlb spring` on main: the plan 5,597 (it was 5,651 on Dec 24), 40-man 34/40; Luzardo and

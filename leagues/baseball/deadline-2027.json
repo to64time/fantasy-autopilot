@@ -100,7 +100,7 @@
   "assets": {
     "picksSource": "aaa-cba (Trades): \"Regular draft picks CANNOT be traded\"; \"Competitive Balance Round A or B draft picks CAN be traded only by the original team holding the draft pick rights.\"",
     "isbpSource": "aaa-cba (Trades): \"ISBP money CAN be traded ... No team can acquire more than 60% of the ISBP allotment via trade\". Not priced in an offer: Kyle may add it himself to close a deal.",
-    "coverSource": "aaa-cba (Trades): \"teams can elect to cover a player's salary up to 50%\". Not used at the deadline: the rest of 2027's salary is a budget only.",
+    "coverSource": "aaa-cba (Trades): \"teams can elect to cover a player's salary up to 50%\"; the commissioner (Justin), Slack DM to Kyle, Dec 29 2026, answer 9 (summarized in leagues/baseball/sources/justin-2026-12-29.txt): covered salary counts for the current season only, never future years, so at the deadline a cover could touch only the rest of 2027. Not used at the deadline: the rest of 2027's salary is a budget only, and a player's later seasons always move in full.",
     "fypdSource": "aaa-cba (Trades): \"Current year FYPD selections (players, not picks) CANNOT be traded until the completion of the World Series following their selection\": a 2027 FYPD pick on Gwinnett's farm is never offered."
   },
   "push": {
