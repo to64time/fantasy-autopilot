@@ -8,8 +8,8 @@ read). Start from the newest `gm-session` snapshot's `session.readThrough` when 
 step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) was read the same afternoon.
 
 ## Live now
-- **Jobs:** main `7b0e4d5` (PR 323, the tender fix), deployed by itself Jan 1, 5:55 PM PST (Deploy jobs run
-  53232243944, passed); before it `1121c20` (PR 321), 3:42 PM PST. A
+- **Jobs:** main `ee89cd0` (PR 325, the trade finder's current-season cover), deployed by itself Jan 1, 6:12 PM PST
+  (Deploy jobs run 53234104159, passed); before it `7b0e4d5` (PR 323, the tender fix), 5:55 PM PST. A
   merge to `main` that changes what the jobs run deploys itself (PR 309); markdown, tests and the site start nothing.
   The PC deploy (SETUP §2; `C:\Users\Stack\fa-deploy`) is the fallback. **Database:** migrations through 0023.
 - **FODS sign-in fixed and proven** (PR 308): Dec 28, 5:07 PM PST a run-out session signed in on the first try. The
@@ -72,8 +72,9 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
 1. Tonight 9:59 PM PT: the Hawks' extension window closes with no extension. The morning after PR 323's deploy, about
    9:30 AM PST: "Gwinnett: tenders are open on FODS" (9 tenders, 7 non-tenders); Sat Jan 9 the reminder if FODS still
    lists calls; none after Jan 12.
-2. Jan 12: the AAA draft lottery (the board reads the room: set `draft.json` `order.slot` if it differs from 24), the
-   non-tender deadline, the offer sheet's end (rerun `fa-mlb trades --today --offers` before then and merge it).
+2. Jan 12: the AAA draft lottery (the board reads the room: set `draft.json` `order.slot` if it differs from 24) and
+   the non-tender deadline. The offer sheet (asOf Jan 2, a cover holds for 2027 only, PR 325) stops Jan 23: rerun
+   `fa-mlb trades --today --offers` before then, or once FODS's rosters or block change, and merge it.
 3. Jan 15: the Hawks' trade deadline (no pitch after 9 PM PT); AAA 40-man locks and Rule V (don't protect yet, Justin).
 4. Jan 19-21: the releases call; Jan 20 QO deadline and MiLB FA; Jan 21 MLB FA, the repriced bids on his Approve.
 5. After each merge that changes the jobs: its Deploy jobs run passed (`gh api`, free). A migration stops at the

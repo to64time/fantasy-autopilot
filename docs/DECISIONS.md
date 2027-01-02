@@ -1441,3 +1441,10 @@ Kept verbatim so nothing of the old wording is lost.
   second its 3rd and 6th (`leagues/baseball/cba/aaa-cba.txt`, the QO table). Their bid asks lapse; the bid plan counts
   the pick cost before Jan 21 (the thread "Plan Gwinnett's free-agent bids", `mlb/src/fa_mlb/bids.py`). Bohm's is
   unaffected.
+
+**Jan 1** (Fri, 5:53 PM PST; the thread "Find Gwinnett's next trades")
+- On the card "Merge the new Gwinnett offer sheet built on Justin's cover answer?": **"Merge it"**. The commissioner
+  (Justin), Slack DM to Kyle, Dec 29 2026: covered salary counts for the current season only; future years can't be
+  covered. The trade finder now holds a cover for 2027 only (`offseason-2027.json` `trades.rules.coverSeasons` 1), and
+  the trade agent pitches from the sheet of 2027-01-02 (seven gets, stops Jan 23), each pitch still on his Approve
+  (PR 325, `docs/BASEBALL-TRADES.md` → Rerun on the commissioner's cover answer).
