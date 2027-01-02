@@ -752,6 +752,7 @@ def build(run: Run, inputs: dict | None = None, factors: tuple[float, ...] = FAC
     `moves`). Kyle's restructure uses the offseason's one (aaa-cba: one a year, once per contract), so the plans
     pick no other; contracts restructured before (money-plan.json restructuredBefore) are left out of the table."""
     inputs = inputs or load_inputs()
+    LG.apply_pitcher_roles(run.players, inputs)  # an SP or an RP, never both (Justin, Dec 29 2026, answer 4)
     moves = load_moves() if moves is None else moves
     plan = load_plan() if plan is None else plan
     budgets = budgets if budgets is not None else budgets_for(inputs)

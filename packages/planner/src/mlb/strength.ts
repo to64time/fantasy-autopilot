@@ -108,6 +108,18 @@ export interface PitcherRole {
  * slot; this holds him to his role. The list is the bid run's (`offseason-2027.json` `bidStrategy.pitcherRoles`), matched
  * by name as there. Only his slot changes: his PAR stays the model's.
  */
+/**
+ * The offseason plan's pitcher roles (`leagues/baseball/offseason-2027.json` `bidStrategy.pitcherRoles`), checked: each
+ * names a player and SP or RP. A role that is neither throws (a broken list is never guessed at); none listed, none.
+ */
+export function parsePitcherRoles(offseason: unknown): PitcherRole[] {
+  const r = pitcherRolesFile.safeParse(offseason);
+  if (!r.success) throw new Error(`offseason plan: ${r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  return r.data.bidStrategy?.pitcherRoles ?? [];
+}
+
+const pitcherRolesFile = z.object({ bidStrategy: z.object({ pitcherRoles: z.array(z.object({ player: z.string().min(1), role: z.enum(["SP", "RP"]) })).optional() }).optional() });
+
 export function withPitcherRoles(values: MlbValuesFile, roles: readonly PitcherRole[]): MlbValuesFile {
   if (!roles.length) return values;
   const byName = new Map(roles.map((r) => [playerNameKey(r.player), r.role]));

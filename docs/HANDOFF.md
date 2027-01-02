@@ -1,4 +1,4 @@
-# Handoff — Fri Jan 1, 2027, about 8:30 PM PST
+# Handoff — Fri Jan 1, 2027, about 8:45 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -47,7 +47,11 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
 - **AAA moves to 1 SP and a rotation** (Justin; his tutorial is coming). The lineups and pitching plan still use the CBA's
   2 SP and 6 active SP (`intake.json` `roster.starters` is a doubt). The rebuild waits on the tutorial. A pitcher is SP
   or RP, never both: the spring plan, the call-ups and the pitching plan count every pitcher FODS lists at SP against
-  the six (`spring-2027.json` `roster.spCount`, PR 328); the slot filling does not yet.
+  the six (`spring-2027.json` `roster.spCount`, PR 328); the slot filling does not yet. Every other lineup count holds
+  the pitchers `offseason-2027.json` `bidStrategy.pitcherRoles` names (Martinez: SP) to their role: the bid run (PR
+  329), the deadline plan (PR 330), and, in the pull request after it, the jobs' shared values read (the rival
+  tracker, the report, the bid watch) and the Python money plan, trade finder and offseason planner. The other eight
+  RP,SP pitchers on rosters keep both slots there until the league sets their role (the spring count takes them as SP).
 - **Options:** only TC and ARB players can be optioned; a guaranteed deal must clear waivers to go down. The spring plan
   goes by both answers: on the bid list in force (with Abreu, PR 329) it scores 5,507 (5,443 without him), Nick
   Martinez ($1.00M guaranteed) is a keep or waive in place of Roupp, and Pages waits in the minors as the second catcher
@@ -56,12 +60,14 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   The money plan prices them that way since PR 326 (merged on Kyle's "merge", Jan 1 6:50 PM PST; it deploys itself),
   rerun on the "Sale only" list: Holliday now, 2030-37 at $5.67M, and Sogard at $760K, both unconfirmed (no word on
   extending TC or ARB players); 2027 $270.7M, 2028 planned $237.6M, $6.4M under the line (before Abreu's $2.58M).
-- **The deadline plan reads the Jan 1 bid list** from the morning of Jan 2 (it reads `offseason-moves.json` each
-  morning; `docs/BASEBALL-DEADLINE.md` → First reads): $273.3M, $677K of room; Jacksonville 1,592 on paper. Live it
-  reads Gwinnett 1,667 with two buys, Adell (Norfolk) and Nootbaar (Iowa). The next pull request from "Plan Gwinnett's
-  2027 trade deadline" holds Martinez to SP there too (`withPitcherRoles`; Justin's answer 4), which reads 1,650 and
-  adds Syracuse's reliever Gusto as a third buy, and cites Justin's one-season cover; it deploys itself on his merge.
-  Sale to El Paso if it came to selling.
+- **The deadline plan reads the Jan 1 bid list with Martinez an SP** (PR 330, merged on Kyle's card 8:23 PM PST, live
+  8:24 PM as Trigger.dev 20270102.8; `docs/BASEBALL-DEADLINE.md` → First reads): $273.3M, $677K of room; Gwinnett
+  1,650 on paper, Jacksonville 1,592; buys Adell (Norfolk), Nootbaar (Iowa) and the reliever Gusto (Syracuse), each
+  about even on salary; Sale to El Paso if it came to selling. The first run with it is Sat Jan 2's morning.
+- **The rival tracker with Martinez an SP** (the pull request after 330; Dec 10 rosters): the plan 1,650, and
+  Jacksonville 1,652 if it spends its room well (Yandy Diaz +60), 2 ahead (it read 15 behind while Martinez could
+  relieve). The money fixture (Jan 2) and the offer sheet (Jan 2) were built before the Python side held him to SP:
+  their next reruns pick it up.
 - **Gwinnett's tender list never reached Kyle** when FODS opened the tenders (Dec 30): the once-a-season push had fired
   Dec 12, before the TC salary was set. Fixed in PR 323 (merged Jan 1, 5:54 PM PST; it deploys itself): the push waits
   for the TC salary, splits the calls as FODS's Team Control page holds them, and reminds once 3 days before the Jan 12
@@ -76,7 +82,7 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   only if each clears waivers before MLB FA opens Jan 21, so decide by about **Jan 19**; the 2028-31 savings are the same
   any time before Dec 11 2027. Any extension (the plan's Holliday and Sogard) is his on FODS by Mar 23. Accept
   the baseball ruleset. Sale's and Bohm's bid asks run to 10:40 PM PT tonight; the next morning's
-  plan asks on PR 327's list. The merge of the deadline plan's pitcher-roles pull request (it deploys itself).
+  plan asks on PR 327's list.
 - iPhone notifications (SETUP §14), HypeSeason's PC part (`restart-loop.cmd`), `CRON_SECRET` on Vercel (he pastes it).
 - Open pull requests: 289 (extend nobody), 307, 313, 314, and Dependabot's 283 and 322 (a session runs `pnpm check` first).
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).

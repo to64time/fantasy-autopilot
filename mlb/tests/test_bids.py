@@ -325,3 +325,27 @@ def test_a_pitcher_the_league_counts_as_a_starter_fills_only_starter_slots():
     other = PlayerValue(None, "Other Arm", 30.0, "P", {"SP", "RP"}, None, SimpleNamespace(start_share=0.5), [])
     s.apply_roles([dual, other])
     assert dual.elig == {"SP"} and other.elig == {"SP", "RP"}
+
+
+def test_the_money_plan_trade_finder_and_offseason_planner_hold_a_pitcher_to_his_one_role():
+    """league.apply_pitcher_roles, which payroll.build, trades.find and offseason.build call on the run's players: the
+    same list as the bid run (Justin's answer 4, Dec 29 2026). Six better starters fill the SP slots; listed SP,RP
+    Martinez relieves, held to SP he sits, and his PAR is the same either way."""
+    from fa_mlb import league as LG
+
+    def arm(name, elig, pts, gs=30.0):
+        return PlayerValue(None, name, 30.0, "P", set(elig), None, SimpleNamespace(start_share=1.0),
+                           [Season(2027, pts_p=pts, gs=gs, start_eq=gs)])
+
+    repl = Replacement({**REPL.rate, "SP": 7.0, "RP": 1.6}, {})
+    six = [arm(f"Starter {i}", {"SP"}, 600.0 - 10 * i) for i in range(6)]
+    martinez = arm("Nick Martinez", {"SP", "RP"}, 400.0)
+    listed = LG.best_lineup(six + [martinez], 0, repl)
+    assert any(c is martinez and sl == "RP" for sl, c, _ in listed.pitchers)
+    LG.apply_pitcher_roles(six + [martinez], INPUTS)
+    assert martinez.elig == {"SP"}
+    held = LG.best_lineup(six + [martinez], 0, repl)
+    assert all(c is not martinez for _, c, _ in held.pitchers)
+    assert held.total == pytest.approx(listed.total - LG.pitcher_par(martinez, martinez.seasons[0], repl))
+    with pytest.raises(ValueError, match="pitcherRoles"):
+        LG.apply_pitcher_roles([martinez], {"bidStrategy": {"pitcherRoles": [{"player": "Nick Martinez", "role": "SP/RP"}]}})

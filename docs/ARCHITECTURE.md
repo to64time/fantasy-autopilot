@@ -1803,15 +1803,20 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   test against every permutation), `hitterPar` (points − games × the slot's replacement rate), `bestPar`,
   `bestLineup` (9 hitter slots, 6 SP, 4 RP; a pitcher tagged RP or untagged relieves), `onTeamIn` (salary, TC, ARB… or
   an unsigned minor leaguer for the season), `playerNameKey` / `valueOf` (by FODS id, else by name among the model
-  run's free agents for an id unknown at the run), `teamStrength`, `leagueStrength`, `leagueFarms`. A copy of
-  `mlb/src/fa_mlb/league.py` `best_lineup`: within 0.3 PAR of the planner's 30 teams on the Dec 10 rosters.
+  run's free agents for an id unknown at the run), `teamStrength`, `leagueStrength`, `leagueFarms`,
+  `parsePitcherRoles` / `withPitcherRoles` (`offseason-2027.json` `bidStrategy.pitcherRoles`: a named pitcher fills
+  only his role's slots; Justin's answer 4 of Dec 29 2026). A copy of `mlb/src/fa_mlb/league.py` `best_lineup`: within
+  0.3 PAR of the planner's 30 teams on the Dec 10 rosters; `league.apply_pitcher_roles` is the Python side of the roles
+  (called by `payroll.build`, `trades.find`, `offseason.build`; the bid run's `Strategy.apply_roles` reads the same list).
 - `@fa/planner` `mlb/weekly-report.ts` (subpath `mlb-weekly-report`; pure): `buildGwinnettReport` (sections race /
   money / farm / moves / league, one push line each), `realCost` (FODS's buy-in to the line, the CBA's tax by band at
   the season's offense), `projectedSeeds` (division leaders, then wild cards), `reportSeason` (November on: next).
 - `tools/build-mlb-values.ts` (`pnpm mlb:values`): the model's values and prospect tables → `fixtures/models/
   mlb-values-<season>.json` (shipped with the jobs by `repo-files.ts`).
 - `apps/worker` `lib/baseball-report.ts`: `gwinnettReportConfig` (`leagues/baseball/report.json` + `desk.json`),
-  `mlbValues`, `newestAndBefore` (a kind's newest snapshot and the newest at least 6 days older, else the oldest
+  `mlbValues` (the values file with the season's offseason plan's pitcher roles applied, for every job that reads it:
+  the report, rivals, bid watch, deadline plan, draft board; no plan file, FODS's lists; a broken role list throws),
+  `newestAndBefore` (a kind's newest snapshot and the newest at least 6 days older, else the oldest
   before it), `gatherGwinnettReport` (rosters, desk reads, the Slack digest's posts, the ledger of league `baseball`
   or any `mlb` league; each part on its own). `trigger/baseball-report.ts` (task `baseball-report`, micro, 2 attempts):
   a `baseball-weekly-report` snapshot (league null) and one push (group `report`, kind `baseball-report`, path
