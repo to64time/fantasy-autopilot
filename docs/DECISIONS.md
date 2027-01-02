@@ -1438,9 +1438,15 @@ Kept verbatim so nothing of the old wording is lost.
   not resolved by an answer): `docs/HANDOFF.md` → Waiting on Kyle.
 - His card **"Yes, reprice those three first"** ("Count the draft picks a QO signing costs before bidding on King,
   Sale, Arozarena?"): the three got QOs on Dec 31, so signing one costs a taxpayer its 2nd and 5th picks and $1M ISBP, a
-  second its 3rd and 6th (`leagues/baseball/cba/aaa-cba.txt`, the QO table). Their bid asks lapse; the bid plan counts
-  the pick cost before Jan 21 (the thread "Plan Gwinnett's free-agent bids", `mlb/src/fa_mlb/bids.py`). Bohm's is
-  unaffected.
+  second its 3rd and 6th (`leagues/baseball/cba/aaa-cba.txt`, the QO table). Their asks lapse, and the bid plan counts
+  what a QO signing costs before free agency opens Jan 21
+  (`mlb/src/fa_mlb/bids.py`, `leagues/baseball/offseason-2027.json` `qualifyingOffer.signing` and `bidStrategy.qoCost`;
+  `docs/BASEBALL-FA-BIDS.md` → Qualifying offers). Bohm's ask is unaffected.
+- 5:53 PM PST, his card **"Sale only"** on "Which qualifying-offer players should Gwinnett still bid on?" (the thread
+  "Plan Gwinnett's free-agent bids"; the picks counted at the draft board's full value, none of the three worth his
+  price alone): Sale keeps his 2-year $14.74M ask and the cost of his QO (the 2nd and 5th round picks and $1M of pool
+  money) is Kyle's (`bidStrategy.qoCost.kept`); Arozarena and King leave the list (`bidStrategy.skip`, out of `must`);
+  Luzardo moves up from backup, asked now. The other rows keep the prices he approved (`--only`).
 
 **Jan 1** (Fri, 5:53 PM PST; the thread "Find Gwinnett's next trades")
 - On the card "Merge the new Gwinnett offer sheet built on Justin's cover answer?": **"Merge it"**. The commissioner

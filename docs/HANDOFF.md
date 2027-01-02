@@ -1,4 +1,4 @@
-# Handoff — Fri Jan 1, 2027, about 5:15 PM PST
+# Handoff — Fri Jan 1, 2027, about 6:35 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -8,8 +8,8 @@ read). Start from the newest `gm-session` snapshot's `session.readThrough` when 
 step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) was read the same afternoon.
 
 ## Live now
-- **Jobs:** main `ee89cd0` (PR 325, the trade finder's current-season cover), deployed by itself Jan 1, 6:12 PM PST
-  (Deploy jobs run 53234104159, passed); before it `7b0e4d5` (PR 323, the tender fix), 5:55 PM PST. A
+- **Jobs:** main `fabc6bc` (PR 327, the QO bid costs), deployed by itself Jan 1, 6:30 PM PST (Deploy jobs run
+  53236003424, passed); earlier that evening PR 323 (the tender fix, 5:55 PM) and PR 325 (the cover rule, 6:12 PM). A
   merge to `main` that changes what the jobs run deploys itself (PR 309); markdown, tests and the site start nothing.
   The PC deploy (SETUP §2; `C:\Users\Stack\fa-deploy`) is the fallback. **Database:** migrations through 0023.
 - **FODS sign-in fixed and proven** (PR 308): Dec 28, 5:07 PM PST a run-out session signed in on the first try. The
@@ -23,7 +23,11 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   runs to **Jan 15** (`docs/DEADLINE-PLAN.md`), pitches on his tap, absorb asks capped at what the league has paid (PR
   321). **Extend nobody** (Dec 22) stands: extensions, G-League FA and two-ways close **tonight, 9:59:59 PM PT** (Memphis).
 - **Gwinnett:** desk, bids, bid watch, rivals, money, news, draft board and trade agent each morning (`docs/BASEBALL-*.md`),
-  bids up to the $274M ceiling on his Approve. Bids are proposed again since Dec 28 (PR 301's FODS list lookup).
+  bids up to the $274M ceiling on his Approve, proposed again since Dec 28 (PR 301). **Qualifying offers:** King, Sale
+  and Arozarena carry one (Dec 31); a taxpayer's first QO signing costs its 2nd and 5th picks and $1M, a second its 3rd
+  and 6th, and the bid plan now counts it (`docs/BASEBALL-FA-BIDS.md` → Qualifying offers). His card "Sale only" (Jan 1,
+  5:53 PM PST): Arozarena and King off, Luzardo a primary (PR 327, merged 6:14 PM PST; it deploys itself). A bid over a
+  QO must be on FODS before Jan 21, 11:59 PM ET. FODS still stops bids at 5 years (Justin allows 8, will amend it).
 - **Justin's answers (Dec 29, questions 1-13) are in the repo:** the intake and draft ruleset (39 of 50 answered, 90 of
   90 quotes; `docs/LEAGUE-INTAKE.md`) cite `leagues/baseball/sources/justin-2026-12-29.txt` and `slack-2026-12-30.txt`,
   both summaries, not his words. The draft board reads slot 24 (his sheet: no lottery odds, about 22 after the tax
@@ -46,10 +50,6 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
 - **Extensions are priced by FODS's calculator**, not the CBA's 150% (the CBA is out of date; Justin will rewrite it): the
   money plan's extension part is wrong. The money thread has the card "Rebuild the extension plan on FODS's calculator
   price now?".
-- **Three bid targets got QOs** (Dec 31: King to Worcester, Sale and Arozarena to Indianapolis); a taxpayer signing one
-  forfeits its 2nd and 5th picks and $1M ISBP, a second its 3rd and 6th. `bids.py` ignores it; on his card ("Yes,
-  reprice those three first") the thread "Plan Gwinnett's free-agent bids" reprices them before Jan 21. Bohm is
-  unaffected. FODS still stops bids at 5 years (Justin allows 8 and will amend it).
 - **Gwinnett's tender list never reached Kyle** when FODS opened the tenders (Dec 30): the once-a-season push had fired
   Dec 12, before the TC salary was set. Fixed in PR 323 (merged Jan 1, 5:54 PM PST; it deploys itself): the push waits
   for the TC salary, splits the calls as FODS's Team Control page holds them, and reminds once 3 days before the Jan 12
@@ -62,8 +62,8 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
 - **Gwinnett:** tenders and non-tenders on FODS by **Jan 12** (list in `offseason-moves.json`); the release of
   Woodruff, Cortes and Winker (his Dec 21 "wait to hear from Justin"; Justin never answered it): the 2027 part counts
   only if each clears waivers before MLB FA opens Jan 21, so decide by about **Jan 19**; the 2028-31 savings are the same
-  any time before Dec 11 2027. Accept the baseball ruleset. Bohm's 5-year bid ask runs to 10:40 PM PT tonight (King's, Sale's and Arozarena's lapse
-  for the repricing).
+  any time before Dec 11 2027. Accept the baseball ruleset. Sale's and Bohm's bid asks run to 10:40 PM PT tonight; the next morning's
+  plan asks on PR 327's list.
 - iPhone notifications (SETUP §14), HypeSeason's PC part (`restart-loop.cmd`), `CRON_SECRET` on Vercel (he pastes it).
 - Open pull requests: 289 (extend nobody), 307, 313, 314, and Dependabot's 283 and 322 (a session runs `pnpm check` first).
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).
@@ -76,7 +76,8 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
    the non-tender deadline. The offer sheet (asOf Jan 2, a cover holds for 2027 only, PR 325) stops Jan 23: rerun
    `fa-mlb trades --today --offers` before then, or once FODS's rosters or block change, and merge it.
 3. Jan 15: the Hawks' trade deadline (no pitch after 9 PM PT); AAA 40-man locks and Rule V (don't protect yet, Justin).
-4. Jan 19-21: the releases call; Jan 20 QO deadline and MiLB FA; Jan 21 MLB FA, the repriced bids on his Approve.
+4. Jan 19-21: the releases call; Jan 20 QO deadline and MiLB FA; Jan 21 MLB FA (Sale's bid over his QO in by 11:59 PM
+   ET).
 5. After each merge that changes the jobs: its Deploy jobs run passed (`gh api`, free). A migration stops at the
    migration check: Set up database on Kyle's OK, then Run workflow.
 6. Justin's 1-SP tutorial: rebuild the lineup and pitching plans, settle `roster.starters`; add the options rule to the
