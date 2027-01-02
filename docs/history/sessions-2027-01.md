@@ -28,10 +28,13 @@ entries as they were written.
   questions (the six SP after the rotation change, Rule V: Justin said Jan 1 not to protect anyone yet). With Martinez
   an SP, Bednar and Hall are the only relievers and two of the four relief slots go unused each day: the next relievers
   (31 to 45 points) add less than the last bench bat (Raley, 49), so a reliever worth about 50 points or more would add
-  to the plan (told the bids thread). The plan doc (Claude Doc) and the project files' `mlb-spring` tables are
-  refreshed; the old-count run is kept in `mlb-spring/before-sp-ruling-2027-01-02/`.
+  to the plan (told the bids thread). The bids thread added Bryan Abreu (RP, 5y up to $2.58M, a primary; PR 329, live
+  about 7:27 PM PST), merged in here: the plan 5,507, 17 H / 9 P, 40-man 35/40, Abreu in the bullpen and Pages back to
+  the 40-man's minors (one catcher on the 26-man; Pages and Salazar next up). The plan doc (Claude Doc) and the project
+  files' `mlb-spring` tables are refreshed; the old-count run is kept in `mlb-spring/before-sp-ruling-2027-01-02/`.
 - Tests: `mlb/tests/test_spring.py` (the count, the keep-or-waive swap), `packages/planner/test/mlb-pickups.test.ts`.
-  `pnpm check` passed (3,807 tests, 3 skipped, and the Python suite) before main was merged in.
+  `pnpm check` passed (3,807 tests, 3 skipped, and the Python suite) before main was merged in, and again after each
+  merge of main (PRs 324 and 326, then 329).
 
 ## A reliever for the room left (Plan Gwinnett's free-agent bids) — Fri Jan 1, 2027, about 7:00-7:30 PM PST: the branch `claude/project-thread-fw7vcs`, from main 74bb538
 - After PR 327 went live (6:30 PM PST), the spring thread's rerun on Justin's answer 4 (no SP/RP dual: Nick Martinez

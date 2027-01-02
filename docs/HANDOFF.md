@@ -49,8 +49,8 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   or RP, never both: the spring plan, the call-ups and the pitching plan count every pitcher FODS lists at SP against
   the six (`spring-2027.json` `roster.spCount`, PR 328); the slot filling does not yet.
 - **Options:** only TC and ARB players can be optioned; a guaranteed deal must clear waivers to go down. The spring plan
-  goes by both answers: on the "Sale only" list it scores 5,443 (5,597 on the old count), Nick Martinez ($1.00M
-  guaranteed) is a keep or waive in place of Roupp, and two of the four relief slots go unused
+  goes by both answers: on the bid list in force (with Abreu, PR 329) it scores 5,507 (5,443 without him), Nick
+  Martinez ($1.00M guaranteed) is a keep or waive in place of Roupp, and Pages waits in the minors as the second catcher
   (`docs/BASEBALL-SPRING.md`; tables in the project files' `mlb-spring`).
 - **Extensions are priced by FODS's calculator**, not the CBA's 150% (the CBA is out of date; Justin will rewrite it).
   The money plan prices them that way since PR 326 (merged on Kyle's "merge", Jan 1 6:50 PM PST; it deploys itself),
