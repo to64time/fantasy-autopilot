@@ -1,4 +1,4 @@
-# Handoff — Fri Jan 1, 2027, about 9:15 PM PST
+# Handoff — Fri Jan 1, 2027, about 9:30 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -60,6 +60,11 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   The money plan prices them that way since PR 326 (merged on Kyle's "merge", Jan 1 6:50 PM PST; it deploys itself),
   rerun on the "Sale only" list: Holliday now, 2030-37 at $5.67M, and Sogard at $760K, both unconfirmed (no word on
   extending TC or ARB players); 2027 $270.7M, 2028 planned $237.6M, $6.4M under the line (before Abreu's $2.58M).
+- **Gwinnett's Rule V plan** (PR 333, merged on Kyle's "merge", Jan 1 9:29 PM PST; it deploys itself;
+  `docs/BASEBALL-RULE5.md`): the desk reads FODS's eligible list each morning and `/baseball/rule5` shows the plan, first
+  on Sat Jan 2's morning run. First read (554 in AAA, 13 Gwinnett's): protect no one (Tur, $5.7M, 47th of the 407 likely
+  left); picks likely there at 24 are $7-9M prospects; any pick costs about $780K against $677K of room under $274M: his
+  call. Justin has posted no Rule V rules (don't protect yet, Jan 1); 6 of the plan's 8 rules wait on him.
 - **The deadline plan reads the Jan 1 bid list with Martinez an SP** (PR 330, merged on Kyle's card 8:23 PM PST, live
   8:24 PM as Trigger.dev 20270102.8; `docs/BASEBALL-DEADLINE.md` → First reads): $273.3M, $677K of room; Gwinnett
   1,650 on paper, Jacksonville 1,592; buys Adell (Norfolk), Nootbaar (Iowa) and the reliever Gusto (Syracuse), each
@@ -77,11 +82,6 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   run expiry (R-04, R-21). Hawks market values (MV-c): 5 of 10 trades, next count Tue Jan 5.
 
 ## Waiting on Kyle
-- **Gwinnett's Rule V plan** (`docs/BASEBALL-RULE5.md`, the pull request from "Plan Gwinnett's Rule V draft"): his merge
-  (it deploys itself; the desk reads FODS's eligible list each morning after, and `/baseball/rule5` shows the plan).
-  First read, on FODS's list (554 in AAA, 13 Gwinnett's): protect no one (Tur, $5.7M, ranks 47th of the 407 likely left
-  once owners protect); picks likely there at 24 are $7-9M prospects. Any pick costs about $780K against $677K of room
-  under $274M (the deadline plan's count): his call. Justin has posted no Rule V rules (don't protect yet, Jan 1); 6 of the plan's 8 rules wait on him.
 - **Gwinnett:** tenders and non-tenders on FODS by **Jan 12** (list in `offseason-moves.json`); the release of
   Woodruff, Cortes and Winker (his Dec 21 "wait to hear from Justin"; Justin never answered it): the 2027 part counts
   only if each clears waivers before MLB FA opens Jan 21, so decide by about **Jan 19**; the 2028-31 savings are the same

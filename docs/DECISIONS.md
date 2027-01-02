@@ -1471,3 +1471,4 @@ Kept verbatim so nothing of the old wording is lost.
   Justin about the rules (his Jan 1 "Don't send" stands): each rule says whether Justin posted it.
 - His card **"Read it now"** ("Read FODS's Rule V eligible list now with one cloud read?"): one `fods-page` read request
   for `/baseball/rule5/eligible`. From then the desk reads the list each morning (the window `rule5-eligible`).
+- The same evening (9:29 PM PST), on the coordinator's post of the plan: **"merge"** (PR 333).
