@@ -147,6 +147,23 @@
     "amount": 23150000,
     "source": "ap-qo-2026 (real life; the CBA: \"These amounts are based on real life dollar figures\")",
     "rule": "FODS /baseball/qualifying-offers: a pending free agent who spent the whole regular season on your 26-man is QO-eligible; being optioned, DFA'd, outrighted, released or traded counts against him. Yes sends him into bidding with your 1-year bid at the QO amount; if nobody outbids it, he re-signs. If he signs elsewhere, the CBA gives a Competitive Balance Round B pick, and the signing team forfeits a draft pick and $500K-$1M of its international pool.",
+    "made": [
+      { "player": "Michael King", "team": "Worcester Red Sox", "fodsId": "4daa9ba1-938d-481f-9547-71d3f4c96efb" },
+      { "player": "Chris Sale", "team": "Indianapolis Indians", "fodsId": "616a715b-6f65-4db7-9267-222ce1f0a74f" },
+      { "player": "Randy Arozarena", "team": "Indianapolis Indians", "fodsId": "790e8ebe-374f-4eed-9369-83639586bb7c" }
+    ],
+    "madeSource": "FODS AAA pending bids, the desk's read of Fri Jan 1 2027 8:42 AM PST: each at 1 year, $23,150,000, 46.30 bid points, the QO team the high bidder, ending Jan 21, 11:59 PM EST; FODS's Qualifying Offers page the same morning: \"QO amount: $23,150,000 (1 year). Decide by Jan 20. Unchallenged QOs re-sign Jan 21 at 11:59 PM ET.\" The AAA Slack's #transactions-feed posted the three QOs Dec 30 2026 - Jan 1 2027. The other five QOs of real life (AP, Nov 2 2026) were not made in AAA.",
+    "signing": {
+      "taxpayer": true,
+      "taxpayerSource": "FODS /league/irl-financials (AAA 2026): Gwinnett's 2026 payroll $256,391,119, over the 2026 line of $241,000,000 (money.taxLine), so Gwinnett signs as a taxpayer in the previous season",
+      "forfeits": [
+        { "rounds": [2, 5], "isbp": 1000000 },
+        { "rounds": [3, 6], "isbp": 0 }
+      ],
+      "forfeitsSource": "aaa-cba, Qualifying Offer table, the Taxpayer row: \"2nd and 5th Highest | $1,000,000 | 3rd and 6th Highest | $0\" (first signing, then second). Gwinnett has no competitive-balance pick (Justin's Dec 29 2026 sheet), so its 2nd and 5th highest picks are its 2nd and 5th round picks. The International Signing Bonus Pool line above the table (\"Any team who signs a player that was extended a Qualifying Offer will have $500,000 deducted\") is the table's non-taxpayer amount. FODS's Qualifying Offers page (Jan 1 2027) gives the QO amount only, no cost; Justin (Dec 29 2026) says the CBA is out of date and he will rewrite it.",
+      "beyond": "The table stops at a second signing: what a third costs is not written (unclear), so the bid plan takes at most two.",
+      "whichDraft": "The CBA says only that the original team gets a Competitive Balance Round B pick \"in the upcoming FYPD\"; Justin's sheet for the coming draft lists picks forfeited for last winter's QO signings. Read as the first FYPD after the signing (the 2026 class's draft if it is held after Jan 21, else the 2027 class's), priced on the 2026 class's values."
+    },
     "eligibility": {
       "Yandy Diaz": {
         "eligible": false,
@@ -299,7 +316,8 @@
       "tradable": "Players, ISBP money, and Competitive Balance Round Picks (stipulations apply).",
       "cover": "Salary cap money CANNOT be traded, however, teams can elect to cover a player’s salary up to 50%.",
       "coverMax": 0.5,
-      "coverOpenQuestion": "Does a covered share hold for every remaining year of the contract, or only the current season? The finder assumes every year (a question for Justin).",
+      "coverSeasons": 1,
+      "coverSeasonsSource": "The commissioner (Justin), Slack DM to Kyle, Dec 29 2026: covered salary counts for the current season only; future years can't be covered. The finder holds a cover for the current season (2027) and charges later years in full to the team that gets the player.",
       "picks": "Regular draft picks CANNOT be traded (Except for the startup draft).",
       "isbp": "No team can acquire more than 60% of the ISBP allotment via trade",
       "fypd": "Current year FYPD selections (players, not picks) CANNOT be traded until the completion of the World Series following their selection"
@@ -382,12 +400,26 @@
     "rivalDirection": "The trade finder's: what a team said (trades.directions), else its 2027 strength rank (1-10 compete, 11-20 retool, 21-30 rebuild).",
     "lateFrom": "2027-02-01",
     "lateFromNote": "An 'answer' target nobody has bid on is opened from this day: about seven weeks before MLB's 2027 opening day (Mar 24), when FODS's 2026 market was still signing players (its bids ran Feb 23 to Aug). The league has no 2027 dates yet (FODS calendar, Dec 16 2026): move it when Justin sets them.",
+    "qoCost": {
+      "draftSlot": 24,
+      "draftSlotSource": "Where Gwinnett picks each round: the rookie draft board's working reading (leagues/baseball/draft.json order.slotRange 19-28; Justin's Dec 29 2026 sheet lists Gwinnett 24th among the playoff teams before the luxury-tax slides, about pick 22-24). Slots 22 to 26 give the same cost within $0.2M.",
+      "fixture": "fixtures/models/mlb-fypd-2026.json",
+      "reading": "A QO signing's picks cost what Gwinnett's draft loses without them: the board's plan of six picks (the league takes players in the real draft's order, every bonus inside the pool) with and without the forfeited rounds, a forfeited pick's slot money leaving the pool with it, each player at the board's value (the 2008-2016 draft curve: his next nine MLB seasons above the minimum, 0.9 a year, in the league's dollars). Counted at that full value: a drafted prospect can be traded after the World Series that follows his draft (aaa-cba Trades), so he is worth his league value to a contender too.",
+      "isbpPerDollar": 1.0,
+      "isbpNote": "International pool money is counted at its face: the values model does not value international amateurs (trades.py says the same of ISBP in trades).",
+      "kept": ["Chris Sale"],
+      "keptSource": "Kyle's card of Fri Jan 1 2027, 5:53 PM PST: \"Sale only\" on \"Which qualifying-offer players should Gwinnett still bid on?\" (the plan with the picks counted at the draft board's full value, thread \"Plan Gwinnett's free-agent bids\"): a kept player is still bid a point over his QO, and his signing still counts toward the table (the next one costs the next row), but the cost is Kyle's call, not off his walk-away."
+    },
     "minValue": 1000000,
     "maxTargets": 60,
     "maxSignings": 8,
     "backups": 3,
-    "must": ["Chris Sale", "Ramon Laureano", "Ian Happ", "Randy Arozarena", "Alec Bohm", "David Bednar", "Michael King"],
+    "must": ["Chris Sale", "Ramon Laureano", "Ian Happ", "Alec Bohm", "David Bednar"],
     "mustNote": "Free agents Kyle wants first, in order, at the likely price; the rest are picked by value per 2027 dollar. Kyle's card in the rival tracker's thread, Wed Dec 16 2026 1:01 PM PST: \"Swap Sale in for Luzardo\" on \"Swap Chris Sale in for Jesus Luzardo in Gwinnett's bid plan?\" (Sale, Arozarena, Happ, Bednar, Bohm, Rico Garcia for $55.0M: 1,453 PAR, 71 ahead of Jacksonville's best reply). Then the seven of the list Kyle kept, in its order (his card Wed Dec 16 2026 7:15 PM PST: \"Keep the current list\" on \"Reprice Gwinnett's free-agent bids with the new pitcher projections?\"), priced on the values in force when the ceiling rose to $274M.",
+    "skip": [
+      {"player": "Randy Arozarena", "why": "Kyle's card of Fri Jan 1 2027, 5:53 PM PST: \"Sale only\" on \"Which qualifying-offer players should Gwinnett still bid on?\" (the plan with the picks counted at the draft board's full value, thread \"Plan Gwinnett's free-agent bids\"): he left the list, so no bid is asked and he is never a target"},
+      {"player": "Michael King", "why": "Kyle's card of Fri Jan 1 2027, 5:53 PM PST: \"Sale only\" on \"Which qualifying-offer players should Gwinnett still bid on?\" (the plan with the picks counted at the draft board's full value, thread \"Plan Gwinnett's free-agent bids\"): he left the list, so no bid is asked and he is never a target"}
+    ],
     "notInPool": ["Kyle Leahy", "Charlie Blackmon", "Jonathan Bowlan", "Julian Garcia", "Luis Ortiz", "José Suarez", "Drew Sommers"],
     "notInPoolSource": "Unrostered players the model values but FODS's AAA MLB Free Agents list does not carry: all six pages of /baseball/free-agents (546 players) read Wed Dec 16 2026 at 2:08 PM PST (Drew Sommers added at 3:40 PM PST: the playing-time model v1's bid run picked him, and none of the six pages carries him). The autopilot finds a bid on that list, so a bid for one of them would wait forever and hold its price in the budget. Read the list again (the desk's fods-page capture, ?page=1-6) before adding an unrostered target."
   }

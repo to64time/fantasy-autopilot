@@ -86,8 +86,43 @@ player).
   they save added to the budget.
 
 Not priced: prospects without a projection (the draft and prospect board adds them), ISBP money, and the real tax
-dollars a salary trade saves. Open question for Justin: does a covered share hold for every year of the contract (the
-finder assumes so)?
+dollars a salary trade saves. A covered share holds for the current season only (the commissioner, Justin, Slack DM to
+Kyle, Dec 29 2026: future years can't be covered; `trades.rules.coverSeasons` 1): the team that gets a covered player
+pays his later years in full, in both readings and in the salary by season (until Jan 1 2027 the finder held a cover
+for every year of the contract).
+
+## Rerun on the commissioner's cover answer (Fri Jan 1 2027, PST)
+
+The commissioner (Justin) answered Kyle's question in a Slack DM on Dec 29 2026: covered salary counts for the current
+season only, and future years can't be covered. The finder had held a cover for every year of the contract; it now
+holds it for 2027 only (`trades.rules.coverSeasons` 1, `Realism.cover_seasons`, used by `Side.gain`, `surplus_view`
+and `neutral_balance`). Reruns, on the same Dec 10 rosters, values v5 (Dec 24) and the desk's trade block of Jan 1
+2027 (`trade-block-aaa-2027-01-01.json`: 39 players from 14 teams; new are Round Rock's Vladimir Guerrero Jr., Rece
+Hinds and Davis Martin, gone are Round Rock's Jhoan Duran and Toledo's Zack Gelof).
+
+- **The sheet** (`leagues/baseball/trade-offers.json`, asOf 2027-01-02, so pitchable to Jan 23): seven gets, was four.
+  In order: Bryan Reynolds from Syracuse for Musgrove + Spence (Gwinnett +$11.3M, Syracuse +$18.1M, +78.9 lineup
+  points in 2027); Kody Clemens from Lehigh Valley for Roupp + Musgrove at 50% (+6.2 / +6.4); Ben Brown from Charlotte
+  for Nasim Nunez + Spence (+4.1 / +3.6); Heliot Ramos from Nashville for Nunez + Roupp (+2.5 / +1.5); Andres Munoz
+  from Columbus for Musgrove at 50% + Spence (+2.5 / +5.7); Max Meyer from Tacoma for Nathan Lukes at 50% + Spence
+  (+1.9 / +1.9); Grayson Rodriguez from Reno for Tanner Houck + Spence (+3.0 / +1.8). No core player, DL Hall kept.
+- **The same seven under the old rule.** The three covered gets send Musgrove ($20M) or Lukes ($9M), whose contracts
+  end after 2027, so a one-season cover is the whole cover. What changed from Dec 22's sheet came from values v5 and
+  the new block, not from the answer.
+- **Where the answer bites: covers on longer contracts.** Five covered salary moves were fair under the old rule and
+  are not now (Cole at 50% + Spence to Charlotte or Norfolk, Webb at 50% + Houck to Nashville, Oklahoma City or St.
+  Paul); the sheet's `leftOff` holds 13 moves, was 18 (none is pitched: `kinds: ["get"]`). Cole, Semien and
+  Cronenworth have no fair trade left (`bad-contracts`); Webb's best is now Norfolk, with Musgrove + Spence. From the
+  plan, the package loses Peterson at 50% + Nick Martinez (Peterson is signed through 2032 at $14.5M) and keeps
+  Lukes + Spence and Webb at 50% + Martinez (-80.0 lineup points, -$19.78M in 2027; spent again: 1,594 PAR, 1st in the
+  NL East, $270.8M).
+- **Pitches made on the old rule** (the ledger, read Jan 1): none is waiting or sent; all 27 Gwinnett pitches have
+  expired. Two carried a cover: Peterson at 50% + Adam Mazur to Columbus for Munoz (pushed Dec 23 and Dec 30) and
+  Roupp + Musgrove at 50% to Lehigh Valley for Clemens (Dec 27). Under the answer Columbus would have paid Peterson's
+  2028-32 in full: its reading on today's values falls from -$3.0M to -$19.7M. Lehigh Valley's is unchanged (Musgrove's
+  contract ends after 2027); that get is second on the new sheet.
+- Tables: `/mnt/project-files/mlb-trades/` (plan; the earlier ones in `before-2027-01-02/`) and `today/` (the sheet's;
+  Dec 22's in `today-2026-12-22/`).
 
 ## Rerun on the audit's code (Mon Dec 21 2026, PST)
 

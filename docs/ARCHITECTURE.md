@@ -1356,7 +1356,9 @@ year × its rank ratio), used by the worker's brainstorm `pickValues` (`lib/hawk
 summer plan and their pick terms; the league map and the dynasty plan keep `pickWindowValues`). `nba/brainstorm.ts`:
 `firstsPaidFor` (the most firsts a comp at or under a value brought), `sellFirstsCap` returns an `AskCap` (`max`,
 `bench`, `why`), `sellCandidates` takes it (`benchOk`: no first or term, one 2nd at most, no rising young player), a
-buy skips pick sets with more of our firsts than `firstsPaidFor` allows and notes it.
+buy skips pick sets with more of our firsts than `firstsPaidFor` allows and notes it. An absorb (Dec 29 2026) skips
+extras that `dumpOk` refuses (more round-1 assets, protected and swaps included, or 2nds than `marketMoves` found paid to
+move a player) and notes `dumpNote`.
 
 ### Market values, a study (Dec 22 2026; `docs/NBA-MARKET-VALUES.md`)
 Nothing live reads it yet. `@fa/planner` `nba/market-value.ts`: the market value M (`marketSeasons`,
@@ -1630,7 +1632,7 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   AAV, to the $10,000 the ask shows, are not asked again, another price is; he is not lost; `REJECT_MEANS` on every ask;
   his card of Dec 24 2026, audit U-07), signed elsewhere, open rows, quiet days for expired and failed
   rows; a bid with `open: "answer"` waits, holding its price, until another team bids or the plan's `lateFrom`
-  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page), `offseasonMovesPush`,
+  (Pacific day) comes; the restructure's checks; `tenderNotice` from the team-control page: open only once it shows the season's TC salary, the calls split by the page's table and FODS's contract words (ARB years off the page), the reminder `remindDays` before the deadline from FODS's calendar (`tenderDeadlineFrom`), `tenderPush`), `offseasonMovesPush`,
   `commitmentText` (each bid's and walk-away's whole commitment beside the AAV in every ask, audit D-28).
 - `apps/worker` `lib/baseball-moves.ts`: `startBaseballMovesIfDue` (today's desk read in, today's plan not saved, the
   offseason not over; the caller adds the global idempotency key `baseball-moves-<Pacific date>`, `-nodesk` added for a
@@ -1639,7 +1641,7 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   (the desk read ≤ 30 h old; `readOffseasonMarket` in the read-only browser; the `baseball-moves-plan` snapshot;
   `decideAndRecord` kinds `offseason_bid` / `restructure`; `recordIntent` `fa_bid` (payload `{player, fodsId, years,
   aav, points, maxAav, source: "offseason"}`) or `restructure`, awaiting approval for 30 h and armed for
-  `hawks-execute-now`, even at `auto`; one push; the tender list once a season, `baseball-moves-pushed`),
+  `hawks-execute-now`, even at `auto`; one push; the tenders' opening push and one reminder before the deadline, `tenders-open:` / `tenders-remind:<season>` in `baseball-moves-pushed`),
   `executeBaseballSubmitted` (every submitted Gwinnett `fa_bid` (any source) and `restructure`: exceptions, pause,
   level, auto-submitted, expiry and fresh-status checks, `bidPayloadProblem`, then the senders; a post the re-read does
   not show raises a non-blocking `unverified-write`; a throw before FODS answered leaves the rest approved),
@@ -1705,6 +1707,9 @@ Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 
   `young_age`, `core_allowed` (`Finder.may_give`: a core player goes only when named; `trade_offers` marks such an
   offer `allowCore`), `keep` (never offered, core or not; wins over `core_allowed`); `Finder.unrealistic` (the floor, youth for rebuilders and retoolers, prospect block notes),
   `talent_ratio`, `fills`; 120 targets; the block from the newest `trade-block-aaa-*` (`.json` from the desk too).
+- `mlb/src/fa_mlb/trades.py`, Jan 1 2027: `Realism.cover_seasons` (`trades.rules.coverSeasons` 1, the commissioner's
+  answer of Dec 29 2026): a cover holds for the current season only in `Side.gain`, `surplus_view`, `receive_view` and
+  `neutral_balance`; the team that gets the player pays his later years in full.
 - `apps/worker` `lib/pitch-send.ts`: `recordPitch` keeps an optional `why` in the explanation and
   `pushWaitingPitches` adds it after the tank line, then `cannotSend` (round 2). Since Dec 11:
   `recordPitch`, `pushWaitingPitches` and `sendSubmittedPitches` take a `leagueId`

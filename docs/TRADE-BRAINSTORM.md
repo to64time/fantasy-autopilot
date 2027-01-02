@@ -135,6 +135,14 @@ tested model: MV-c scores the pick rule (its B1) on the next 10 trades.
 - **Bench vets** (`AskCap.bench`, `benchOk`): a player under the line who is not a rising young player brings back a
   2nd at most and no young player (filler for matching still), in every version and an inquiry's counters.
 - When the cap leaves nothing that gains Kyle anything, the buyer screen says so (no longer "fails the salary check").
+- **Absorbs too** (Dec 29 2026, the first nightly run after the caps went live: sells and buys kept them, but taking a
+  team's bad contract still asked its 1sts: Curry with a 2031 1st, Ingram and Markkanen with a protected 1st, two
+  Orlando 1sts with Clarkson): an absorb's picks are capped like the summer plan's (`dumpOk`, `marketMoves`): no more
+  firsts and no more seconds than any side here has paid to move a player (a player and picks out, no better player
+  and no pick back). A protected 1st and a 1st swap count as firsts. On the brainstorm's values of Dec 22 no team had
+  paid any pick to move a player in the season's 12 trades (each dump brought back a player it valued more), so an
+  absorb then asked a young player or nothing, and most drop out; each night's feed decides, and the idea's note says
+  what it found (`dumpNote`). With no trade read, as before.
 
 ## Aimed by the GMs' scouting reports (Kyle, Dec 27 2026: "Hawks GM scouting reports")
 The prices above stand. The trade agent orders tonight's brainstorm ideas by tank harm, then by the idea's score plus a

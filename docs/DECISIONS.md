@@ -1435,3 +1435,29 @@ Kept verbatim so nothing of the old wording is lost.
   - Settled from the CBA without him (the audit's note): the sign-and-trade check's "over the first apron" means above
     $209,015,000 (the Salary Bands table starts Tax Apron #1 at $209,015,001), so a payroll of exactly that is under it
     (BUG-010).
+
+## January 2027
+
+**Jan 1** (Fri, 4:49-4:50 PM PST; the thread "Catch up on Slack and Justin's answers")
+- His card **"Don't send"** ("Send Justin the follow-up above from your Slack?"): Justin answered questions 1-13 on Dec
+  29 and left 14-18 (the money follow-ups) and the fielding-points link open; no follow-up goes to him. Not offered again
+  unless Kyle asks. The release of Woodruff, Cortes and Winker stays his call (Dec 21's "wait to hear from Justin" is
+  not resolved by an answer): `docs/HANDOFF.md` → Waiting on Kyle.
+- His card **"Yes, reprice those three first"** ("Count the draft picks a QO signing costs before bidding on King,
+  Sale, Arozarena?"): the three got QOs on Dec 31, so signing one costs a taxpayer its 2nd and 5th picks and $1M ISBP, a
+  second its 3rd and 6th (`leagues/baseball/cba/aaa-cba.txt`, the QO table). Their asks lapse, and the bid plan counts
+  what a QO signing costs before free agency opens Jan 21
+  (`mlb/src/fa_mlb/bids.py`, `leagues/baseball/offseason-2027.json` `qualifyingOffer.signing` and `bidStrategy.qoCost`;
+  `docs/BASEBALL-FA-BIDS.md` → Qualifying offers). Bohm's ask is unaffected.
+- 5:53 PM PST, his card **"Sale only"** on "Which qualifying-offer players should Gwinnett still bid on?" (the thread
+  "Plan Gwinnett's free-agent bids"; the picks counted at the draft board's full value, none of the three worth his
+  price alone): Sale keeps his 2-year $14.74M ask and the cost of his QO (the 2nd and 5th round picks and $1M of pool
+  money) is Kyle's (`bidStrategy.qoCost.kept`); Arozarena and King leave the list (`bidStrategy.skip`, out of `must`);
+  Luzardo moves up from backup, asked now. The other rows keep the prices he approved (`--only`).
+
+**Jan 1** (Fri, 5:53 PM PST; the thread "Find Gwinnett's next trades")
+- On the card "Merge the new Gwinnett offer sheet built on Justin's cover answer?": **"Merge it"**. The commissioner
+  (Justin), Slack DM to Kyle, Dec 29 2026: covered salary counts for the current season only; future years can't be
+  covered. The trade finder now holds a cover for 2027 only (`offseason-2027.json` `trades.rules.coverSeasons` 1), and
+  the trade agent pitches from the sheet of 2027-01-02 (seven gets, stops Jan 23), each pitch still on his Approve
+  (PR 325, `docs/BASEBALL-TRADES.md` → Rerun on the commissioner's cover answer).

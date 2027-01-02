@@ -702,6 +702,28 @@ export function firstsPaidFor(line: FirstsLine, value: number): { max: number; c
 }
 
 /**
+ * What an absorb may ask with the contract it takes (Dec 29 2026: the ask caps of Kyle's card, Dec 22 2026, "Asks are
+ * capped", carried to absorbs): no more firsts and no more seconds than any team in this league has paid to move a
+ * player (`marketMoves`; to Dec 29 every dump here went for seconds: Ayton and Keon Johnson with Simmons came to the
+ * Hawks with two each, Ball, Wagner and Mann with one). A protected 1st and a 1st swap count as firsts here (a swap
+ * from a rebuilder is about one). No trade read (`moves` undefined): as before.
+ */
+export function dumpOk(moves: PaidToMove | undefined, ex: readonly BrainstormAsset[]): boolean {
+  if (!moves) return true;
+  const firsts = ex.filter((a) => a.pick?.round === 1).length;
+  const seconds = ex.filter((a) => a.pick?.round === 2).length;
+  return firsts <= Math.min(MAX_FIRSTS_ASK, moves.firsts) && seconds <= moves.seconds;
+}
+
+/** The absorb's note on what the league has paid to move a player (`dumpOk`). */
+export function dumpNote(moves: PaidToMove): string {
+  const most = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+  if (!moves.firsts && !moves.seconds) return `no pick asked: in this league's ${moves.trades} trades no team has paid a pick to move a player`;
+  if (!moves.firsts) return `seconds only, ${most(moves.seconds, "2nd")} at most: in this league's ${moves.trades} trades no team has paid a first to move a player`;
+  return `at most ${most(Math.min(MAX_FIRSTS_ASK, moves.firsts), "first")} and ${most(moves.seconds, "2nd")}: the most a team in this league has paid to move a player`;
+}
+
+/**
  * The most an ask for `focus` holds (Kyle, Dec 8 2026, fixes 1 and 5; his card Dec 22 2026, "Build them now": "Asks are
  * capped: two 1sts only for a star, one for a starter, a 2nd or less for bench vets"): no first for a contract ending
  * this season (an expiring vet goes for players and seconds) or a player under the market's line (no first in this
@@ -1100,6 +1122,9 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
   const isSnoozed = (key: string) => snoozed.some((s) => s.key === key);
   const maxPlayers = rules.maxPerSide;
   const line = marketLine(input);
+  // What this league has paid to move a player (`marketMoves`): an absorb asks no more (Dec 29 2026, the caps of Kyle's
+  // card of Dec 22 carried to absorbs). Undefined with no trade read, as before.
+  const moves = input.market?.length ? marketMoves(input) : undefined;
   const ideas: BrainstormIdea[] = [];
   // The buyer screen (build D): every team for each sell, beside the ideas' best three.
   const buyerTeams: BuyerTeam[] = [];
@@ -1185,6 +1210,7 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
         const cands: Candidate[] = [];
         const extras: BrainstormAsset[][] = [[], ...subsets(theirPicks, 2), ...young.map((y) => [y]), ...(team.pickTerms ?? []).map((t) => [t])];
         for (const ex of extras) {
+          if (!dumpOk(moves, ex)) continue;
           for (const out of outSets) {
             const get = [focus, ...ex];
             if (get.filter((a) => a.kind === "player").length > maxPlayers || out.length > maxPlayers || [...get, ...out].some((a) => a.id !== focus.id && banned.has(nameKey(a.name)))) continue;
@@ -1193,7 +1219,7 @@ function brainstormTradesUncached(input: BrainstormInput): Brainstorm {
         }
         const key = `absorb:${nameKey(focus.name)}:${team.teamId}`;
         if (passesOn(input, team.teamId, focus.name) >= PASSES_TO_STOP) continue;
-        finish("absorb", team, focus, threeVersions(input, team, cands, "absorb", priceFloor(key)), [`${team.name} is over apron 2 (${money(team.payroll)}): it cannot take back more salary than it sends`]);
+        finish("absorb", team, focus, threeVersions(input, team, cands, "absorb", priceFloor(key)), [`${team.name} is over apron 2 (${money(team.payroll)}): it cannot take back more salary than it sends`, ...(moves ? [dumpNote(moves)] : [])]);
       }
     }
   }
