@@ -23,6 +23,12 @@ entries as they were written.
 - The fixture now records its inputs (the money file's `inputs`); the $157,555 against $157,683 gap stays (BUG-072).
 - Planner: the extension schema takes `war3` and `unconfirmed`; the extension lines name FODS's calculator and the WAR
   mark. Tests: `test_payroll.py` four new extension tests; `mlb-money.test.ts` one.
+- Later that evening main gained PR 323 (the tender push) and PR 327 (Kyle's "Sale only": Arozarena and King off the
+  bid list, Luzardo a primary, $58.67M of AAV); merged in both times, both sides of the handoff and this log kept. The
+  bid list is an input, so the plan was rerun on it: moves the same (the three releases, Holliday and Sogard); 2027 as it
+  stands $270.7M ($3.3M under the $274M ceiling; $12.2M with the releases' 2027 part); 2028 planned $237.6M ($6.4M
+  under the line, was $3.6M); 2029-31 planned $98.5M / $111.4M / $103.4M; PAR 1,640 / 1,254 / 648 / 548 / 423. At the
+  walk-aways the one 2028 restructure is now Luzardo's ($9.1M into 2029), leaving 2028 $10.9M over.
 
 ## Reprice the QO players (Plan Gwinnett's free-agent bids) — Fri Jan 1, 2027, about 4:50-6:05 PM PST: the branch `claude/project-thread-fw7vcs`, from main 1121c20
 - Kyle's card (4:50 PM PST, in "Catch up on Slack and Justin's answers"): "Yes, reprice those three first". King

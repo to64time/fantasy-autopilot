@@ -51,7 +51,8 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   5:53 PM PST): Arozarena and King off, Luzardo a primary (PR 327, merged on his card "Merge once CI passes", 6:14 PM
   PST; it deploys itself). A bid over a QO must be on FODS before Jan 21, 11:59 PM ET.
   Justin's Dec 29 answers: extensions are priced by FODS's calculator, not 150%; the plan priced on it (PR 326:
-  Holliday now, 2030-37 at $5.67M, unconfirmed) waits on Kyle's merge.
+  Holliday now, 2030-37 at $5.67M, unconfirmed; rerun on the "Sale only" list: 2027 $270.7M, 2028 planned $237.6M, $6.4M
+  under the line) waits on Kyle's merge. Until it merges, the live money page still counts Arozarena and King.
 - **A second tap** ("Yes, send it") before a message as Kyle, a bid, an offer or a drop goes out (PR 306, audit U-09).
 - **CI runs on every pull request again** (Kyle, Dec 27: the repo is public, so GitHub's standard runs are free): the
   typecheck and tests, not for markdown-only changes, a newer push cancelling the older run (`.github/workflows/ci.yml`).

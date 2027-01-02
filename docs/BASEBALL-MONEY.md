@@ -25,15 +25,15 @@ or a restructure is Kyle's to make on FODS.
 | Tests | `mlb/tests/test_payroll.py`, `packages/planner/test/mlb-money.test.ts` |
 | Its inputs | the summary and the fixture record the run's playing time, rate models, later aging and replacement source as the values summary does (`report.model_inputs`; the fixture's `source` and `inputs`), so two runs priced apart show which input differed (audit BUG-072). The Dec 24 fixture predates this: its $157,555 against the values run's $157,683 (0.08%) has no recorded cause until `fa-mlb money --write-fixture` runs again on the data, and `pnpm mlb:values` says so each time |
 
-## The plan on Jan 1 2027 (the $274M bid list of PR #270; the baseball model's batches 1 and 2: aging by stat-by-stat curves after 2027, `mlb/models/aging-v1.json`, Double-A lines and playing time `pt-aa-v1`, $157,555 a point; FODS's payroll read Dec 16 6:42 PM PST, unchanged since; extensions priced by FODS's calculator, Justin's answer of Dec 29)
+## The plan on Jan 1 2027 (the $274M bid list with Kyle's "Sale only" of Jan 1, PR 327: Arozarena and King off, Luzardo a primary, $58.67M of AAV; the baseball model's batches 1 and 2: aging by stat-by-stat curves after 2027, `mlb/models/aging-v1.json`, Double-A lines and playing time `pt-aa-v1`, $157,555 a point; FODS's payroll read Dec 16 6:42 PM PST, unchanged since; extensions priced by FODS's calculator, Justin's answer of Dec 29)
 
 | Season | As it stands | With the plan's moves | Room under $244M | Owners' line | Players' line | Gwinnett PAR (rank, NL East) |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2027 | $273.5M | $264.5M | -$20.5M ($9.5M under Kyle's $274M) | $244M | $244M | 1,650 (5th, 1st; Jacksonville 1,592) |
-| 2028 | $259.1M | $240.4M | $3.6M | $2.4M | $56.8M | 1,243 (7th, 1st; Jacksonville 1,233) |
-| 2029 | $119.9M | $101.2M | $142.8M | $158.6M | $214.0M | 624 (18th, 2nd; Jacksonville 1,063) |
-| 2030 | $127.1M | $114.1M | $129.9M | $144.1M | $214.4M | 512 (15th, 2nd; Jacksonville 771) |
-| 2031 | $125.6M | $106.1M | $137.9M | $152.1M | $239.6M | 379 (10th, 2nd; Jacksonville 647) |
+| 2027 | $270.7M | $261.8M | -$17.8M ($12.2M under Kyle's $274M) | $244M | $244M | 1,640 (5th, 1st; Jacksonville 1,592) |
+| 2028 | $256.3M | $237.6M | $6.4M | $5.2M | $59.5M | 1,254 (6th, 1st; Jacksonville 1,233) |
+| 2029 | $117.2M | $98.5M | $145.5M | $161.3M | $216.7M | 648 (17th, 2nd; Jacksonville 1,063) |
+| 2030 | $124.4M | $111.4M | $132.6M | $146.8M | $217.1M | 548 (12th, 2nd; Jacksonville 771) |
+| 2031 | $122.9M | $103.4M | $140.6M | $154.8M | $242.4M | 423 (10th, 2nd; Jacksonville 647) |
 
 "As it stands" = FODS's Total Payroll + the bid list's primaries at their AAV + the tender list (2027) and the control
 years the plan keeps. "With the plan's moves" adds the three releases and the extensions of Holliday and Sogard (both
@@ -41,20 +41,20 @@ unconfirmed: see Extensions). Cole's minus $18M in 2029 is real (Justin, Dec 29 
 2026), so 2029 counts it as FODS does.
 
 What it says:
-1. **2027 is over the line, as Kyle chose.** The bid list and tenders put it at $273.5M, $0.5M under Kyle's ceiling
-   ($9.5M under if the three releases come before 2027's bill after free agency). It is Gwinnett's second straight
-   season over (2026 was), so repeat-offender rates; real dollars stay small ($123-136 of buy-in and tax), the other costs are $1M of international pool money (and the first pick back 10 slots past $40M
+1. **2027 is over the line, as Kyle chose.** The bid list and tenders put it at $270.7M, $3.3M under Kyle's ceiling
+   ($12.2M under if the three releases come before 2027's bill after free agency). It is Gwinnett's second straight
+   season over (2026 was), so repeat-offender rates; real dollars stay small ($120-132 of buy-in and tax), the other costs are $1M of international pool money (and the first pick back 10 slots past $40M
    over, which the ceiling rules out).
-2. **2028 needs the releases.** As it stands it is $259.1M, $15.1M over: a third straight season over, about $30 of
-   tax at third-offense rates ($2 per $1M over) and the international pool cut. With the three releases it is $240.4M,
-   $3.6M under: little slack (a $3.6M raise, a control year kept or a signing costing more than its AAV puts it back
-   over), and only $2.4M under on the owners' line. Staying under all of 2028 resets the
+2. **2028 needs the releases.** As it stands it is $256.3M, $12.3M over: a third straight season over, about $25 of
+   tax at third-offense rates ($2 per $1M over) and the international pool cut. With the three releases it is $237.6M,
+   $6.4M under: little slack (a $6.4M raise, a control year kept or a signing costing more than its AAV puts it back
+   over), and only $5.2M under on the owners' line. Staying under all of 2028 resets the
    repeat-offender count (the CBA: "If a team goes a full season without crossing the tax threshold, they are
    no longer considered a repeat offender"), so a later season over is a first offense again.
 3. **2029 is the reload, and it has to be.** Marte ($15.2M), Semien ($37.5M), Cole ($36M), Webb ($18M) and Sale
-   ($14.74M) all come off after 2028: payroll falls to about $101M, $142.8M of room. On the aging curves the roster
-   still under contract ages fast: 624 PAR in 2029 (18th, 2nd in the NL East, 439 behind Jacksonville), 512 in 2030 and
-   377 in 2031 (2B and SP holes). 2028 is close already (1,243 vs Jacksonville's 1,233). That winter's room buys the
+   ($14.74M) all come off after 2028: payroll falls to about $98M, $145.5M of room. On the aging curves the roster
+   still under contract ages fast: 648 PAR in 2029 (17th, 2nd in the NL East, 414 behind Jacksonville), 548 in 2030 and
+   423 in 2031 (2B and SP holes). 2028 is close already (1,254 vs Jacksonville's 1,233). That winter's room buys the
    gap back; the plan does not spend it.
 4. **The line after 2027 is not set.** AAA's runs a year behind MLB's and MLB's 2027-31 deal is not made (lockout since
    Dec 2 2026). The owners' proposal ($258.2M cap from 2028, $1M minimum) barely moves Gwinnett's room; the players'
@@ -83,7 +83,7 @@ Justin answers the billing question (question 3 below).
 - **The 2027 part counts only before 2027's next bill.** The CBA bills "on the first day of the league year, after
   acquiring players via free agency, after acquiring players via trade, and after the draft" and "You will not be issued
   a refund for decreasing your payroll amount during the season." Released before the bids land, the three cut 2027's
-  billed payroll by $8.98M (room under the ceiling $0.5M → $9.5M, which the deadline plan's buys could use); released
+  billed payroll by $8.98M (room under the ceiling $3.3M → $12.2M, which the deadline plan's buys could use); released
   after, they save only 2028 and later (Winker then saves nothing). A question for Justin (below).
 - **Waivers** run 48 hours; a team that claims him "assumes the full contract", which saves all of it.
 - Woodruff is 34, unsigned in real life since he declined his mutual option, and the CBA does not void a contract if he
@@ -151,10 +151,10 @@ Trade Rumors' 2027 arbitration class), so the plan prices 2028 as a first arbitr
 The CBA: one a year, offseason only, up to 50% of one year's salary moved to another year of the same contract as a
 lump sum, once per contract (Woodruff's and Cole's are used). The plan restructures only to bring a season from 2028
 on under the line without putting another over: none is needed. If every bid lands at its walk-away instead (2027
-$294.1M with the releases' 2027 part, $20.1M past Kyle's ceiling), 2028 runs $25.9M over even with the releases, and the
-2028 winter's one restructure (Peterson's, $7.25M of 2028 into 2029) brings it only to $18.7M over: then control years
-let go or salary traded would have to close the rest. The bid list's walk-aways are a ceiling on each bid, not the
-expected price ($61.39M likely).
+$288.1M with the releases' 2027 part, $14.1M past Kyle's ceiling and over $40M past the line, which moves the first pick
+back 10 slots), 2028 runs $20.0M over even with the releases, and the 2028 winter's one restructure (Luzardo's, $9.1M of
+2028 into 2029) brings it only to $10.9M over: then control years let go or salary traded would have to close the rest.
+The bid list's walk-aways are a ceiling on each bid, not the expected price ($58.67M likely).
 
 ## Control years
 

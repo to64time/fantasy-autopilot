@@ -1092,25 +1092,6 @@
    }
   },
   {
-   "name": "Randy Arozarena",
-   "kind": "signing",
-   "value": {
-    "2027": 18.13,
-    "2028": 13.5,
-    "2029": 9.61,
-    "2030": 7.19,
-    "2031": 5.05
-   },
-   "fodsId": "790e8ebe-374f-4eed-9369-83639586bb7c",
-   "salary": {
-    "2027": 9.1,
-    "2028": 9.1,
-    "2029": 9.1,
-    "2030": 9.1,
-    "2031": 9.1
-   }
-  },
-  {
    "name": "Alec Bohm",
    "kind": "signing",
    "value": {
@@ -1149,25 +1130,6 @@
    }
   },
   {
-   "name": "Michael King",
-   "kind": "signing",
-   "value": {
-    "2027": 14.16,
-    "2028": 10.22,
-    "2029": 6.75,
-    "2030": 4.75,
-    "2031": 2.77
-   },
-   "fodsId": "4daa9ba1-938d-481f-9547-71d3f4c96efb",
-   "salary": {
-    "2027": 7.19,
-    "2028": 7.19,
-    "2029": 7.19,
-    "2030": 7.19,
-    "2031": 7.19
-   }
-  },
-  {
    "name": "Kyle Stowers",
    "kind": "signing",
    "value": {
@@ -1184,6 +1146,25 @@
     "2029": 6.77,
     "2030": 6.77,
     "2031": 6.77
+   }
+  },
+  {
+   "name": "Jesus Luzardo",
+   "kind": "signing",
+   "value": {
+    "2027": 25.14,
+    "2028": 20.73,
+    "2029": 17.22,
+    "2030": 14.82,
+    "2031": 12.47
+   },
+   "fodsId": "9b86555b-ad4c-4a74-af97-83e2e557004b",
+   "salary": {
+    "2027": 13.57,
+    "2028": 13.57,
+    "2029": 13.57,
+    "2030": 13.57,
+    "2031": 13.57
    }
   }
  ],
@@ -1245,7 +1226,7 @@
  "strength": [
   {
    "season": 2027,
-   "gwinnett_par": 1649.7,
+   "gwinnett_par": 1639.5,
    "gwinnett_par_without_bids": 1084.6,
    "league_rank": 5,
    "division_rank": 1,
@@ -1255,9 +1236,9 @@
   },
   {
    "season": 2028,
-   "gwinnett_par": 1242.6,
+   "gwinnett_par": 1254.3,
    "gwinnett_par_without_bids": 804.8,
-   "league_rank": 7,
+   "league_rank": 6,
    "division_rank": 1,
    "best_rival": "Jacksonville Jumbo Shrimp",
    "best_rival_par": 1232.5,
@@ -1265,9 +1246,9 @@
   },
   {
    "season": 2029,
-   "gwinnett_par": 624.1,
+   "gwinnett_par": 648.2,
    "gwinnett_par_without_bids": 357.5,
-   "league_rank": 18,
+   "league_rank": 17,
    "division_rank": 2,
    "best_rival": "Jacksonville Jumbo Shrimp",
    "best_rival_par": 1062.5,
@@ -1275,9 +1256,9 @@
   },
   {
    "season": 2030,
-   "gwinnett_par": 511.9,
+   "gwinnett_par": 548.2,
    "gwinnett_par_without_bids": 298.0,
-   "league_rank": 15,
+   "league_rank": 12,
    "division_rank": 2,
    "best_rival": "Jacksonville Jumbo Shrimp",
    "best_rival_par": 770.9,
@@ -1285,13 +1266,14 @@
   },
   {
    "season": 2031,
-   "gwinnett_par": 378.9,
+   "gwinnett_par": 422.6,
    "gwinnett_par_without_bids": 219.9,
    "league_rank": 10,
    "division_rank": 2,
    "best_rival": "Jacksonville Jumbo Shrimp",
    "best_rival_par": 647.3,
    "holes": [
+    "2B",
     "SP"
    ]
   }
@@ -1331,7 +1313,7 @@
    "league_year": 2027,
    "opens": "2026-12-12",
    "what": "room",
-   "text": "20.48M over the 244.0M line"
+   "text": "17.76M over the 244.0M line"
   },
   {
    "league_year": 2028,
@@ -1349,7 +1331,7 @@
    "league_year": 2028,
    "opens": "2027-12-12",
    "what": "room",
-   "text": "3.64M under the 244.0M line"
+   "text": "6.36M under the 244.0M line"
   },
   {
    "league_year": 2029,
@@ -1367,7 +1349,7 @@
    "league_year": 2029,
    "opens": "2028-12-12",
    "what": "room",
-   "text": "142.79M under the 244.0M line"
+   "text": "145.51M under the 244.0M line"
   },
   {
    "league_year": 2030,
@@ -1379,7 +1361,7 @@
    "league_year": 2030,
    "opens": "2029-12-12",
    "what": "room",
-   "text": "129.9M under the 244.0M line"
+   "text": "132.62M under the 244.0M line"
   },
   {
    "league_year": 2031,
@@ -1397,7 +1379,7 @@
    "league_year": 2031,
    "opens": "2030-12-12",
    "what": "room",
-   "text": "137.91M under the 244.0M line"
+   "text": "140.63M under the 244.0M line"
   }
  ]
 }
