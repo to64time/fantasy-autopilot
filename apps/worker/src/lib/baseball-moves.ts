@@ -28,7 +28,7 @@ import { executionPolicy, isKyleActor, mayRunSubmitted, periodKey } from "@fa/co
 import { type Action, type Db, type FirstStep, type NoticeGroup, actions, exceptions, expireLapsed, histories, history, isPaused, openExceptions, raiseException, recordIntent, reportWriteAfterEnd, resolveOpenExceptions, settingsInForce, snapshots, transition } from "@fa/db";
 import { saveSnapshot } from "@fa/ingest";
 import { pacificDay } from "@fa/planner";
-import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, REJECT_MEANS, commitmentText, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, ptTime, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
+import { type LedgerBid, type MarketEntry, type OffseasonMovesOutcome, type OffseasonMovesPlan, REJECT_MEANS, commitmentText, nameKey, offseasonMovesPush, offseasonOver, payrollWithBid, planOffseasonMoves, ptTime, tenderDeadlineFrom, tenderPush, validateOffseasonMovesPlan } from "@fa/planner/mlb-offseason-moves";
 import { type BidMarketRead, type BidWatch, type BidWatchConfig, bidWatchPush, stretchCap, stretchRivals } from "@fa/planner/mlb-bid-watch";
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { MARKET_UNREAD_KIND, emptyMorningsBefore, marketHealth } from "./baseball-market-health";
@@ -78,6 +78,7 @@ interface DeskReadLike {
     players: Array<{ id: string; name: string; contract: Record<string, number | string | null> }>;
   };
   windows?: Record<string, { text?: string; words?: string; title?: string } & Record<string, unknown>>;
+  calendars?: Array<{ year?: number; dates: Array<{ date: string; event: string; when?: string }> }>;
 }
 
 /** Desk reads looked through for one that has Gwinnett's roster (the desk reads at most four times a morning). */
@@ -251,6 +252,14 @@ function teamControlText(read: DeskReadLike | undefined): string | undefined {
   return [w.title, w.text, w.words, ...(Array.isArray((w as { tables?: unknown }).tables) ? [JSON.stringify((w as { tables: unknown }).tables)] : [])].filter((x) => typeof x === "string").join(" ");
 }
 
+/** The players FODS's team-control page lists (its table's Player column), when the desk read the page's table. */
+function teamControlPlayers(read: DeskReadLike | undefined): string[] | undefined {
+  const tables = (read?.windows?.["team-control"] as { tables?: Array<{ rows?: Array<{ cells?: Record<string, unknown> }> }> } | undefined)?.tables;
+  if (!Array.isArray(tables)) return undefined;
+  const names = tables.flatMap((t) => (t.rows ?? []).map((r) => r.cells?.Player)).filter((x): x is string => typeof x === "string" && x.trim() !== "");
+  return names.length ? names : undefined;
+}
+
 type Row = Pick<Action, "id" | "type" | "status" | "payload" | "updatedAt" | "createdAt" | "approvalExpiresAt">;
 
 /** The ledger's free-agent bids and restructures for Gwinnett (any source), with Kyle's no on a cancelled one. */
@@ -409,21 +418,21 @@ export interface RecordMovesDeps {
   /** Asks withdrawn for these (the push says each new one replaces the untapped one). */
   replaced?: ReadonlyArray<{ player: string; why: string }>;
   /**
-   * What has been pushed so far (`row:<id>`, `tenders:<season>`); the rows pushed here are added. The morning's run
+   * What has been pushed so far (`row:<id>`, `tenders-open:<season>`, `tenders-remind:<season>`); the rows pushed here are added. The morning's run
    * passes its own and saves it with the tenders'; without it the ids are read and saved here (the watch's passes).
    */
   pushedIds?: Set<string>;
 }
 
-/** What has been pushed so far (`row:<id>`, `tenders:<season>`): no pass pushes a row twice (audit B-19). */
+/** What has been pushed so far (`row:<id>`, the tenders' `tenders-open:` / `tenders-remind:<season>`): no pass pushes a row twice (audit B-19). */
 async function pushedSoFar(db: Db): Promise<Set<string>> {
   return new Set((await latestOwn<{ ids: string[] }>(db, MOVES_PUSHED_KIND))?.payload.ids ?? []);
 }
 
 /** Notes the pushes made. The tenders' id is kept whatever else is noted (once a season; the rows' only matter for a day). */
 async function savePushed(db: Db, now: Date, day: string, ids: ReadonlySet<string>): Promise<void> {
-  const tenderIds = [...ids].filter((id) => id.startsWith("tenders:"));
-  const rowIds = [...ids].filter((id) => !id.startsWith("tenders:")).slice(-(50 - tenderIds.length));
+  const tenderIds = [...ids].filter((id) => id.startsWith("tenders"));
+  const rowIds = [...ids].filter((id) => !id.startsWith("tenders")).slice(-(50 - tenderIds.length));
   await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_PUSHED_KIND, periodKey: day, fetchedAt: now, payload: { ids: [...tenderIds, ...rowIds] } });
 }
 
@@ -659,6 +668,8 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
     market,
     bids: ledger.bids,
     ...(teamControlText(desk.payload) ? { teamControlText: teamControlText(desk.payload)! } : {}),
+    ...(teamControlPlayers(desk.payload) ? { teamControlPlayers: teamControlPlayers(desk.payload)! } : {}),
+    ...(tenderDeadlineFrom(desk.payload.calendars, plan.tenders.season) ? { tenderDeadline: tenderDeadlineFrom(desk.payload.calendars, plan.tenders.season)! } : {}),
     ...(watch && Object.keys(watch.stretch).length ? { stretch: watch.stretch } : {}),
     ...(watch?.closeAt && config ? { closeAt: watch.closeAt, lastCallHours: config.lastCallHours } : {}),
   });
@@ -669,19 +680,26 @@ export async function runBaseballMoves(db: Db, deps: BaseballMovesDeps): Promise
   // Saved now for the site, and again with `complete: true` once the rows are recorded and the push attempted (B-19).
   const planPayload = { ...outcome, market, deskReadAt: desk.payload.readAt, ...(deskNote ? { deskNote } : {}), generatedAt: now.toISOString(), ...(watch ? { watch: { live: watch.live, clock: watch.clock, stretch: watch.stretch } } : {}) };
   await saveSnapshot(db, { leagueId: GWINNETT, source: "worker", kind: MOVES_PLAN_KIND, periodKey: day, fetchedAt: now, payload: { ...planPayload, complete: false } });
-  // Rows already pushed (`row:<id>`) and the tenders' push (`tenders:<season>`): a second pass never pushes one twice.
+  // Rows already pushed (`row:<id>`) and the tenders' pushes (`tenders-open:` / `tenders-remind:<season>`): a second pass never pushes one twice.
   const pushedIds = await pushedSoFar(db);
 
   const replaced = superseded.filter((x) => x.cancelled);
   const { recorded, pushed: movesPushed } = await recordOffseasonMoves(db, plan, outcome, { now, notify: deps.notify, ...(deps.arm ? { arm: deps.arm } : {}), ...(deps.warn ? { warn: deps.warn } : {}), ...(deps.autopilot ? { autopilot: deps.autopilot } : {}), replaced, pushedIds });
   let pushed = movesPushed;
   try {
-    // The tenders: one push per season when FODS opens the window.
-    const tenderId = `tenders:${plan.tenders.season}`;
-    if (outcome.tenders.open && !pushedIds.has(tenderId)) {
-      await deps.notify({ title: "Gwinnett: the tender window is open on FODS", body: `${outcome.tenders.lines.join("\n")}\nSend them on FODS's Team Control page yourself (the system has not seen that form yet). TC = the league's TC salary.`, mode: "info" });
+    // The tenders: one push when FODS opens the window (its TC salary shown), and one reminder before the deadline
+    // while FODS still lists players the plan has a call on. (`tenders:<season>` was the old once-a-season id, spent on
+    // Dec 12 2026 before the window opened; the new ids are their own.)
+    const openId = `tenders-open:${plan.tenders.season}`;
+    const remindId = `tenders-remind:${plan.tenders.season}`;
+    const t = outcome.tenders;
+    const kind = t.open && !pushedIds.has(openId) ? "open" : t.remind && !pushedIds.has(remindId) ? "remind" : undefined;
+    if (kind) {
+      await deps.notify({ ...tenderPush(t, kind), mode: "info" });
       pushed++;
-      pushedIds.add(tenderId);
+      pushedIds.add(openId);
+      // An opening this close to the deadline already says it: no second push the same week.
+      if (kind === "remind" || t.remind) pushedIds.add(remindId);
     }
   } catch (e) {
     deps.warn?.("baseball moves: a push failed; the rows wait on the to-do", { error: (e as Error).message });

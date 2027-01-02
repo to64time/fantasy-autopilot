@@ -54,6 +54,9 @@
     "nonTender": ["Eric Wagaman", "Jahmai Jones", "Kyle Hurt", "Hunter Bigge", "Eric Orze", "Anthony Seigler", "Sawyer Gipson-Long"],
     "decline": ["Keegan Thompson", "Kyle Wright", "James McArthur", "Brock Stewart", "Tanner Houck", "Zach Mckinstry"],
     "matchOrDecline": ["Luis Gil", "Luke Raley"],
+    "deadline": "2027-01-12",
+    "remindDays": 3,
+    "deadlineNote": "The non-tender deadline for team control (FODS's 2027 calendar and the commissioner's #league-announcements post, Dec 30 2026). The morning run reads it from FODS's calendar first; this is the fallback. The tender push goes out the morning FODS shows the season's TC salary; a reminder 3 days before the deadline if FODS still lists calls.",
     "note": "The planner's calls (offseason-2027-rule-tenders.csv). TC = the league's TC salary once the commissioner sets it (the 2027 minimum, $780,000, assumed); Blanco = MLB Trade Rumors' arbitration projection. FODS's tender form is not shown until the window opens (Dec 11 2026: \"The commissioner hasn't set the 2026 TC salary yet\"), so the tenders are pushed to Kyle as a list when the window opens and he sends them on FODS himself; the writer is built once the form has been seen. Pages, Lange, Mangum and Young moved from nonTender to tender by Kyle's card, Wed Dec 16 2026 1:32 PM PST: \"Tender all four\" on \"Tender Pages, Lange, Mangum and Young for depth instead of letting them go?\" (the spring plan, fa-mlb spring: +104-112 simulated points for about $3.12M; Pages the only real backup catcher)."
   }
 }
