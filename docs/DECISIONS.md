@@ -1436,6 +1436,8 @@ Kept verbatim so nothing of the old wording is lost.
   Sale, Arozarena?"): their asks lapse, and the bid plan counts what a QO signing costs before free agency opens Jan 21
   (`mlb/src/fa_mlb/bids.py`, `leagues/baseball/offseason-2027.json` `qualifyingOffer.signing` and `bidStrategy.qoCost`;
   `docs/BASEBALL-FA-BIDS.md` → Qualifying offers). Bohm's ask is unaffected.
-- His card on "Which qualifying-offer players should Gwinnett still bid on?" (the thread "Plan Gwinnett's free-agent
-  bids"): **waiting**. The branch carries the recommended "Sale only" (Arozarena and King in `bidStrategy.skip`, Sale in
-  `qoCost.kept`, Luzardo moved up) until he answers.
+- 5:53 PM PST, his card **"Sale only"** on "Which qualifying-offer players should Gwinnett still bid on?" (the thread
+  "Plan Gwinnett's free-agent bids"; the picks counted at the draft board's full value, none of the three worth his
+  price alone): Sale keeps his 2-year $14.74M ask and the cost of his QO (the 2nd and 5th round picks and $1M of pool
+  money) is Kyle's (`bidStrategy.qoCost.kept`); Arozarena and King leave the list (`bidStrategy.skip`, out of `must`);
+  Luzardo moves up from backup, asked now. The other rows keep the prices he approved (`--only`).

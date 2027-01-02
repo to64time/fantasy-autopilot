@@ -169,10 +169,10 @@ those three first"**. Their asks lapsed that night; Bohm's was not affected.
 | None of them | all three off; Luzardo, Newcomb and Chapman primaries | 1,587 | 2nd, 5 behind |
 | Sale and Arozarena | King off; Newcomb a primary | 1,639 | 1st by 47 |
 
-- **Kyle's answer:** waiting on his card "Which qualifying-offer players should Gwinnett still bid on?" (recommended:
-  Sale only: a 59-PAR lead for two mid-round picks on a 2-year deal; adding Arozarena costs two more and gains nothing).
-  The list below is that option; it changes to his pick before the merge.
-- **The list on it:** Sale 2y $14.74M (now; his QO's cost Kyle's, `qoCost.kept`), Laureano, Happ, Bohm (now), Bednar,
+- **Kyle's answer:** his card of Fri Jan 1 2027, 5:53 PM PST, **"Sale only"** on "Which qualifying-offer players
+  should Gwinnett still bid on?" (recommended: a 59-PAR lead for two mid-round picks on a 2-year deal; adding Arozarena
+  costs two more and gains nothing). Arozarena and King are in `bidStrategy.skip`; Sale is in `qoCost.kept`.
+- **The list since:** Sale 2y $14.74M (now; his QO's cost Kyle's, `qoCost.kept`), Laureano, Happ, Bohm (now), Bednar,
   Stowers and Luzardo 5y $13.57M (now, moved up from backup), at the prices Kyle approved. The seven cost $58.67M at the
   likely prices of the $61.93M ($85.01M at the walk-aways); Newcomb ($4.24M) and Chapman ($6.04M) stay backups, too
   dear for the $3.26M left.
