@@ -1428,3 +1428,14 @@ Kept verbatim so nothing of the old wording is lost.
   - Settled from the CBA without him (the audit's note): the sign-and-trade check's "over the first apron" means above
     $209,015,000 (the Salary Bands table starts Tax Apron #1 at $209,015,001), so a payroll of exactly that is under it
     (BUG-010).
+
+## January 2027
+
+**Jan 1** (Fri, 4:50 PM PST; the thread "Catch up on Slack and Justin's answers")
+- His card **"Yes, reprice those three first"** ("Count the draft picks a QO signing costs before bidding on King,
+  Sale, Arozarena?"): their asks lapse, and the bid plan counts what a QO signing costs before free agency opens Jan 21
+  (`mlb/src/fa_mlb/bids.py`, `leagues/baseball/offseason-2027.json` `qualifyingOffer.signing` and `bidStrategy.qoCost`;
+  `docs/BASEBALL-FA-BIDS.md` → Qualifying offers). Bohm's ask is unaffected.
+- His card on "Which qualifying-offer players should Gwinnett still bid on?" (the thread "Plan Gwinnett's free-agent
+  bids"): **waiting**. The branch carries the recommended "Sale only" (Arozarena and King in `bidStrategy.skip`, Sale in
+  `qoCost.kept`, Luzardo moved up) until he answers.

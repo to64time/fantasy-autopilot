@@ -210,3 +210,103 @@ def test_a_bid_row_the_workers_schema_would_refuse_is_never_written_even_with_fo
             B.check_plan_bids([bad])
     with pytest.raises(B.PlanRefused, match="twice"):
         B.check_plan_bids([ok, {**ok, "player": "a one"}])
+
+
+# --- qualifying offers (Kyle's card of Jan 1 2027: "Yes, reprice those three first") -----------------------------
+
+def test_qo_settings_cite_fods_and_the_cbas_taxpayer_row():
+    qo = INPUTS["qualifyingOffer"]
+    assert {m["player"] for m in qo["made"]} == {"Michael King", "Chris Sale", "Randy Arozarena"}
+    assert "FODS" in qo["madeSource"] and "46.30" in qo["madeSource"]
+    sg = qo["signing"]
+    assert sg["taxpayer"] is True and "256,391,119" in sg["taxpayerSource"]
+    assert [r["rounds"] for r in sg["forfeits"]] == [[2, 5], [3, 6]]
+    assert [r["isbp"] for r in sg["forfeits"]] == [1_000_000, 0]
+    assert "2nd and 5th Highest | $1,000,000 | 3rd and 6th Highest | $0" in sg["forfeitsSource"]
+    qc = INPUTS["bidStrategy"]["qoCost"]
+    assert qc["draftSlot"] in range(19, 29) and qc["draftSlotSource"] and qc["reading"]
+    s = B.Strategy.from_inputs(INPUTS)
+    assert s.qo_points == pytest.approx(46.3)  # 1 year x $23.15M x 2.0
+    assert s.qo_team("Chris Sale") == "Indianapolis Indians" and s.qo_team("Alec Bohm") == ""
+
+
+def test_a_qo_signing_costs_what_the_draft_loses_without_its_picks():
+    s = B.qo_signings(INPUTS)
+    assert [g.rounds for g in s] == [(2, 5), (3, 6)]
+    fx = json.loads((B.REPO / INPUTS["bidStrategy"]["qoCost"]["fixture"]).read_text())
+    slot = INPUTS["bidStrategy"]["qoCost"]["draftSlot"]
+    six, four, two = (B.draft_plan_value(fx, slot, r) for r in ({1, 2, 3, 4, 5, 6}, {1, 3, 4, 6}, {1, 4}))
+    assert six > four > two > 0
+    assert s[0].draft == pytest.approx(six - four) and s[1].draft == pytest.approx(four - two)
+    assert s[0].cost == pytest.approx(s[0].draft + 1e6) and s[1].cost == pytest.approx(s[1].draft)
+    assert "2nd and 5th round picks" in s[0].says() and "$1.0M of international pool" in s[0].says()
+
+
+def qo_strategy(**kw):
+    return B.Strategy(qo_made=(("Target", "Indianapolis Indians"),), qo_points=46.3,
+                      qo_signings=(B.QoSigning((2, 5), 1e6, 4e6), B.QoSigning((3, 6), 0.0, 3e6)), **kw)
+
+
+def priced(strat, gw=20e6, qo_n=0, name="Target", cap=100e6):
+    f = fa(hitter(name, {"OF"}, 500), gw, [gw] * 5)
+    return B.target(f, {"R": rival("R", [], capacity=cap)}, RUN, MULTS, LO, strat, None, qo_n)
+
+
+def test_a_qo_target_is_bid_a_point_over_the_qo_and_walks_away_lower_by_its_cost():
+    plain = priced(B.Strategy(), cap=3e6)
+    t = priced(qo_strategy(), cap=3e6)  # the one rival can pay little, so the QO sets the price
+    assert plain.points < 46.3
+    assert t.qo_team == "Indianapolis Indians" and t.qo_cost == pytest.approx(5e6)
+    assert t.points == pytest.approx(47.3, abs=0.2)  # a point over Indianapolis's 1 year at the QO amount
+    assert t.walk_aav < plain.walk_aav  # 2nd + 5th round picks and $1M of pool come off the surplus
+    assert t.score == pytest.approx(B.price(t.fa, 47.3, MULTS, LO)[4] - 5e6, rel=1e-3)
+    assert "bids start over its 46.3 pts" in t.why and "counted in the walk-away" in t.why
+    second = priced(qo_strategy(), cap=3e6, qo_n=1)  # the 3rd and 6th round picks: $3M
+    assert second.qo_cost == pytest.approx(3e6) and second.walk_aav > t.walk_aav
+
+
+def test_no_third_qo_signing_and_none_that_is_not_worth_the_price():
+    t = priced(qo_strategy(), qo_n=2)
+    assert (t.years, t.chance) == (0, "long shot") and "does not say" in t.why
+    assert priced(B.Strategy(), gw=12e6).years  # worth his price with no QO on him ...
+    t = priced(qo_strategy(), gw=12e6)  # ... and not once his signing costs $5M
+    assert t.years == 0 and t.chance == "long shot"
+    assert "Indianapolis Indians's qualifying offer" in t.why and "once signing him costs" in t.why
+
+
+def test_a_qo_player_kyle_keeps_is_bid_over_the_qo_without_the_cost_but_counts_as_a_signing():
+    kept = priced(qo_strategy(qo_kept=("Target",)), cap=3e6)
+    plain = priced(B.Strategy(), cap=3e6)
+    assert kept.qo_cost == 0.0 and kept.walk_aav == pytest.approx(plain.walk_aav)
+    assert kept.points == pytest.approx(47.3, abs=0.2) and "a cost Kyle takes" in kept.why
+    s = B.Strategy.from_inputs(INPUTS)
+    assert set(s.qo_kept) | set(s.skip) == {"Chris Sale", "Randy Arozarena", "Michael King"}
+    assert not set(s.qo_kept) & set(s.skip) and not set(s.skip) & set(s.must)
+
+
+def test_only_rows_reprices_the_named_players_and_moves_backups_up_inside_the_budget():
+    row = lambda n, aav, role: {"player": n, "years": 5, "aav": aav, "walkAwayAav": aav, "role": role,  # noqa: E731
+                                "open": "now", "why": "w"}
+    old = [row("A", 10e6, "primary"), row("Q", 8e6, "primary"), row("K", 7e6, "primary"),
+           row("B1", 9e6, "backup"), row("B2", 6e6, "backup"), row("B3", 1e6, "backup")]
+    out = B.only_rows(old, [row("Q", 9e6, "primary")], {"Q", "K"}, budget=30e6)
+    assert [(r["player"], r["role"]) for r in out] == [("A", "primary"), ("Q", "primary"), ("B1", "primary"),
+                                                       ("B2", "backup"), ("B3", "backup")]
+    assert out[1]["aav"] == 9e6 and "moved up from backup: K" in out[2]["why"]
+    tight = B.only_rows(old, [], {"Q", "K"}, budget=21e6)  # 11M left: B1 (9M) fits, then B3 (1M), not B2
+    assert [r["player"] for r in tight if r["role"] == "primary"] == ["A", "B1", "B3"]
+    assert old[3]["role"] == "backup"  # the file's rows are not changed in place
+
+
+def test_write_plan_only_keeps_the_other_rows_the_late_date_and_the_note(tmp_path):
+    path = tmp_path / "offseason-moves.json"
+    src = json.loads((B.Path(__file__).resolve().parents[2] / "leagues/baseball/offseason-moves.json").read_text())
+    path.write_text(json.dumps(src))
+    b = {"picks": [], "strategy": B.Strategy(late_from="2030-01-01", must=("Alec Bohm",)),
+         "gwinnett": {"payroll": 202_873_067, "tenders": 9.2e6, "ceiling": 274e6, "budget": 61.93e6}}
+    lines = []
+    B.write_plan(b, path, only={"Ian Happ"}, say=lines.append)
+    out = json.loads(path.read_text())
+    assert [r["player"] for r in out["bids"]] == [r["player"] for r in src["bids"] if r["player"] != "Ian Happ"]
+    assert out["lateFrom"] == src["lateFrom"] and out["bidsNote"] == src["bidsNote"]
+    assert any(x.startswith("  plan: dropped Ian Happ") for x in lines)

@@ -59,6 +59,8 @@ for the walk-away ("5y $2.03M, $10.15M in all"; audit D-28, `commitmentText`). W
   its price in the budget.
 
 ## The plan (Dec 16 2026, 8:56 PM PST: values v3, the ceiling raised to $274M)
+The qualifying offers changed three of its rows on Jan 1 2027: see "Qualifying offers" below.
+
 Kyle kept the v1 list's seven over a reprice on the pitcher-rates model (his card "Keep the current list", 7:15 PM
 PST). On values v3 (`docs/BASEBALL-VALUES.md`, PR #269) the same seven no longer fit under $264M at the likely
 prices (King dropped out: 1,566 PAR, 2nd in the NL East to Jacksonville's 1,580), so he raised the ceiling (his card
@@ -133,6 +135,54 @@ points) is past what Jacksonville can bid for two years by the rival tracker's c
 Bohm came to $54.96M, $3.0M past the new ceiling; 1,453 PAR then). The Dec 11 plan (Arozarena 5y $18.27M, Newcomb,
 Happ $14.62M, Bednar, Ward) priced every target at full value and came to $267.2M with tenders, over the ceiling.
 
+## Qualifying offers (Jan 1 2027)
+Kyle's card of Fri Jan 1 2027, 4:50 PM PST, in the thread "Catch up on Slack and Justin's answers": **"Yes, reprice
+those three first"**. Their asks lapsed that night; Bohm's was not affected.
+
+- **Who:** Worcester gave Michael King a qualifying offer, Indianapolis gave Chris Sale and Randy Arozarena theirs
+  (FODS's AAA pending bids, the desk's read of Jan 1, 8:42 AM PST; #transactions-feed). A QO is that team's bid of 1 year
+  at $23,150,000, **46.30 points**. FODS's QO page: "Decide by Jan 20. Unchallenged QOs re-sign Jan 21 at 11:59 PM ET."
+  So a bid on one has to be a point over 46.30 and on FODS before then.
+- **What signing one costs:** FODS's QO page shows no pick cost, so the CBA's table stands (Justin says the CBA is out
+  of date; this is the written rule until he rewrites it). Gwinnett paid tax in 2026 ($256,391,119 over the $241M
+  line), so the **first** QO signing forfeits its **2nd and 5th round picks and $1,000,000 of international pool money**,
+  a **second** its **3rd and 6th**. The table has no third row, so the plan takes no third. `qualifyingOffer.signing`
+  in `leagues/baseball/offseason-2027.json`.
+- **What the picks are worth:** the draft board's plan (`fixtures/models/mlb-fypd-2026.json`, `prospects.plan_picks`)
+  at slot 24 (Justin's sheet puts Gwinnett about 22nd to 24th; slots 22 to 26 give about the same), a forfeited pick's
+  slot money leaving the pool. All six picks are worth $37.77M; without the 2nd and 5th, $11.97M less; then without the
+  3rd and 6th, $9.69M less. Pool money counts dollar for dollar. So the first signing costs **$12.97M**, the second
+  **$9.69M**, once, off the player's compete-weighted surplus (`bidStrategy.qoCost`): his walk-away AAV drops by about
+  the cost over 2.25, the compete weights' sum. The picks are counted at full value, since a drafted prospect can be
+  traded after the World Series; a QO player in `qoCost.kept` is Kyle taking the cost himself.
+- **What the model says** (the values in force, Jacksonville at 1,592 PAR before it spends): at full pick value none
+  of the three is worth his price on his own. Sale's surplus over his 50.2-point price is about $10.9M, under $12.97M;
+  Arozarena's (about $10.1M) clears only as a second signing; King's (about $2.6M) never. A full rerun without them
+  picks Laureano, Happ, Bohm, Bednar, Stowers, Luzardo, Bauers and Rogers: 1,599 PAR, 1st in the NL East by 7. So the
+  question was how much the NL East lead is worth: the options on the approved list, backups moving up inside the
+  budget.
+
+| Keep | What changes | PAR | NL East |
+|---|---|---|---|
+| All three (the list before) | nothing | 1,662 | 1st by 70 |
+| **Sale only** | Arozarena and King off; Luzardo a primary, asked now | 1,651 | 1st by 59 |
+| None of them | all three off; Luzardo, Newcomb and Chapman primaries | 1,587 | 2nd, 5 behind |
+| Sale and Arozarena | King off; Newcomb a primary | 1,639 | 1st by 47 |
+
+- **Kyle's answer:** waiting on his card "Which qualifying-offer players should Gwinnett still bid on?" (recommended:
+  Sale only: a 59-PAR lead for two mid-round picks on a 2-year deal; adding Arozarena costs two more and gains nothing).
+  The list below is that option; it changes to his pick before the merge.
+- **The list on it:** Sale 2y $14.74M (now; his QO's cost Kyle's, `qoCost.kept`), Laureano, Happ, Bohm (now), Bednar,
+  Stowers and Luzardo 5y $13.57M (now, moved up from backup), at the prices Kyle approved. The seven cost $58.67M at the
+  likely prices of the $61.93M ($85.01M at the walk-aways); Newcomb ($4.24M) and Chapman ($6.04M) stay backups, too
+  dear for the $3.26M left.
+- **How it was written:** `fa-mlb bids --write-plan ../leagues/baseball/offseason-moves.json --only "Michael
+  King,Randy Arozarena"`. With `--only`, only the named players' rows change (Kyle's Dec 24 card "Merge it, keep the bid
+  list": the others keep the prices he approved, where a full rerun would reprice every row); a named primary the run
+  drops leaves the list, and the backups move up in order while the budget holds. `lateFrom` and the note stay.
+  `bidStrategy.skip` keeps a player Kyle took off out of every later run; `bidStrategy.must` still refuses a plan
+  without a player it names.
+
 ## Rivals with room (2027, under the line plus any 2026 overage)
 Rebuilding teams hold the most room (Scranton $211M, Rochester $210M, Albuquerque $200M, Memphis $182M, Syracuse
 $160M, Durham $160M) but bid less for veterans. The compete teams with room are **Oklahoma City ($191M)**, El Paso
@@ -147,7 +197,11 @@ Louisville and Sugar Land have none; Round Rock $9M, Toledo $9M, Nashville $16M.
   bidder, the top at 50.4 points), so 0.62 is a guess for an offseason market; `bidStrategy.marketFactor` changes it.
 - The walk-aways are Gwinnett's own fair values; Kyle's tap is still needed for the opening bid and for every raise.
 - `lateFrom` (Feb 1) is a placeholder until Justin sets the league's 2027 dates.
+- The QO cost is the 2024-25 CBA's table, which Justin calls out of date. If FODS or his rewrite names other picks,
+  change `qualifyingOffer.signing.forfeits` and rerun with `--only` for the QO players. FODS may also cap bids at 5
+  years until he lets them run 8 (his answer of Dec 29); the plan stays at 5 until FODS takes more.
 
 ## Rerun
 `cd mlb && .venv/bin/fa-mlb bids --write-plan ../leagues/baseball/offseason-moves.json`, review the diff, run the
-planner tests, commit. The worker reads the plan file from its bundle, so a new plan goes live with **Deploy jobs**.
+planner tests, commit. To change only some rows and keep the rest at the prices Kyle approved, add `--only "Name,Name"`
+(a bid run prints each QO player's cost and says why one it did not take is out). The worker reads the plan file from its bundle, so a new plan goes live with **Deploy jobs**.

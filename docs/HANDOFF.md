@@ -1,4 +1,4 @@
-# Handoff — Mon Dec 28, 2026, about 10:50 PM PST
+# Handoff — Fri Jan 1, 2027, about 6:00 PM PST
 
 One page, rewritten at every milestone (CLAUDE.md → Conventions). How each piece works is in its own doc; how we got
 here is in `docs/history/` (the long handoff this replaced: `docs/history/handoff-2026-12-22.md`).
@@ -44,7 +44,10 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - **Gwinnett:** the desk, bids, bid watch, rivals, money, news, draft board and trade agent run each morning
   (`docs/BASEBALL-*.md`); bids up to the $274M ceiling, each on his Approve. The money plan on the new model (PR 303,
   his card "Merge now": Marte's extension off, Holliday about $14.4M from 2030) and the deadline plan on the Dec 24 model
-  (PR 304) are live. Reject on a bid means "not at this price" (PR 305, audit U-07).
+  (PR 304) are live. Reject on a bid means "not at this price" (PR 305, audit U-07). Sale and Bohm were first asked
+  Dec 28 (PR 301's list read found all 11 targets). **Qualifying offers** (Jan 1 2027): King, Sale and Arozarena carry
+  one (46.30 points; a taxpayer's first QO signing costs its 2nd and 5th picks and $1M, a second its 3rd and 6th), so
+  the bid plan now counts that cost (`docs/BASEBALL-FA-BIDS.md` → Qualifying offers); the list change waits on his card.
 - **A second tap** ("Yes, send it") before a message as Kyle, a bid, an offer or a drop goes out (PR 306, audit U-09).
 - **CI runs on every pull request again** (Kyle, Dec 27: the repo is public, so GitHub's standard runs are free): the
   typecheck and tests, not for markdown-only changes, a newer push cancelling the older run (`.github/workflows/ci.yml`).
@@ -57,9 +60,6 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
   was cleared that morning (10:46 AM PST, his card "Yes, clear it now") and the 11:43 AM desk read signed in. Not yet
   seen: a sign-in more than a day after the last one. If it is refused again: **Resolved** on "FODS needs a sign-in" on
   `/exceptions`, then **Read from FODS now** on `/l/hawks/cap`.
-- **No Gwinnett bid was proposed on Dec 23 and 24:** FODS changed its empty pending-bids page and its name search found none
-  of the 11 targets. Fixed in PR 301, live since Dec 24, 10:20 AM PST; the first plan (about 9 AM PST) after FODS lets the
-  cloud in should show Sale and Bohm for his Approve and close the `baseball-market-unread` notice.
 - **The Hawks' Pick Ledger has had no good read since Mon Dec 21, 11:39 PM PST** (FODS reworded a protected pick's terms).
   The fix (PR 299) is live and has not met the site yet: the sign-in hold came first. The old read ran out on Dec 24 at
   11:39 PM; until the next good one, swap and protected-pick ideas stop and a pick already tied up in another deal can be
@@ -82,6 +82,9 @@ snapshot's `session.readThrough` when it is later (`docs/GM-SESSION.md` → step
 - `CRON_SECRET` on Vercel: he pastes the value himself.
 - The audit's open Hawks and Gwinnett questions (`AUDIT.md` → section 5).
 - PR 289 (his Dec 31 extension call, "extend nobody") and Dependabot's PR 283: his merge.
+- Gwinnett: which QO players to still bid on (his card in "Plan Gwinnett's free-agent bids"; "Sale only" recommended),
+  then the merge of that pull request, which deploys itself; until it is live the morning asks may still name King and
+  Arozarena (let them lapse). A bid over a QO must be on FODS before Jan 21, 11:59 PM ET.
 - Gwinnett: accept the baseball ruleset; Justin's answers (18 questions sent Dec 21), and with them the release of
   Woodruff, Cortes and Winker.
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).

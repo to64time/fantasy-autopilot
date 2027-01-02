@@ -27,6 +27,14 @@ When (`time_targets`):
 - answer: rivals could reach the walk-away and there are substitutes. A rival that signs one of them fills its own
   hole, so its most for the rest drops: wait, answer another team's bid a point over it up to the walk-away, and if
   nobody bids, open from the late date (`bidStrategy.lateFrom`).
+
+A player another team gave a qualifying offer (`qualifyingOffer.made`; Kyle's card of Jan 1 2027, "Yes, reprice those
+three first"): his bidding starts at that team's 1-year bid at the QO amount, so Gwinnett's bid tops it by a point,
+and signing him costs Gwinnett draft picks and international pool money by the CBA's table (a 2026 taxpayer: the 2nd
+and 5th highest picks and $1M for the first signing, the 3rd and 6th for the second; the table stops at two, so the
+plan takes no third). The picks are counted at what losing them takes out of Gwinnett's six-pick draft on the rookie
+draft board's values (`qo_signings`), the pool money at its face, and the cost comes off Gwinnett's surplus at every
+length: a lower walk-away, and a player no longer worth the price is left out.
 """
 
 from __future__ import annotations
@@ -39,6 +47,7 @@ from pathlib import Path
 from .http import write_atomic
 from . import league as LG
 from . import offseason as O
+from . import prospects as X
 from . import trades as T
 from . import value as V
 from .money import Money, load_inputs
@@ -47,6 +56,66 @@ from .report import Run
 GWINNETT = O.GWINNETT
 DEFAULT_OUT = Path("/mnt/project-files/mlb-bids")
 COMPETE = "compete"
+REPO = Path(__file__).resolve().parents[3]
+
+
+# --- qualifying offers ---------------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class QoSigning:
+    """What Gwinnett's n-th signing of a player with another team's qualifying offer costs it (the CBA's table)."""
+    rounds: tuple[int, ...]  # the draft rounds forfeited: Gwinnett holds one pick a round (no competitive-balance picks)
+    isbp: float  # international pool money forfeited
+    draft: float  # the value losing those picks takes out of Gwinnett's draft (the rookie draft board's values)
+
+    @property
+    def cost(self) -> float:
+        return self.draft + self.isbp
+
+    def says(self) -> str:
+        rs = " and ".join(f"{_nth(r)}" for r in self.rounds)
+        pool = f" + ${self.isbp / 1e6:.1f}M of international pool" if self.isbp else ""
+        return f"Gwinnett's {rs} round picks (${self.draft / 1e6:.1f}M of draft value){pool}"
+
+
+def _nth(n: int) -> str:
+    return f"{n}{'st' if n == 1 else 'nd' if n == 2 else 'rd' if n == 3 else 'th'}"
+
+
+def draft_plan_value(fx: dict, slot: int, rounds: set[int]) -> float:
+    """The value of Gwinnett's best draft with only these rounds' picks (the board's plan before the order is known:
+    the league takes players in the real draft's order, every bonus inside the pool, each pick's slot money in the
+    pool only while Gwinnett holds the pick), on the board's class file and its values."""
+    cls = [X.Pick(fx["draftYear"], p["pick"], str(p["round"]), p["mlbamId"], p["name"], p["pos"], p.get("school") or "",
+                  p["kind"], True, float(p["bonus"]), p.get("slot"), p.get("rank"), p.get("club"))
+           for p in fx["players"] if p.get("bonus") is not None]
+    value = {p["mlbamId"]: float(p["valueM"]) * 1e6 for p in fx["players"]}
+    slots = {int(k): float(v) for k, v in fx["slots"].items()}
+    overall = [n for r, n in enumerate(X.fantasy_picks(slot, int(fx.get("rounds", 6))), 1) if r in rounds]
+    if not overall:
+        return 0.0
+    return X.plan_picks(cls, overall, X.pool_for(overall, slots), value)["value"]
+
+
+def qo_signings(inputs: dict, fixture: dict | None = None) -> tuple[QoSigning, ...]:
+    """Each QO signing's cost in order, from `qualifyingOffer.signing` (the CBA's table for Gwinnett's 2026 tax status)
+    and `bidStrategy.qoCost` (where Gwinnett picks, the board's class file): a signing's picks are worth what Gwinnett's
+    draft loses with them, after the picks earlier signings took."""
+    sg = inputs.get("qualifyingOffer", {}).get("signing")
+    qc = inputs.get("bidStrategy", {}).get("qoCost")
+    if not sg or not qc:
+        return ()
+    fx = fixture if fixture is not None else json.loads((REPO / qc["fixture"]).read_text())
+    held = set(range(1, int(fx.get("rounds", 6)) + 1))
+    before = draft_plan_value(fx, int(qc["draftSlot"]), held)
+    out = []
+    for row in sg["forfeits"]:
+        held -= set(row["rounds"])
+        after = draft_plan_value(fx, int(qc["draftSlot"]), held)
+        out.append(QoSigning(tuple(row["rounds"]), float(row["isbp"]) * float(qc.get("isbpPerDollar", 1.0)),
+                             before - after))
+        before = after
+    return tuple(out)
 
 
 # --- settings ------------------------------------------------------------------------------------------------------
@@ -65,11 +134,20 @@ class Strategy:
     backups: int = 3
     must: tuple[str, ...] = ()  # targets Kyle wants first, in this order, at the likely price (then the greedy rest)
     not_in_pool: tuple[str, ...] = ()  # unrostered players missing from AAA's MLB free-agent list: no bid can reach them
+    qo_made: tuple[tuple[str, str], ...] = ()  # (player, team) for each qualifying offer another team made
+    qo_points: float = 0.0  # a QO's 1-year bid at the QO amount, in bid points: a bid must top it by a point
+    qo_signings: tuple[QoSigning, ...] = ()  # what Gwinnett's first, second... QO signing costs (none past the table)
+    qo_kept: tuple[str, ...] = ()  # QO players Kyle keeps at their price: the cost is his call, not off the walk-away
+    skip: tuple[str, ...] = ()  # players Kyle took off the list: never a target
+
+    def qo_team(self, name: str) -> str:
+        return next((t for p, t in self.qo_made if p == name), "")
 
     @classmethod
     def from_inputs(cls, inputs: dict) -> "Strategy":
         s = inputs.get("bidStrategy", {})
         g = s.get("gwinnett", {})
+        qo = inputs.get("qualifyingOffer", {})
         return cls(
             market_factor=float(s.get("marketFactor", 0.62)),
             payroll=float(g["payroll"]) if g.get("payroll") is not None else None,
@@ -82,6 +160,11 @@ class Strategy:
             backups=int(s.get("backups", 3)),
             must=tuple(s.get("must", ())),
             not_in_pool=tuple(s.get("notInPool", ())),
+            qo_made=tuple((m["player"], m["team"]) for m in qo.get("made", ())),
+            qo_points=float(qo["amount"]) * O.mult(inputs)[1] / 1e6 if qo.get("made") else 0.0,
+            qo_signings=qo_signings(inputs) if qo.get("made") else (),
+            qo_kept=tuple(s.get("qoCost", {}).get("kept", ())),
+            skip=tuple(x["player"] for x in s.get("skip", ())),
         )
 
 
@@ -200,6 +283,8 @@ class Target:
     why: str = ""
     over_walk: int = 0  # rivals whose full most reaches Gwinnett's walk-away
     substitutes: list[str] = field(default_factory=list)  # free agents at his slots adding most of what he adds
+    qo_team: str = ""  # the team whose qualifying offer he has ("": none)
+    qo_cost: float = 0.0  # what signing him costs Gwinnett in picks and pool money (counted in the walk-away)
 
     @property
     def name(self) -> str:
@@ -210,19 +295,38 @@ class Target:
         return self.rivals[0] if self.rivals else None
 
 
-def price(fa: O.FreeAgent, need: float, mults: dict[int, float], lo: float) -> tuple[int, float, float, float, float] | None:
+def fair_aav_less(vals: list[float], w: list[float], lo: float, cost: float = 0.0) -> float:
+    """`offseason.fair_aav` with a one-time cost beside the contract (a QO signing's picks and pool money): the AAV at
+    which the weighted surplus less the cost is 0. 0 when even the minimum loses."""
+    if not cost:
+        return O.fair_aav(vals, w, lo)
+    if O.contract_surplus(vals, lo, w) - cost <= 0:
+        return 0.0
+    a, b = lo, max(lo * 2, max(vals) * 4)
+    for _ in range(60):
+        mid = (a + b) / 2
+        if O.contract_surplus(vals, mid, w) - cost > 0:
+            a = mid
+        else:
+            b = mid
+    return a
+
+
+def price(fa: O.FreeAgent, need: float, mults: dict[int, float], lo: float,
+          cost: float = 0.0) -> tuple[int, float, float, float, float] | None:
     """Gwinnett's best life-like length to bid `need` points: (years, aav, points, walk-away aav, score). The length
-    with the best compete score per dollar of 2027 AAV whose walk-away still covers the price."""
+    with the best compete score per dollar of 2027 AAV whose walk-away still covers the price. `cost`: a one-time cost
+    of signing him (a QO signing's picks and pool money), off the score and the walk-away alike."""
     gv = [fa.gw_2027] + fa.league_values[1:]
     best = None
     for n, mu in sorted(mults.items()):
         if n > fa.max_years or n > len(gv):
             break
         aav = max(lo, need * 1e6 / (n * mu))
-        walk = O.fair_aav(gv[:n], O.weights(COMPETE, n), lo)
+        walk = fair_aav_less(gv[:n], O.weights(COMPETE, n), lo, cost)
         if walk <= 0 or aav > walk:
             continue
-        sc = O.contract_surplus(gv[:n], aav, O.weights(COMPETE, n), first_free=True)
+        sc = O.contract_surplus(gv[:n], aav, O.weights(COMPETE, n), first_free=True) - cost
         if sc <= 0:
             continue
         r = sc / aav
@@ -235,7 +339,9 @@ def price(fa: O.FreeAgent, need: float, mults: dict[int, float], lo: float) -> t
 
 
 def target(fa: O.FreeAgent, rv: dict[str, Rival], run: Run, mults: dict[int, float], lo: float,
-           strat: Strategy, cache: dict[int, list[RivalBid]] | None = None) -> Target:
+           strat: Strategy, cache: dict[int, list[RivalBid]] | None = None, qo_n: int = 0) -> Target:
+    """The rival read and Gwinnett's price for one free agent. `qo_n`: how many players with another team's qualifying
+    offer Gwinnett signs before him (his signing's cost is the next row of the CBA's table)."""
     key = id(fa.player)
     if cache is not None and key in cache:
         bids = cache[key]
@@ -249,9 +355,27 @@ def target(fa: O.FreeAgent, rv: dict[str, Rival], run: Run, mults: dict[int, flo
     likely = high * strat.market_factor
     t = Target(fa, bids, likely, high)
     need = round(likely + O.MARGIN, 2) if bids else 0.0
-    got = price(fa, need, mults, lo)
+    t.qo_team = strat.qo_team(fa.player.name)
+    qo_why = ""
+    if t.qo_team:
+        if qo_n >= len(strat.qo_signings):
+            t.chance = "long shot"
+            t.why = (f"{t.qo_team}'s qualifying offer: a QO signing past Gwinnett's {len(strat.qo_signings)} would cost "
+                     "what the CBA's table does not say, so the plan takes none")
+            return t
+        sg = strat.qo_signings[qo_n]
+        kept = fa.player.name in strat.qo_kept
+        t.qo_cost = 0.0 if kept else sg.cost
+        need = max(need, round(strat.qo_points + O.MARGIN, 2))
+        qo_why = (f"; {t.qo_team}'s qualifying offer: bids start over its {strat.qo_points:.1f} pts, and signing him "
+                  f"costs {sg.says()}, " + ("a cost Kyle takes (bidStrategy.qoCost.kept), not off the walk-away"
+                                            if kept else "counted in the walk-away"))
+    got = price(fa, need, mults, lo, t.qo_cost)
     if got is None:
-        t.chance, t.why = "long shot", "not worth the likely price to Gwinnett at any life-like length"
+        t.chance = "long shot"
+        t.why = ("not worth the likely price to Gwinnett at any life-like length" if not t.qo_team else
+                 f"not worth {need:.1f} pts (at least a point over {t.qo_team}'s qualifying offer) at any life-like "
+                 "length" + (f" once signing him costs {strat.qo_signings[qo_n].says()}" if t.qo_cost else ""))
         return t
     t.years, t.aav, t.points, t.walk_aav, t.score = got
     t.walk_points = t.years * t.walk_aav * mults[t.years] / 1e6
@@ -265,6 +389,7 @@ def target(fa: O.FreeAgent, rv: dict[str, Rival], run: Run, mults: dict[int, flo
         t.chance = "contested"
         t.why = (f"{t.over_walk} rival{'s' if t.over_walk > 1 else ''} could reach Gwinnett's walk-away "
                  f"({t.walk_points:.1f} pts) at full value, {top.team} up to {top.points:.1f} ({top.limited_by}-limited)")
+    t.why += qo_why
     return t
 
 
@@ -302,13 +427,15 @@ def time_targets(ts: list[Target], share: float = 0.6, enough: int = 2) -> None:
 
 def targets(run: Run, inputs: dict, money: Money, rv: dict[str, Rival], strat: Strategy,
             gw_players: list[V.PlayerValue] | None = None, exclude: set[int] | None = None,
-            cache: dict[int, list[RivalBid]] | None = None) -> list[Target]:
-    """Every free agent worth `min_value` to the league in 2027 and something to Gwinnett, with the rival read."""
+            cache: dict[int, list[RivalBid]] | None = None, qo_n: int = 0) -> list[Target]:
+    """Every free agent worth `min_value` to the league in 2027 and something to Gwinnett, with the rival read.
+    `qo_n`: the QO signings Gwinnett has made before these (a QO target is priced as the next)."""
     mults = O.mult(inputs)
     lo = money.minimum(run.season)
     fas = O.free_agents(run, inputs, money, gw_players, factor=1.0, min_value=strat.min_value, exclude=exclude)
-    fas = [f for f in fas if f.gw_2027 > 0 and f.player.name not in strat.not_in_pool][: strat.max_targets]
-    ts = [target(f, rv, run, mults, lo, strat, cache) for f in fas]
+    fas = [f for f in fas if f.gw_2027 > 0 and f.player.name not in strat.not_in_pool
+           and f.player.name not in strat.skip][: strat.max_targets]
+    ts = [target(f, rv, run, mults, lo, strat, cache, qo_n) for f in fas]
     time_targets(ts)
     return ts
 
@@ -336,7 +463,8 @@ def plan(run: Run, inputs: dict, money: Money, rv: dict[str, Rival], strat: Stra
     for _ in range(strat.max_signings):
         if spots <= 0 or left < money.minimum(run.season):
             break
-        ts = targets(run, inputs, money, rv, strat, team, taken, cache)
+        qo_n = sum(1 for p in picks if p.t.qo_team)
+        ts = targets(run, inputs, money, rv, strat, team, taken, cache, qo_n)
         if first is None:
             first = ts
         ok = [t for t in ts if t.years and round_aav(t.aav) <= left and t.score > 0]  # FODS's $10,000 steps
@@ -350,8 +478,8 @@ def plan(run: Run, inputs: dict, money: Money, rv: dict[str, Rival], strat: Stra
         left -= round_aav(best.aav)
         spots -= 1
     # Backups: priced against the roster with every primary, into the room the costliest primary would leave.
-    if picks and strat.backups:
-        ts = targets(run, inputs, money, rv, strat, team, taken, cache)
+    if picks and strat.backups:  # a backup with a QO is priced as the signing after every primary's
+        ts = targets(run, inputs, money, rv, strat, team, taken, cache, sum(1 for p in picks if p.t.qo_team))
         room = left + max(round_aav(p.t.aav) for p in picks)
         ok = sorted((t for t in ts if t.years and round_aav(t.aav) <= room and t.score > 0), key=lambda t: -t.score / t.aav)
         for t in ok[: strat.backups]:
@@ -470,15 +598,47 @@ def plan_diff(old: list[dict], new: list[dict]) -> list[str]:
     return out
 
 
-def write_plan(b: dict, path: str | Path, force: bool = False, say=None) -> Path:
+def only_rows(old: list[dict], new: list[dict], only: set[str], budget: float | None = None) -> list[dict]:
+    """The file's list with only the named players' rows taken from the run, each in its old place; every other row
+    stays as it is. A named primary the run no longer picks leaves the list, and the file's backups move up in order
+    into the room he leaves, each at its own price, while it fits the budget (as when a primary is lost: a backup is
+    asked only into room that is left)."""
+    fresh = {r["player"]: r for r in new}
+    out, gone = [], []
+    for r in old:
+        if r.get("player") not in only:
+            out.append(dict(r))
+        elif r["player"] in fresh:
+            out.append(fresh[r["player"]])
+        elif r.get("role") == "primary":
+            gone.append(r["player"])
+    if not gone:
+        return out
+    left = (budget if budget is not None else float("inf")) - sum(r["aav"] for r in out if r.get("role") == "primary")
+    moved = 0
+    for r in out:
+        if moved == len(gone) or r.get("role") != "backup" or r["aav"] > left:
+            continue
+        r["role"] = "primary"
+        r["why"] = (f"{r.get('why', '')}; moved up from backup: {', '.join(gone)} left the list").lstrip("; ")
+        left -= r["aav"]
+        moved += 1
+    return out
+
+
+def write_plan(b: dict, path: str | Path, force: bool = False, say=None, only: set[str] | None = None) -> Path:
     """Rewrite the bid list (and the late date) of the offseason autopilot's plan file; everything else stays.
     Refused (`PlanRefused`) when the new list is empty, loses one of Kyle's `must` targets that the file has, or loses
     more than half the file's targets, unless `force`; a row the worker's schema would refuse is refused always
-    (audit R-31). The file is written beside itself and renamed, and `say` gets the diff."""
+    (audit R-31). The file is written beside itself and renamed, and `say` gets the diff. `only`: reprice just these
+    players' rows and keep the rest of the list, its late date and its note as they are (Kyle keeps the list he
+    approved: his card of Dec 24 2026, "keep the bid list")."""
     p = Path(path)
     d = json.loads(p.read_text())
     old = list(d.get("bids") or [])
     new = plan_bids(b)
+    if only is not None:
+        new = only_rows(old, new, only, b["gwinnett"].get("budget"))
     check_plan_bids(new)
     strat0: Strategy = b["strategy"]
     names = {r["player"] for r in new}
@@ -497,6 +657,9 @@ def write_plan(b: dict, path: str | Path, force: bool = False, say=None) -> Path
     for line in plan_diff(old, new):
         (say or print)(f"  plan: {line}")
     d["bids"] = new
+    if only is not None:
+        write_atomic(p, plan_json(d) + "\n")
+        return p
     strat: Strategy = b["strategy"]
     if strat.late_from and "lateFrom" not in d:  # next to the season's other dates
         items = list(d.items())
@@ -563,6 +726,7 @@ def target_rows(ts: list[Target]) -> list[dict]:
                "walk_aav_m": m(t.walk_aav) if t.years else None,
                "walk_points": round(t.walk_points, 2) if t.years else None,
                "chance": t.chance, "rivals_at_walk": t.over_walk, "timing": t.timing,
+               "qo_team": t.qo_team, "qo_cost_m": m(t.qo_cost) if t.qo_team else None,
                "substitutes": ", ".join(t.substitutes[:5]), "why": t.why}
         for i, r in enumerate(t.rivals[:3], 1):
             row[f"rival{i}"] = f"{r.team}: {r.points:.1f} pts ({r.years}y ${r.aav / 1e6:.2f}M, {r.limited_by})"
@@ -579,6 +743,7 @@ def pick_rows(picks: list[Pick]) -> list[dict]:
                      "points": round(t.points, 2), "walk_aav_m": m(t.walk_aav), "walk_points": round(t.walk_points, 2),
                      "likely_points": round(t.likely, 2), "high_points": round(t.high, 2),
                      "top_rival": t.top.team if t.top else "", "rivals_at_walk": t.over_walk,
+                     "qo_team": t.qo_team, "qo_cost_m": m(t.qo_cost) if t.qo_team else None,
                      "adds_2027_m": m(p.adds_2027), "why": t.why})
     return rows
 
@@ -603,6 +768,11 @@ def write(run: Run, b: dict, out_dir: str | Path = DEFAULT_OUT) -> dict[str, Pat
         "plan": pick_rows(b["picks"]),
         "bids": plan_bids(b),
         "rivals_with_room": sum(1 for r in b["rivals"].values() if r.capacity >= 20e6),
+        "qualifying_offers": {
+            "points": b["strategy"].qo_points, "made": [list(x) for x in b["strategy"].qo_made],
+            "signings": [{"rounds": list(sg.rounds), "draft_m": m(sg.draft), "isbp_m": m(sg.isbp), "cost_m": m(sg.cost)}
+                         for sg in b["strategy"].qo_signings],
+        },
     }
     paths["summary"] = out / f"{tag}-summary.json"
     write_atomic(paths["summary"], json.dumps(summary, indent=1, default=str))
