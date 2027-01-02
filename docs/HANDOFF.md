@@ -8,7 +8,8 @@ read). Start from the newest `gm-session` snapshot's `session.readThrough` when 
 step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) was read the same afternoon.
 
 ## Live now
-- **Jobs:** main `1121c20` (PR 321), deployed by itself Jan 1, 3:42 PM PST (Deploy jobs run 53217893305, passed). A
+- **Jobs:** main `7b0e4d5` (PR 323, the tender fix), deployed by itself Jan 1, 5:55 PM PST (Deploy jobs run
+  53232243944, passed); before it `1121c20` (PR 321), 3:42 PM PST. A
   merge to `main` that changes what the jobs run deploys itself (PR 309); markdown, tests and the site start nothing.
   The PC deploy (SETUP §2; `C:\Users\Stack\fa-deploy`) is the fallback. **Database:** migrations through 0023.
 - **FODS sign-in fixed and proven** (PR 308): Dec 28, 5:07 PM PST a run-out session signed in on the first try. The
@@ -49,8 +50,10 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   forfeits its 2nd and 5th picks and $1M ISBP, a second its 3rd and 6th. `bids.py` ignores it; on his card ("Yes,
   reprice those three first") the thread "Plan Gwinnett's free-agent bids" reprices them before Jan 21. Bohm is
   unaffected. FODS still stops bids at 5 years (Justin allows 8 and will amend it).
-- **No tender push went out when tenders opened Dec 30** (the Dec 12 push was spent); the offseason autopilot thread is
-  fixing it.
+- **Gwinnett's tender list never reached Kyle** when FODS opened the tenders (Dec 30): the once-a-season push had fired
+  Dec 12, before the TC salary was set. Fixed in PR 323 (merged Jan 1, 5:54 PM PST; it deploys itself): the push waits
+  for the TC salary, splits the calls as FODS's Team Control page holds them, and reminds once 3 days before the Jan 12
+  non-tender deadline. He tenders on FODS himself.
 - The site's "jobs have stopped" push waits on `CRON_SECRET` (SETUP §18), and **no phone has been signed up since Dec 17**:
   every push goes by Slack. ATMFL's Yahoo tasks stay paused. Never run against Trigger.dev: the 4 AM planner's restart,
   run expiry (R-04, R-21). Hawks market values (MV-c): 5 of 10 trades, next count Tue Jan 5.
@@ -66,7 +69,9 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).
 
 ## Next
-1. Tonight 9:59 PM PT: the Hawks' extension window closes with no extension.
+1. Tonight 9:59 PM PT: the Hawks' extension window closes with no extension. The morning after PR 323's deploy, about
+   9:30 AM PST: "Gwinnett: tenders are open on FODS" (9 tenders, 7 non-tenders); Sat Jan 9 the reminder if FODS still
+   lists calls; none after Jan 12.
 2. Jan 12: the AAA draft lottery (the board reads the room: set `draft.json` `order.slot` if it differs from 24), the
    non-tender deadline, the offer sheet's end (rerun `fa-mlb trades --today --offers` before then and merge it).
 3. Jan 15: the Hawks' trade deadline (no pitch after 9 PM PT); AAA 40-man locks and Rule V (don't protect yet, Justin).
