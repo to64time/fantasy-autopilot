@@ -299,7 +299,8 @@
       "tradable": "Players, ISBP money, and Competitive Balance Round Picks (stipulations apply).",
       "cover": "Salary cap money CANNOT be traded, however, teams can elect to cover a player’s salary up to 50%.",
       "coverMax": 0.5,
-      "coverOpenQuestion": "Does a covered share hold for every remaining year of the contract, or only the current season? The finder assumes every year (a question for Justin).",
+      "coverSeasons": 1,
+      "coverSeasonsSource": "The commissioner (Justin), Slack DM to Kyle, Dec 29 2026: covered salary counts for the current season only; future years can't be covered. The finder holds a cover for the current season (2027) and charges later years in full to the team that gets the player.",
       "picks": "Regular draft picks CANNOT be traded (Except for the startup draft).",
       "isbp": "No team can acquire more than 60% of the ISBP allotment via trade",
       "fypd": "Current year FYPD selections (players, not picks) CANNOT be traded until the completion of the World Series following their selection"

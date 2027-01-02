@@ -41,9 +41,12 @@ def test_read_block_reads_every_team_and_note():
 
 
 def test_the_newest_block_is_the_desks_read_and_its_notes_say_who_wants_prospects():
-    assert T.block_path().name == "trade-block-aaa-2026-12-16.json"
+    assert T.block_path().name == "trade-block-aaa-2027-01-01.json"
     block = T.read_block()
-    assert len(block) == 38 and len({b.team for b in block}) == 15
+    assert len(block) == 39 and len({b.team for b in block}) == 14
+    assert {b.name for b in block if b.team == "Round Rock Express"} >= {"Vladimir Guerrero Jr.", "Alex Bregman"}
+    dec16 = T.read_block(T.FIXTURES / "trade-block-aaa-2026-12-16.json")
+    assert len(dec16) == 38 and len({b.team for b in dec16}) == 15
     gore = next(b for b in block if b.name == "Mackenzie Gore")
     assert gore.team == "Buffalo Bisons" and gore.fods_id == "c43c2f14-ff4f-4afd-a4ca-cdd8772d5493"
     assert {b.team for b in block if T.only_young(b.notes)} == {"Lehigh Valley IronPigs", "Omaha Storm Chasers"}
@@ -101,6 +104,28 @@ def test_side_gain_counts_the_lineup_and_the_salary_each_side_pays():
     partner = T.Side.of(run, "P", "rebuild")
     _, _, dsal = partner.gain([y], [x], {}, {id(x): 0.5})
     assert dsal[0] == pytest.approx(5e6 - 1e6)
+
+
+def test_a_cover_holds_for_the_current_season_only():
+    # Justin (Slack DM to Kyle, Dec 29 2026): covered salary counts for the current season only. A $20M contract
+    # for 2027-2028 with half covered: the team that gets him pays $10M in 2027 and the whole $20M in 2028.
+    assert RZ.cover_seasons == 1 and INPUTS["trades"]["rules"]["coverSeasons"] == 1
+    x = player("X", {"C"}, 400, "G", [("guaranteed", 20e6), ("guaranteed", 20e6)], value=2e6)
+    y = player("Y", {"SS"}, 450, "P", [("TC", 1e6), ("TC", 1e6)])
+    run = run_of([x, y])
+    gw = T.Side.of(run, "G", "compete", cover_seasons=RZ.cover_seasons)
+    _, _, dsal = gw.gain([x], [], {id(x): 0.5})
+    assert dsal[:2] == pytest.approx([-10e6, -20e6])  # Gwinnett saves half of 2027 and all of 2028
+    partner = T.Side.of(run, "P", "rebuild", cover_seasons=RZ.cover_seasons)
+    _, _, dsal = partner.gain([y], [x], {}, {id(x): 0.5})
+    assert dsal[:2] == pytest.approx([10e6 - 1e6, 20e6 - 1e6])
+    # The contract reading: 2027 at half (2 - 10 = -8, floor -7.5), 2028 in full (2 - 20 = -18, floor -0.5 x 20).
+    w = T.V.DIRECTIONS["compete"]
+    assert T.surplus_view(x, "compete", 0.5) == pytest.approx(w[0] * -7.5e6 + w[1] * -10e6)
+    # Held for every year (the reading before Justin's answer), the 2028 half would be a second discount.
+    assert T.surplus_view(x, "compete", 0.5, cover_seasons=5) == pytest.approx(w[0] * -7.5e6 + w[1] * -5e6)
+    # The neutral balance reads it the same way.
+    assert T.neutral_balance([], [x], {id(x): 0.5}) == pytest.approx(-T.surplus_view(x, T.NEUTRAL, 0.5))
 
 
 def test_a_signed_free_agent_is_in_the_lineup_only_for_his_years():
@@ -227,6 +252,7 @@ def test_a_kept_player_is_never_offered_core_or_not():
 def test_trade_inputs_quote_their_sources():
     t = INPUTS["trades"]
     assert "cover a player" in t["rules"]["cover"] and t["rules"]["coverMax"] == 0.5
+    assert t["rules"]["coverSeasons"] == 1 and "current season only" in t["rules"]["coverSeasonsSource"]
     for d in t["directions"] + t["available"]:
         assert d["source"] and d["quote"]
     assert RZ.premium == 0.1 and RZ.max_per_give == 2
