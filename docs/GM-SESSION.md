@@ -135,6 +135,14 @@ decided; answer a rules question for the commissioner (Ask Memphis is Kyle's own
          round((v->>'mePerGame')::numeric, 2) as me_per_game, round((v->>'themPerGame')::numeric, 2) as them_per_game, v->'salary'->>'verdict' as salary
   from b, jsonb_array_elements(b.payload->'ideas') i, jsonb_array_elements(i->'versions') v where i->>'teamName' = '<team name>';
   ```
+- That team's scouting report (`docs/GM-SCOUTING.md`: what they have paid for a first, how they answered Kyle's offers,
+  what they need, the line to lead with):
+  ```sql
+  with g as (select payload from snapshots where league_id = 'hawks' and kind = 'hawks-scouting' order by fetched_at desc limit 1)
+  select r->'aim'->>'tone' as tone, r->'aim'->>'angle' as angle, r->'aim'->>'priceNote' as price, r->'buys'->>'headline' as buys,
+         r->'withYou'->'lines' as with_you, r->'needs'->'lines' as needs
+  from g, jsonb_array_elements(g.payload->'reports') r where r->>'name' = '<team name>';
+  ```
 - Kyle's standing calls: `leagues/hawks/front-office.json` (tanking 2026-27 for a bottom-3 finish; compete 2029-30;
   untouchable; the trade weights), `docs/TRADE-BRAINSTORM.md` → What the market pays (no first for a vet, walk-away
   asks), `docs/DEADLINE-PLAN.md` (the phase: ask Dec 7-20, floor from Dec 21, last call from Jan 4; deadline Jan 15),

@@ -21,7 +21,11 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   checklist, `docs/RULES-IN-DETAIL.md` → HypeSeason).
 - **Hawks:** lineups on auto, tanking on purpose; G League and pickups on Approve; the trade push for Kuzma and the block
   runs to **Jan 15** (`docs/DEADLINE-PLAN.md`), pitches on his tap, absorb asks capped at what the league has paid (PR
-  321). **Extend nobody** (Dec 22) stands: extensions, G-League FA and two-ways close **tonight, 9:59:59 PM PT** (Memphis).
+  321). **The GMs' scouting reports** (his pick Dec 27, `docs/GM-SCOUTING.md`; PR 314, merged on his "merge all", Jan 1,
+  9:55 PM PST; it deploys itself): a page per owner under the League tab (`/l/hawks/league/gms`), a small nudge to the
+  pitches' order and a line in each pitch's push to him, never in the owner's DM; prices unchanged; owners' words stay
+  in the database. The first reports come with the next league sweep (about 10:40 PM PST): its summary says "scouting:
+  29 teams, N league trades". **Extend nobody** (Dec 22) stands: extensions, G-League FA and two-ways close **tonight, 9:59:59 PM PT** (Memphis).
 - **Gwinnett:** desk, bids, bid watch, rivals, money, news, draft board and trade agent each morning (`docs/BASEBALL-*.md`),
   bids up to the $274M ceiling on his Approve, proposed again since Dec 28 (PR 301). **Qualifying offers:** King, Sale
   and Arozarena carry one (Dec 31); a taxpayer's first QO signing costs its 2nd and 5th picks and $1M, a second its 3rd
@@ -89,7 +93,7 @@ step 1). The AAA Slack (Justin's DM, #league-announcements, #transactions-feed) 
   the baseball ruleset. Sale's and Bohm's bid asks run to 10:40 PM PT tonight; the next morning's
   plan asks on PR 327's list.
 - iPhone notifications (SETUP §14), HypeSeason's PC part (`restart-loop.cmd`), `CRON_SECRET` on Vercel (he pastes it).
-- Open pull requests: 289 (extend nobody), 307, 313, 314, and Dependabot's 283 and 322 (a session runs `pnpm check` first).
+- Open pull requests: 289 (extend nobody), 307 and 313 (notes only, merged after 314 on his "merge all"), and Dependabot's 283 and 322 (a session runs `pnpm check` first).
 - Hawks: Ben Simmons' disabled player exception ($2.695M, his request to Memphis, until Jan 15).
 
 ## Next

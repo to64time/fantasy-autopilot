@@ -72,6 +72,8 @@ export default async function League({ params, searchParams }: { params: Promise
       <Flash sp={q as { flash?: string; tone?: string }} />
       <p className="notes">Read {when(snap.fetchedAt)} Pacific ({s.model}{s.dynastyModel ? ` + ${s.dynastyModel}` : ""}). {s.failures.length ? `Not read tonight: ${s.failures.map((x) => x.name).join(", ")}.` : "All 30 rosters read."} Nothing here is sent anywhere.</p>
 
+      <p><a href={`${base}/gms`}><b>Scouting reports on the other 29 GMs</b></a> <span className="muted">what each buys, turns down and needs, and the line to lead a pitch with.</span></p>
+
       <section className="card stack-sm" aria-labelledby="deadlines">
         <h2 id="deadlines" className="eyebrow">Deadlines (Operations)</h2>
         {deadlines.length ? (

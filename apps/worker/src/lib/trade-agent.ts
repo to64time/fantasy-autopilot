@@ -8,7 +8,7 @@
  */
 import { type Move, type Policy, decide, inQuietHours, pacificHour, quietEnds } from "@fa/autopilot";
 import { type Db, actions, autopilotDecisions, histories, mayHaveReachedPlatform, recordDecisionResult } from "@fa/db";
-import { type BrainstormIdea, type DeadlineBoardTarget, type LeagueTalk, nbaNameKey, pacificDay } from "@fa/planner";
+import { type BrainstormIdea, type DeadlineBoardTarget, type LeagueTalk, type Scouting, nbaNameKey, pacificDay, scoutingBonus, scoutingLine } from "@fa/planner";
 import { parsePickTermLabel } from "@fa/rules";
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { type TankCost, tankCostOfView, tankGuardFacts } from "@fa/planner/nba-tank";
@@ -73,15 +73,18 @@ export function pitchVersion(i: BrainstormIdea) {
  * Tonight's pitches: the ideas by score, each in its `pitchVersion`, a gain for the Hawks and a gain for them, the
  * salary judged legal, one per team and one per player, none pitched in the last `REPITCH_DAYS` days. An idea that
  * hurts the tank (the tank tracker's guard, Kyle, Dec 10 2026: the Hawks play for a bottom-3 finish) goes only after
- * every idea that does not, and its push says so.
+ * every idea that does not, and its push says so. `aim` (the scouting reports, Kyle, Dec 27 2026: "used to aim your
+ * trade pitches"; `scoutingBonus`) adds each team's nudge to the score: at most half a point a game either way, so a
+ * team that asked about our player or buys what we sell comes first among close ideas, and one that just passed waits.
  */
-export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: ReadonlySet<string>, n = PITCHES_PER_NIGHT, taken: { teams?: ReadonlySet<string>; players?: ReadonlySet<string> } = {}, guard = tankGuard()): Pitch[] {
+export function pickPitches(ideas: readonly BrainstormIdea[], recentKeys: ReadonlySet<string>, n = PITCHES_PER_NIGHT, taken: { teams?: ReadonlySet<string>; players?: ReadonlySet<string> } = {}, guard = tankGuard(), aim: ReadonlyMap<string, number> = new Map()): Pitch[] {
   const out: Pitch[] = [];
   const teams = new Set<string>(taken.teams);
   const players = new Set<string>();
   const cost = new Map(ideas.map((i) => [i, tankCostOfView(i.lottery, guard)]));
   const hurts = (i: BrainstormIdea) => (cost.get(i)?.hurts ? 1 : 0);
-  for (const i of [...ideas].sort((a, b) => hurts(a) - hurts(b) || b.score - a.score)) {
+  const ranked = (i: BrainstormIdea) => i.score + (aim.get(i.teamId) ?? 0);
+  for (const i of [...ideas].sort((a, b) => hurts(a) - hurts(b) || ranked(b) - ranked(a))) {
     if (out.length >= n) break;
     const v = pitchVersion(i);
     if (!v || recentKeys.has(i.key) || teams.has(i.teamId) || players.has(i.focus.id) || taken.players?.has(nbaNameKey(i.focus.name))) continue;
@@ -222,6 +225,11 @@ export interface PitchRouting {
    * few days old): no pitch goes to them while it is open (audit D-26).
    */
   busyTeams?: ReadonlySet<string>;
+  /**
+   * Tonight's scouting reports (Kyle, Dec 27 2026: "Hawks GM scouting reports"): the brainstorm's ideas are ranked a
+   * little by each team's aim (`scoutingBonus`), and each pitch's push carries the team's line (`scoutingLine`).
+   */
+  scouting?: Pick<Scouting, "reports">;
 }
 
 /** Journal tonight's pitches and record those the autopilot lets through; returns a note for the run's summary. */
@@ -236,7 +244,7 @@ export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date
   // The deadline plan's due targets first (Kyle, Dec 6 2026: the week-by-week sell plan), then the brainstorm's best
   // ideas in the nights' remaining slots, never about a player the plan is selling or a team it pitched tonight.
   const planned = (deadline?.due ?? []).filter((d) => !held.has(d.target.teamId)).slice(0, PITCHES_PER_NIGHT).map((d) => deadlinePitch(d.target, d.player, d.tank));
-  const pitches = [...planned, ...pickPitches(snap.ideas, await recentPitchKeys(db, now), PITCHES_PER_NIGHT - planned.length, { teams: new Set([...planned.map((p) => p.teamId), ...held.keys()]), players: deadline?.players ?? new Set() })];
+  const pitches = [...planned, ...pickPitches(snap.ideas, await recentPitchKeys(db, now), PITCHES_PER_NIGHT - planned.length, { teams: new Set([...planned.map((p) => p.teamId), ...held.keys()]), players: deadline?.players ?? new Set() }, tankGuard(), scoutingBonus(routing.scouting))];
   const outcomes: string[] = [];
   // Drafted from this talk: a post in the DM after its newest one was not seen, and the send refuses it (audit BUG-016).
   const seenThrough = talkSeenThrough(routing.talk);
@@ -266,7 +274,10 @@ export async function journalPitches(db: Db, snap: BrainstormSnapshot, now: Date
       const why = plan ? `${p.line} (the deadline plan: ${p.focus}'s target tonight)` : `${p.line} (+${p.mePerGame.toFixed(2)}/g for us, +${p.themPerGame.toFixed(2)}/g for them)`;
       // A team run by two or more owners gets "Hi <team>," rather than a person's name (Kyle, Dec 28 2026; BUG-054).
       const text = route?.shared ? greetTeam(p.message, p.team) : p.message;
-      const rec = await recordPitch(db, { payload: { channel: "slack-dm", to, teamId: p.teamId, team: p.team, text, ideaKey: p.ideaKey, give: p.give, get: p.get, ...(route?.toUser ? { toUser: route.toUser } : {}), ...(route?.toName ? { toName: route.toName } : {}) }, day: pacificDay(now), outcome, ...(judgedAt > now ? { dueAt: judgedAt } : {}), now, explanation: p.tank ? `${why}. ${p.tank.line}` : why, ...(seenThrough ? { seenThrough } : {}), ...(p.tank ? { tank: p.tank } : {}), ...(p.condition ? { condition: p.condition } : {}) });
+      // The team's scouting line in the push, above Approve, never in the owner's DM (Kyle, Dec 27 2026: the reports aim the pitches).
+      const scout = scoutingLine(routing.scouting, p.teamId);
+      const explanation = [why, p.tank?.line, scout].filter(Boolean).join(". ");
+      const rec = await recordPitch(db, { payload: { channel: "slack-dm", to, teamId: p.teamId, team: p.team, text, ideaKey: p.ideaKey, give: p.give, get: p.get, ...(route?.toUser ? { toUser: route.toUser } : {}), ...(route?.toName ? { toName: route.toName } : {}) }, day: pacificDay(now), outcome, ...(judgedAt > now ? { dueAt: judgedAt } : {}), now, explanation, ...(seenThrough ? { seenThrough } : {}), ...(p.tank ? { tank: p.tank } : {}), ...(p.condition ? { condition: p.condition } : {}), ...(scout ? { why: scout } : {}) });
       if (id) await recordDecisionResult(db, id, rec.created ? `waiting for Kyle's Approve (move ${rec.action.id})` : `already recorded (move ${rec.action.id}, ${rec.action.status})`);
       outcomes.push(outcome);
     } else outcomes.push(v.outcome);

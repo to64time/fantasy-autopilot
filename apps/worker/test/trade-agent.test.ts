@@ -76,6 +76,16 @@ describe("the trade agent's pitches", () => {
   });
 });
 
+describe("the scouting reports aim the pitches (Kyle, Dec 27 2026: \"Hawks GM scouting reports\")", () => {
+  it("a warm team's close idea goes first, a cold one's waits; a big gap in the ideas still wins", () => {
+    const ideas = [idea("a", "den", "kuz", 3), idea("b", "min", "ach", 2.8), idea("c", "phx", "x", 2.7)];
+    const aim = new Map([["den", -0.5], ["phx", 0.5]]);
+    expect(pickPitches(ideas, new Set(), 3, {}, undefined, aim).map((x) => x.ideaKey)).toEqual(["c", "b", "a"]);
+    expect(pickPitches([idea("a", "den", "kuz", 5), idea("c", "phx", "x", 2)], new Set(), 2, {}, undefined, aim).map((x) => x.ideaKey)).toEqual(["a", "c"]);
+    expect(pickPitches(ideas, new Set()).map((x) => x.ideaKey)).toEqual(["a", "b", "c"]);
+  });
+});
+
 describe("what a pitch sends (Kyle, Dec 8 2026: \"the trades you keep asking for are way to much\")", () => {
   it("the walk-away version when there is one, else the expected", () => {
     const i = idea("w", "den", "kuz", 5);
@@ -198,6 +208,24 @@ describe("the per-owner pitch limits (audit B-22)", () => {
     const held = teamsHeld(policy, states, evening);
     expect(held.has("den")).toBe(true);
     expect(held.get("tor")).toMatch(/48 hours since the last message/);
+    await close();
+  });
+
+  it("puts the team's scouting line in the pitch's explanation and its push (Dec 27 2026)", async () => {
+    const { db, close } = await setup();
+    const scouting = { reports: [{ teamId: "den", aim: { tone: "warm", angle: "They asked about Player kuz (Dec 20): lead there." } }] } as never;
+    await journalPitches(db, snap([idea("a", "den", "kuz", 5), idea("b", "min", "ach", 4)]), AFTERNOON, { owners, scouting }, undefined, undefined, policy);
+    const rows = await db.select().from(actions);
+    const den = rows.find((r) => (r.payload as { teamId: string }).teamId === "den")!;
+    const min = rows.find((r) => (r.payload as { teamId: string }).teamId === "min")!;
+    expect((den.explanation as { why?: string }).why).toBe("Scouting (warm): They asked about Player kuz (Dec 20): lead there.");
+    expect((den.explanation as { text: string }).text).toMatch(/\. Scouting \(warm\): They asked/);
+    expect((min.explanation as { why?: string }).why).toBeUndefined();
+    // Only Kyle sees it: the DM the owner gets stays the one short question (Kyle, Dec 6: short messages).
+    const dm = (den.payload as { text: string }).text;
+    expect(dm).toMatch(/^Would you do .+\?$/);
+    expect(dm).not.toMatch(/Scouting|asked about/);
+    expect((den.explanation as { message: string }).message).toBe(dm);
     await close();
   });
 

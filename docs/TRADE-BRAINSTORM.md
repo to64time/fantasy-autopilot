@@ -144,6 +144,12 @@ tested model: MV-c scores the pick rule (its B1) on the next 10 trades.
   absorb then asked a young player or nothing, and most drop out; each night's feed decides, and the idea's note says
   what it found (`dumpNote`). With no trade read, as before.
 
+## Aimed by the GMs' scouting reports (Kyle, Dec 27 2026: "Hawks GM scouting reports")
+The prices above stand. The trade agent orders tonight's brainstorm ideas by tank harm, then by the idea's score plus a
+nudge from the team's scouting report (its aim clamped to ±2, ×0.25: at most half a point a game), and each pitch's push
+carries the team's line ("Scouting (warm): They asked about … : lead there. Has paid a 1st for ~N pts."). The deadline
+plan's targets keep their order. `docs/GM-SCOUTING.md`.
+
 ## Protected picks and swaps (Kyle, Dec 21 2026: "yes")
 The commissioner's post of Sun Dec 20 2026 (#league-announcements, `leagues/hawks/sources/slack-2026-12-20-picks.txt`)
 and FODS's new Pick Ledger (`/nba/pick-ledger`) let a trade carry a protected 1st or a pick swap: easier ways for the

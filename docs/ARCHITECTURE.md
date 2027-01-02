@@ -1370,6 +1370,24 @@ section on ln k), `leaveOneOut`, `beats`, `runMv` (variants, G1, G2, σ, the pri
 gates passed). The trades: `fixtures/hawks/market/league-trades-2026-12-22.json`. MV failed (Dec 22); MV-c scores the
 frozen fit in `docs/backtest/nba-market.json` on the next 10 trades.
 
+### The GMs' scouting reports (Dec 27 2026; `docs/GM-SCOUTING.md`)
+- `@fa/planner` `nba/scouting.ts` (subpath `nba-scouting`; pure): `readTrade` (a feed trade from one side: bought, sold,
+  swap, dumped, absorbed, by `marketValueOf` and the picks), `scoutBuys`, `offerOutcome` (Done/Dead row, a pass, a
+  counter, an answer, no answer after `SCOUT_ANSWER_DAYS`), `mergeScoutHistory` (talks kept a year from night to
+  night), `scoutingReports` (every other team, best aim first: buys, withYou, needs, aim with score, tone, deals,
+  priceNote, angle; `reachable` from the caller's route test), `scoutingBonus` (aim clamped ±`SCOUT_CLAMP` ×
+  `SCOUT_WEIGHT`), `scoutingLine`. `nba/league-talk.ts` exports `teamNamed` (the franchise matcher) for it.
+- `apps/worker` `lib/hawks-scouting.ts`: `archiveMarketTrades` (the feed's `*Trade*` lines in every `slack-messages`
+  snapshot; the price rules keep `leagueMarketTrades`), `allTrades`, `pendingPitches` (awaiting-Approve `trade_propose`
+  DMs, not replies or Ask Memphis), `scoutValues`, `buildScouting` (reachable = `pitchRoute` with slack.json's owners),
+  `saveScouting` (kind `hawks-scouting`, pruned after 30 days). Run in `hawks-league.ts` after the deadline board, in a
+  try/catch that never costs the pitches; `journalPitches` gets `routing.scouting`.
+- `lib/trade-agent.ts`: `pickPitches(..., guard, aim)` sorts by tank harm, then score + aim; each pitch's explanation and
+  push `why` carry `scoutingLine`.
+- `apps/web` `/l/[league]/league/gms` (index) and `/l/[league]/league/gms/[team]` (one team), `components/Scouting.tsx`;
+  linked at the top of the League tab (under it, so the tab groups keep four pages). Behind the sign-in like every
+  page; `test/proxy.test.ts` checks both addresses redirect without a session.
+
 ### Protected picks and swaps (Dec 21 2026, Session 7a; `docs/TRADE-BRAINSTORM.md` → Protected picks and swaps)
 Kyle's "yes" to the commissioner's Dec 20 rules (protections need a backup, top 12-15 barred, swaps and swaps on swaps).
 - `@fa/rules` `picks.ts`: `PickTerm` (protected: pick, top, else = nothing / a pick (itself protected, with its own else)

@@ -1385,6 +1385,13 @@ Kept verbatim so nothing of the old wording is lost.
   "no CI on pull requests". `.github/workflows/ci.yml`; CLAUDE.md → Hard rules 8 and Commands → CI;
   `docs/RULES-IN-DETAIL.md` → Commands → CI.
 
+**Dec 27** (Sun, about 1:15 PM PST; the project chat, then the thread "Scout the other Hawks league GMs")
+- After "what more can we build", his pick "Hawks GM scouting reports" on "What should I build next?" ("One page per
+  owner: what they buy, what they turn down and what they need, used to aim your trade pitches"). Built as facts over
+  stored reads, no new model: the reports nudge the trade agent's order a little and add one line to each pitch's push;
+  prices and the Approve on every pitch are unchanged. The reports hold owners' words from Slack, so they live only in
+  the database (`hawks-scouting`) and behind the site's sign-in, never in the repository. `docs/GM-SCOUTING.md`.
+
 **Dec 28** (Mon, 5:03 PM PST; the project chat, then the thread "Fix the first audit bugs")
 - "ok did all the fixes get done", then **"fix it all pleaase"**: the Dec 27 audit's fixes are made, section 6's batches
   over four threads (`audit/AUDIT-2026-12-27.md` in the project files). The section 5 questions he has not answered one
@@ -1472,3 +1479,9 @@ Kept verbatim so nothing of the old wording is lost.
 - His card **"Read it now"** ("Read FODS's Rule V eligible list now with one cloud read?"): one `fods-page` read request
   for `/baseball/rule5/eligible`. From then the desk reads the list each morning (the window `rule5-eligible`).
 - The same evening (9:29 PM PST), on the coordinator's post of the plan: **"merge"** (PR 333).
+
+**Jan 1** (Fri, 9:55 PM PST; the project chat, on the coordinator's post naming PR 314 under "Also open")
+- **"merge all"**: PR 314 (the GMs' scouting reports) is merged once its checks pass on main of that evening; it deploys
+  itself. Read with it (the coordinator's reading): the three older notes-only pull requests still open, 289, 313 and
+  307, each brought up to date and merged one at a time after 314, main's newer text kept where they clash; one that
+  changes running code stays open. Dependabot's 283 and 322 are not read as covered.
