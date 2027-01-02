@@ -1428,3 +1428,10 @@ Kept verbatim so nothing of the old wording is lost.
   - Settled from the CBA without him (the audit's note): the sign-and-trade check's "over the first apron" means above
     $209,015,000 (the Salary Bands table starts Tax Apron #1 at $209,015,001), so a payroll of exactly that is under it
     (BUG-010).
+
+**Jan 1 2027** (Fri, 5:53 PM PST; the thread "Find Gwinnett's next trades")
+- On the card "Merge the new Gwinnett offer sheet built on Justin's cover answer?": **"Merge it"**. The commissioner
+  (Justin), Slack DM to Kyle, Dec 29 2026: covered salary counts for the current season only; future years can't be
+  covered. The trade finder now holds a cover for 2027 only (`offseason-2027.json` `trades.rules.coverSeasons` 1), and
+  the trade agent pitches from the sheet of 2027-01-02 (seven gets, stops Jan 23), each pitch still on his Approve
+  (PR 325, `docs/BASEBALL-TRADES.md` → Rerun on the commissioner's cover answer).
